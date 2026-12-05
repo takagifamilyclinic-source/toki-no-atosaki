@@ -1,0 +1,57 @@
+import { SCENES } from "./data/scenes.js";
+import { PLACES } from "./data/world.js";
+import { nearestWalkable } from "./overworld.js";
+import { ERAS } from "./state.js";
+
+export const WHY_TEXT = {
+  same: "いま、その時代にいる",
+  unvisited: "まだ潮が通っていない",
+  indoor: "ここでは空が見えない",
+  nowatch: "月盤が無い",
+};
+
+export function canSwitch(s, toEra) {
+  if (!s.flags.watch) return { ok: false, why: "nowatch" };
+  if (!ERAS.includes(toEra) || !s.visited.includes(toEra))
+    return { ok: false, why: "unvisited" };
+  if (toEra === s.era) return { ok: false, why: "same" };
+  if (s.mode === "scene" && !SCENES[s.sceneId].outdoor)
+    return { ok: false, why: "indoor" };
+  return { ok: true };
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+// 同じ地点の別の時代へ。立てない所なら最寄りの立てる所へ。
+export function switchEra(s, toEra) {
+  if (s.mode === "map") {
+    s.era = toEra;
+    const p = nearestWalkable(toEra, s.flags, s.x, s.y);
+    s.x = p.x;
+    s.y = p.y;
+    return;
+  }
+  const from = SCENES[s.sceneId];
+  const place = PLACES.find((p) => p.id === from.place);
+  const toId = place && place.scene[toEra];
+  const to = toId && SCENES[toId];
+  s.era = toEra;
+  if (to && to.outdoor) {
+    s.sceneId = to.id;
+    s.x = clamp((s.x * to.width) / from.width, 40, to.width - 40);
+    s.y = clamp(s.y, to.band[0], to.band[1]);
+    return;
+  }
+  s.mode = "map";
+  s.sceneId = null;
+  const p = nearestWalkable(
+    toEra,
+    s.flags,
+    place ? place.x : s.x,
+    place ? place.y + 50 : s.y,
+  );
+  s.x = p.x;
+  s.y = p.y;
+}

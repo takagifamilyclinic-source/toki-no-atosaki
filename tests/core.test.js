@@ -1,0 +1,770 @@
+import { test as t } from "node:test";
+import assert from "node:assert/strict";
+import { test } from "../src/cond.js";
+import { newState, visit, join, addItem, setFlag } from "../src/state.js";
+import { serialize, deserialize, saveTo, loadFrom, KEY } from "../src/save.js";
+import {
+  walkable,
+  stepToward,
+  placeAt,
+  nearestWalkable,
+} from "../src/overworld.js";
+import { canSwitch, switchEra } from "../src/era.js";
+import { createRunner, KNOWN } from "../src/events.js";
+import { EVENTS } from "../src/data/script.js";
+import { SCENES } from "../src/data/scenes.js";
+import { PLACES } from "../src/data/world.js";
+import { nearObj, nearExit, clampToBand, enterEvent } from "../src/scene.js";
+
+t("cond", () => {
+  assert.equal(test(undefined, {}), true);
+  assert.equal(test("a", { a: true }), true);
+  assert.equal(test("a", {}), false);
+  assert.equal(test({ not: "a" }, {}), true);
+  assert.equal(test({ all: ["a", { not: "b" }] }, { a: true }), true);
+  assert.equal(test({ all: ["a", { not: "b" }] }, { a: true, b: true }), false);
+  assert.equal(test({ any: ["a", "b"] }, { b: true }), true);
+  assert.equal(test({ any: [{ all: ["a", "b"] }] }, { b: true }), false);
+  assert.equal(test({ weird: 1 }, {}), false);
+  assert.equal(test(42, {}), false);
+});
+
+t("state", () => {
+  const s = newState();
+  assert.equal(s.era, "now");
+  assert.equal(s.sceneId, "home_now");
+  assert.deepEqual(s.visited, ["now"]);
+  visit(s, "past");
+  visit(s, "past");
+  visit(s, "nope");
+  assert.deepEqual(s.visited, ["now", "past"]);
+  join(s, "sayo");
+  join(s, "sayo");
+  assert.deepEqual(s.party, ["nagi", "sayo"]);
+  addItem(s, "acorn", 1);
+  assert.equal(s.items.acorn, 1);
+});
+
+t("save: 往復と壊れたデータ", () => {
+  const s = newState();
+  setFlag(s, "pile");
+  assert.deepEqual(deserialize(serialize(s)), s);
+  const fresh = newState();
+  for (const bad of [
+    "{{{",
+    "null",
+    '{"v":99}',
+    "[]",
+    "",
+    JSON.stringify({ ...s, era: "xxx" }),
+    JSON.stringify({ ...s, sceneId: "nowhere" }),
+    JSON.stringify({ ...s, x: null }),
+    JSON.stringify({ ...s, era: "past" }),
+  ]) {
+    assert.deepEqual(deserialize(bad), fresh, bad);
+  }
+  const throwing = {
+    getItem() {
+      throw new Error("x");
+    },
+    setItem() {
+      throw new Error("x");
+    },
+  };
+  assert.deepEqual(loadFrom(throwing), fresh);
+  assert.equal(saveTo(throwing, s), false);
+  const mem = {
+    m: {},
+    getItem(k) {
+      return this.m[k] ?? null;
+    },
+    setItem(k, v) {
+      this.m[k] = v;
+    },
+  };
+  saveTo(mem, s);
+  assert.ok(mem.m[KEY]);
+  assert.deepEqual(loadFrom(mem), s);
+});
+
+t("全体図: 歩ける所", () => {
+  assert.equal(walkable("now", {}, 650, 375), false);
+  assert.equal(walkable("now", { pile: true }, 650, 375), true);
+  assert.equal(walkable("past", { pile: true }, 650, 375), false);
+  assert.equal(walkable("dusk", {}, 650, 375), true);
+  assert.equal(walkable("now", {}, -5, 300), false);
+  assert.equal(walkable("now", {}, NaN, 300), false);
+  for (const p of PLACES)
+    for (const era of Object.keys(p.scene))
+      assert.equal(walkable(era, {}, p.x, p.y), true, p.id + era);
+});
+
+t("全体図: 歩けない所へ向かっても固まらない", () => {
+  for (const target of [
+    { x: 1000, y: 300 },
+    { x: -500, y: -500 },
+    { x: 650, y: 375 },
+  ]) {
+    let pos = { x: 300, y: 300 };
+    let arrived = false;
+    for (let i = 0; i < 400 && !arrived; i++) {
+      const r = stepToward("now", {}, pos, target, 6);
+      pos = { x: r.x, y: r.y };
+      arrived = r.arrived;
+      assert.ok(Number.isFinite(pos.x) && Number.isFinite(pos.y));
+      assert.ok(walkable("now", {}, pos.x, pos.y));
+    }
+    assert.equal(arrived, true);
+    assert.ok(pos.x < 560);
+  }
+  // 橋があれば渡れる
+  let pos = { x: 480, y: 375 };
+  for (let i = 0; i < 400; i++) {
+    const r = stepToward("now", { pile: true }, pos, { x: 900, y: 375 }, 6);
+    pos = r;
+    if (r.arrived) break;
+  }
+  assert.ok(pos.x > 880);
+});
+
+t("全体図: 場所", () => {
+  assert.equal(placeAt("now", {}, 160, 520).id, "home");
+  assert.equal(placeAt("past", {}, 160, 520), null);
+  assert.equal(placeAt("now", {}, 600, 600), null);
+  assert.equal(placeAt("past", {}, 440, 480).id, "port");
+});
+
+t("時代: 渡れる条件", () => {
+  const s = newState();
+  assert.equal(canSwitch(s, "past").why, "nowatch");
+  setFlag(s, "watch");
+  assert.equal(canSwitch(s, "past").why, "unvisited");
+  visit(s, "past");
+  assert.equal(canSwitch(s, "past").why, "indoor"); // home_now は屋内
+  assert.equal(canSwitch(s, "now").why, "same");
+  s.sceneId = "hill_now";
+  assert.equal(canSwitch(s, "past").ok, true);
+  assert.equal(canSwitch(s, "dusk").why, "unvisited");
+  assert.equal(canSwitch(s, "zzz").why, "unvisited");
+});
+
+t("時代: 出た先は立てる所", () => {
+  const s = newState();
+  s.mode = "map";
+  s.sceneId = null;
+  s.era = "dusk";
+  s.x = 650;
+  s.y = 375;
+  switchEra(s, "now");
+  assert.equal(s.era, "now");
+  assert.ok(walkable("now", s.flags, s.x, s.y));
+  const b = newState();
+  Object.assign(b, {
+    mode: "map",
+    sceneId: null,
+    era: "now",
+    x: 650,
+    y: 375,
+    flags: { pile: true },
+  });
+  switchEra(b, "past");
+  assert.ok(walkable("past", b.flags, b.x, b.y));
+});
+
+t("時代: 場面から場面へ／場面が無ければ全体図へ", () => {
+  const s = newState();
+  Object.assign(s, { sceneId: "hill_now", x: 900, y: 600 });
+  switchEra(s, "past");
+  assert.equal(s.sceneId, "hill_past");
+  assert.ok(Math.abs(s.x - 900) <= 1);
+  const p = newState();
+  Object.assign(p, {
+    sceneId: "shrine_now",
+    x: 500,
+    y: 600,
+    flags: { pile: true },
+  });
+  switchEra(p, "past");
+  assert.equal(p.mode, "map");
+  assert.equal(p.era, "past");
+  assert.ok(walkable("past", p.flags, p.x, p.y));
+  assert.deepEqual(deserialize(serialize(p)), p);
+});
+
+t("出来事: 進み方", () => {
+  const s = newState();
+  const r = createRunner(s);
+  assert.equal(r.start([]), false);
+  assert.equal(r.busy, false);
+  r.start([
+    ["say", "a", "1"],
+    ["flag", "f"],
+    ["join", "sayo"],
+    ["item", "acorn", 2],
+    ["visit", "past"],
+    ["say", "a", "2"],
+  ]);
+  assert.equal(r.view.text, "1");
+  assert.equal(s.flags.f, undefined);
+  assert.equal(r.start([["flag", "zzz"]]), false); // busy 中は無視
+  r.tap();
+  assert.equal(r.view.text, "2");
+  assert.equal(s.flags.f, true);
+  assert.deepEqual(s.party, ["nagi", "sayo"]);
+  assert.equal(s.items.acorn, 2);
+  assert.ok(s.visited.includes("past"));
+  r.tap();
+  assert.equal(r.busy, false);
+  assert.equal(s.flags.zzz, undefined);
+  r.tap(); // 終わったあとの tap で落ちない
+});
+
+t("出来事: if と flash", () => {
+  const s = newState();
+  const r = createRunner(s);
+  r.start([
+    ["if", "x", [["flag", "yes"]], [["flag", "no"]]],
+    ["flash", "now", 1000],
+    ["say", "", "after"],
+  ]);
+  assert.equal(s.flags.no, true);
+  assert.equal(s.flags.yes, undefined);
+  assert.equal(r.view.kind, "flash");
+  for (let i = 0; i < 10; i++) r.tap();
+  assert.equal(r.view.kind, "flash");
+  r.tick(500);
+  assert.equal(r.view.kind, "flash");
+  r.tick(600);
+  assert.equal(r.view.text, "after");
+});
+
+t("台本の点検", () => {
+  const check = (cmds) => {
+    for (const c of cmds) {
+      assert.ok(KNOWN.includes(c[0]), "unknown " + c[0]);
+      if (c[0] === "goto") assert.ok(SCENES[c[1]], c[1]);
+      if (c[0] === "if") {
+        check(c[2] || []);
+        check(c[3] || []);
+      }
+    }
+  };
+  for (const id of Object.keys(EVENTS)) check(EVENTS[id]);
+  for (const sc of Object.values(SCENES)) {
+    assert.ok(
+      PLACES.find((p) => p.id === sc.place),
+      sc.id,
+    );
+    for (const o of sc.objs || []) assert.ok(EVENTS[o.event], o.event);
+    for (const e of sc.enter || []) assert.ok(EVENTS[e.event], e.event);
+    for (const e of sc.exits || [])
+      assert.ok(e.to === "map" || SCENES[e.to], e.to);
+  }
+  for (const p of PLACES)
+    for (const id of Object.values(p.scene)) assert.ok(SCENES[id], id);
+});
+
+t("台本: 最初から社の実まで通る", () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 400 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false);
+  };
+  const has = (sceneId, objId) =>
+    !!nearObj(
+      SCENES[sceneId],
+      s.flags,
+      SCENES[sceneId].objs.find((o) => o.id === objId).x,
+      1,
+    );
+  assert.equal(enterEvent(SCENES.home_now, s.flags), "intro");
+  run("intro");
+  assert.equal(enterEvent(SCENES.home_now, s.flags), null);
+  assert.equal(has("hill_now", "lhdoor"), true);
+  run("lhdoor");
+  assert.equal(enterEvent(SCENES.home_now, s.flags), "gone");
+  run("gone");
+  assert.equal(has("home_now", "father"), false);
+  run("sayo");
+  assert.equal(s.flags.sayo, undefined); // 紐が無いと仲間にならない
+  assert.equal(nearExit(SCENES.hill_now, s.flags, 1420), null);
+  run("cord");
+  run("sayo");
+  assert.deepEqual(s.party, ["nagi", "sayo"]);
+  assert.equal(nearExit(SCENES.hill_now, s.flags, 1420).to, "hillcellar_now");
+  assert.equal(has("hillcellar_now", "gate"), false);
+  run("watch");
+  run("gate");
+  assert.equal(s.sceneId, "hill_past");
+  assert.equal(s.era, "past");
+  assert.equal(enterEvent(SCENES.hill_past, s.flags), "arrived_past");
+  run("arrived_past");
+  assert.equal(has("port_past", "pilespot"), false);
+  run("hayase");
+  assert.equal(s.items.cord, 1);
+  run("pile");
+  assert.equal(canSwitch(s, "now").ok, true);
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "hill_now");
+  assert.equal(walkable("now", s.flags, 650, 375), true);
+  run("bridgefoot");
+  run("acorn");
+  assert.equal(s.items.acorn, 1);
+  assert.equal(has("shrine_now", "acorn"), false);
+});
+
+t("場面の小物", () => {
+  const sc = SCENES.home_now;
+  assert.equal(nearObj(sc, {}, 1120), null); // 紐は gone まで出ない
+  assert.equal(nearObj(sc, { gone: true }, 1120).id, "hook");
+  assert.deepEqual(clampToBand(sc, -100, 0), { x: 40, y: sc.band[0] });
+  assert.deepEqual(clampToBand(sc, 99999, 9999), {
+    x: sc.width - 40,
+    y: sc.band[1],
+  });
+  assert.equal(nearExit(sc, {}, 1210).to, "map");
+});
+
+t('全体図: 道を探して歩く（橋を回る）', () => {
+  const end = (path) => path[path.length - 1];
+  // 橋があれば、港から対岸の社まで道がつながる
+  const a = findPath('now', { pile: true }, { x: 430, y: 522 }, { x: 1000, y: 260 });
+  assert.ok(a.length >= 2);
+  assert.ok(Math.hypot(end(a).x - 1000, end(a).y - 260) <= 2);
+  for (const p of a) assert.ok(walkable('now', { pile: true }, p.x, p.y));
+  // 橋が無ければ、西岸のいちばん近い所で止まる
+  const b = findPath('now', {}, { x: 430, y: 522 }, { x: 1000, y: 260 });
+  assert.ok(b.length >= 1);
+  assert.ok(end(b).x < 560);
+  for (const p of b) assert.ok(walkable('now', {}, p.x, p.y));
+  // 海の真ん中・画面の外を押しても、落ちずに岸まで
+  for (const target of [{ x: 650, y: 375 }, { x: -500, y: -500 }, { x: NaN, y: 5 }]) {
+    const c = findPath('now', {}, { x: 300, y: 300 }, target);
+    assert.ok(c.length >= 1);
+    for (const p of c) assert.ok(Number.isFinite(p.x) && walkable('now', {}, p.x, p.y));
+  }
+  // 同じ所を押したら、その場
+  const d = findPath('now', {}, { x: 300, y: 300 }, { x: 300, y: 300 });
+  assert.ok(Math.hypot(end(d).x - 300, end(d).y - 300) <= 2);
+});
+
+import { findPath } from "../src/overworld.js";
+
+t('出来事: 出た直後の押しでは送られない（読み飛ばし防止）', () => {
+  const s = newState();
+  const r = createRunner(s, { guardMs: 280 });
+  r.start([['say', '', '1'], ['say', '', '2']]);
+  r.tap();
+  assert.equal(r.view.text, '1');
+  r.tick(100);
+  r.tap();
+  assert.equal(r.view.text, '1');
+  r.tick(200);
+  r.tap();
+  assert.equal(r.view.text, '2');
+  r.tap(); // 2行目も出た直後は送られない
+  assert.equal(r.busy, true);
+  r.tick(300);
+  r.tap();
+  assert.equal(r.busy, false);
+});
+
+// ---- 戦闘 ----
+import { createBattle, tick as btick, commands, act, HEROES, FOES, BATTLES, TRIO_NAME, duoName } from "../src/battle.js";
+
+const seeded = (seed = 1) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+
+t("戦闘: ゲージがたまった人から命令でき、選ぶあいだ時間は止まる", () => {
+  const b = createBattle(["nagi", "sayo"], "cellar", seeded());
+  assert.equal(b.active, null);
+  for (let i = 0; i < 100 && !b.active; i++) btick(b, 100);
+  assert.equal(b.active, "sayo"); // 足の速いサヨが先
+  const before = b.foes.map((f) => f.gauge);
+  btick(b, 5000);
+  assert.deepEqual(b.foes.map((f) => f.gauge), before);
+  const hp = b.foes[0].hp;
+  act(b, { type: "attack", target: 0 });
+  assert.ok(b.foes[0].hp < hp);
+  assert.equal(b.active, null);
+  assert.equal(b.heroes.find((h) => h.id === "sayo").gauge, 0);
+});
+
+t("戦闘: わざ・2人技・3人技の出せる条件", () => {
+  const b = createBattle(["nagi", "sayo", "hayase"], "scouts", seeded());
+  for (const h of b.heroes) h.gauge = 100;
+  btick(b, 1);
+  let c = commands(b);
+  assert.equal(c.trio, false); // 潮位が足りない
+  assert.equal(c.duo.length, 2);
+  b.tide = 100;
+  c = commands(b);
+  assert.equal(c.trio, true);
+  assert.equal(typeof TRIO_NAME, "string");
+  assert.equal(duoName("nagi", "sayo"), duoName("sayo", "nagi"));
+  const total = () => b.foes.reduce((n, f) => n + f.hp, 0);
+  const t0 = total();
+  act(b, { type: "trio" });
+  assert.ok(total() < t0);
+  assert.equal(b.tide, 0);
+  assert.ok(b.heroes.every((h) => h.gauge === 0));
+  // 1人倒れていると3人技は出せない
+  for (const h of b.heroes) h.gauge = 100;
+  b.tide = 100;
+  b.heroes[2].hp = 0;
+  b.active = null;
+  btick(b, 1);
+  assert.equal(commands(b).trio, false);
+});
+
+t("戦闘: 満ち旗は立て直し、しぶきは人に強くハミに弱い", () => {
+  const b = createBattle(["nagi", "sayo", "hayase"], "scouts", () => 0.5);
+  b.heroes[0].hp = 10;
+  b.active = "sayo";
+  act(b, { type: "tech" });
+  assert.ok(b.heroes[0].hp > 10);
+  const human = createBattle(["hayase"], "scouts", () => 0.5);
+  human.active = "hayase";
+  act(human, { type: "tech" });
+  const hami = createBattle(["hayase"], "cellar", () => 0.5);
+  hami.active = "hayase";
+  act(hami, { type: "tech" });
+  const lost = (x) => x.foes[0].maxHp - x.foes[0].hp;
+  assert.ok(lost(human) > lost(hami) * 2);
+});
+
+t("戦闘: ふつうに戦えば勝て、何もしなければ負ける", () => {
+  for (const [party, id] of [
+    [["nagi", "sayo"], "cellar"],
+    [["nagi", "sayo", "hayase"], "scouts"],
+  ]) {
+    assert.ok(BATTLES[id].foes.every((f) => FOES[f]), id);
+    assert.ok(party.every((p) => HEROES[p]));
+    const b = createBattle(party, id, seeded(7));
+    for (let i = 0; i < 20000 && !b.result; i++) {
+      btick(b, 50);
+      if (b.active) {
+        const c = commands(b);
+        const hurt = b.heroes.some((h) => h.hp > 0 && h.hp < h.maxHp * 0.5);
+        const target = b.foes.findIndex((f) => f.hp > 0);
+        if (c.trio) act(b, { type: "trio" });
+        else if (b.active === "sayo" && hurt) act(b, { type: "tech" });
+        else if (b.active === "hayase") act(b, { type: "tech" });
+        else act(b, { type: "attack", target });
+      }
+    }
+    assert.equal(b.result, "win", id);
+    const idle = createBattle(party, id, seeded(7));
+    for (let i = 0; i < 20000 && !idle.result; i++) {
+      btick(idle, 50);
+      if (idle.active) {
+        idle.heroes.find((h) => h.id === idle.active).gauge = 0;
+        idle.active = null;
+      }
+    }
+    assert.equal(idle.result, "lose", id);
+  }
+});
+
+t("出来事: battle は勝つまで先へ進まない", () => {
+  const s = newState();
+  const r = createRunner(s);
+  r.start([["battle", "cellar"], ["flag", "won"]]);
+  assert.equal(r.view.kind, "battle");
+  assert.equal(r.view.id, "cellar");
+  r.tap();
+  r.tick(99999);
+  assert.equal(s.flags.won, undefined);
+  r.resolve("lose");
+  assert.equal(r.view.kind, "battle");
+  r.resolve("win");
+  assert.equal(s.flags.won, true);
+  assert.equal(r.busy, false);
+});
+
+// ---- 育ち・装備・道具・店 ----
+import { newHero, statsOf, gainExp, expNeed, techsOf, buy, equipNext, useItem, restAll, GEAR, ITEMS, SHOPS, TECHS } from "../src/data/rpg.js";
+import { settle } from "../src/battle.js";
+
+t("育ち: 経験で Lv が上がり、強くなり、わざを覚え、全快する", () => {
+  const st = newHero("nagi");
+  const before = statsOf("nagi", st);
+  assert.equal(techsOf("nagi", st.lv).length, 1);
+  st.hp = 1;
+  const up = gainExp("nagi", st, expNeed(1) + expNeed(2));
+  assert.equal(st.lv, 3);
+  assert.equal(up.levels, 2);
+  assert.deepEqual(up.learned, ["一閃"]);
+  const after = statsOf("nagi", st);
+  assert.ok(after.atk > before.atk && after.maxHp > before.maxHp);
+  assert.equal(st.hp, after.maxHp);
+  assert.equal(techsOf("nagi", st.lv).length, 2);
+  for (const id of Object.keys(TECHS)) assert.ok(TECHS[id].length >= 4, id);
+});
+
+t("店と装備: 買える・足りない・二重に買えない・付け替えで強くなる", () => {
+  const s = newState();
+  for (const shop of Object.values(SHOPS)) for (const k of shop.goods) assert.ok(GEAR[k] || ITEMS[k], k);
+  s.gold = 150;
+  assert.equal(buy(s, "hakuto1"), "ok");
+  assert.equal(s.gold, 30);
+  assert.equal(buy(s, "hakuto1"), "have");
+  assert.equal(buy(s, "yoroi2"), "poor");
+  const a0 = statsOf("nagi", s.heroes.nagi).atk;
+  equipNext(s, "nagi", "weapon");
+  assert.equal(s.heroes.nagi.weapon, "hakuto1");
+  assert.equal(statsOf("nagi", s.heroes.nagi).atk, a0 + 6);
+  equipNext(s, "nagi", "weapon");
+  assert.equal(s.heroes.nagi.weapon, "hakuto0");
+});
+
+t("道具と休み", () => {
+  const s = newState();
+  s.items.hoshiuo = 1;
+  assert.equal(useItem(s, "hoshiuo", "nagi"), false); // 満タンには使えない
+  s.heroes.nagi.hp = 10;
+  assert.equal(useItem(s, "hoshiuo", "nagi"), true);
+  assert.equal(s.heroes.nagi.hp, 70);
+  assert.equal(s.items.hoshiuo, 0);
+  s.heroes.nagi.hp = 5;
+  s.heroes.nagi.tp = 0;
+  restAll(s);
+  assert.equal(s.heroes.nagi.hp, statsOf("nagi", s.heroes.nagi).maxHp);
+});
+
+t("戦闘: わざは力を使い、足りなければ出せない。勝つと経験とお金が入る", () => {
+  const s = newState();
+  join(s, "sayo");
+  s.items.hoshiuo = 2;
+  const b = createBattle(s.party, "cellar", seeded(3), s.heroes, s.items);
+  b.active = "nagi";
+  const tp = b.heroes[0].tp;
+  assert.equal(act(b, { type: "tech" }), true);
+  assert.equal(b.heroes[0].tp, tp - 4);
+  b.heroes[0].tp = 0;
+  b.active = "nagi";
+  assert.equal(act(b, { type: "tech" }), false);
+  assert.equal(commands(b).techs[0].ok, false);
+  b.heroes[0].hp = 20;
+  assert.equal(act(b, { type: "item", key: "hoshiuo", target: 0 }), true);
+  assert.equal(b.heroes[0].hp, 80);
+  assert.equal(s.items.hoshiuo, 2); // 勝つまで記録は変わらない
+  for (const f of b.foes) f.hp = 0;
+  b.active = "nagi";
+  b.heroes[0].gauge = 100;
+  b.foes[0].hp = 1;
+  act(b, { type: "attack", target: 0 });
+  assert.equal(b.result, "win");
+  const gold = s.gold;
+  const rep = settle(b, s);
+  assert.equal(s.gold, gold + 20);
+  assert.equal(s.items.hoshiuo, 1);
+  assert.equal(rep.length, 2);
+  assert.ok(s.heroes.nagi.exp > 0 || s.heroes.nagi.lv > 1);
+});
+
+t("記録: 前の版の記録にも育ちを足して読める", () => {
+  const s = newState();
+  join(s, "sayo");
+  const old = JSON.parse(serialize(s));
+  delete old.heroes;
+  delete old.gold;
+  const back = deserialize(JSON.stringify(old));
+  assert.equal(back.heroes.sayo.lv, 1);
+  assert.equal(back.gold, 30);
+  const bad = JSON.parse(serialize(s));
+  bad.heroes.nagi = { lv: "x" };
+  assert.equal(deserialize(JSON.stringify(bad)).heroes.nagi.lv, 1);
+});
+
+t("出来事: 店は閉じると先へ進み、休むと全快する", () => {
+  const s = newState();
+  s.heroes.nagi.hp = 1;
+  const r = createRunner(s);
+  r.start([["shop", "yorozu_now"], ["rest"], ["gold", 50], ["flag", "after"]]);
+  assert.equal(r.view.kind, "shop");
+  r.tap();
+  assert.equal(s.flags.after, undefined);
+  r.resolve("close");
+  assert.equal(s.flags.after, true);
+  assert.equal(s.gold, 80);
+  assert.equal(s.heroes.nagi.hp, statsOf("nagi", s.heroes.nagi).maxHp);
+  for (const id of Object.keys(EVENTS))
+    for (const c of EVENTS[id]) {
+      if (c[0] === "battle") assert.ok(BATTLES[c[1]], c[1]);
+      if (c[0] === "shop") assert.ok(SHOPS[c[1]], c[1]);
+    }
+});
+
+t("戦闘: くり返しの相手も、Lv1 の3人で勝てる", () => {
+  for (const id of ["hami_small", "hami_pack", "shachi_beach"]) {
+    const b = createBattle(["nagi", "sayo", "hayase"], id, seeded(11));
+    for (let i = 0; i < 30000 && !b.result; i++) {
+      btick(b, 50);
+      if (!b.active) continue;
+      const c = commands(b);
+      const me = b.heroes.find((h) => h.id === b.active);
+      const hurt = b.heroes.some((h) => h.hp > 0 && h.hp < h.maxHp * 0.5);
+      if (c.trio) act(b, { type: "trio" });
+      else if (me.id === "sayo" && hurt && c.techs[0].ok) act(b, { type: "tech" });
+      else act(b, { type: "attack", target: b.foes.findIndex((f) => f.hp > 0) });
+    }
+    assert.equal(b.result, "win", id);
+  }
+});
+
+import { equipBest, useItem as useOut } from "../src/data/rpg.js";
+
+t("装備: 武器・身につける物・かざりの3つ。いちばん強い物をまとめて付けられる", () => {
+  const s = newState();
+  join(s, "sayo");
+  for (const k of ["hakuto1", "hakuto2", "yumi1", "yoroi2", "yoroi3", "kazari_ude"]) s.items[k] = 1;
+  const before = statsOf("nagi", s.heroes.nagi);
+  equipBest(s);
+  assert.equal(s.heroes.nagi.weapon, "hakuto2");
+  assert.equal(s.heroes.sayo.weapon, "yumi1");
+  // 1つしか無い物を2人で取り合わない
+  assert.notEqual(s.heroes.nagi.armor, s.heroes.sayo.armor);
+  assert.deepEqual([s.heroes.nagi.armor, s.heroes.sayo.armor].sort(), ["yoroi2", "yoroi3"]);
+  assert.ok(statsOf("nagi", s.heroes.nagi).atk > before.atk);
+  for (const g of Object.values(GEAR)) assert.ok(g.rank >= 1 && g.rank <= 5, g.name);
+  // どの人の武器も5段ある
+  for (const who of ["nagi", "sayo", "hayase"])
+    assert.equal(Object.values(GEAR).filter((g) => g.who === who).length, 5, who);
+});
+
+t("道具: 段がある。戦い用の道具は外では使えず、戦いでは効く", () => {
+  const ranks = (key) => Object.values(ITEMS).filter((it) => it.eff[key]).map((it) => it.rank);
+  assert.ok(ranks("hp").length >= 3 && ranks("tp").length >= 3 && ranks("revive").length >= 2 && ranks("bomb").length >= 2);
+  const s = newState();
+  join(s, "sayo");
+  s.items.kayaku = 1;
+  s.items.hamanabe = 1;
+  s.items.chikaramizu = 1;
+  assert.equal(useOut(s, "kayaku", "nagi"), false);
+  s.heroes.nagi.hp = 10;
+  s.heroes.sayo.hp = 10;
+  assert.equal(useOut(s, "hamanabe", "nagi"), true);
+  assert.equal(s.heroes.sayo.hp, statsOf("sayo", s.heroes.sayo).maxHp);
+  const b = createBattle(s.party, "cellar", () => 0.5, s.heroes, s.items);
+  b.active = "nagi";
+  assert.equal(commands(b).items.find((i) => i.key === "kayaku").needsHero, false);
+  assert.equal(act(b, { type: "item", key: "kayaku" }), true);
+  assert.equal(b.foes[0].hp, 10);
+  b.active = "nagi";
+  act(b, { type: "item", key: "chikaramizu" });
+  assert.equal(b.power, 1.3);
+});
+
+t("戦闘: 強い相手は Lv1 では苦しく、育てて装備すれば勝てる", () => {
+  const play = (lv, gear) => {
+    const s = newState();
+    join(s, "sayo");
+    join(s, "hayase");
+    for (const id of s.party) {
+      for (let i = 1; i < lv; i++) gainExp(id, s.heroes[id], expNeed(s.heroes[id].lv));
+    }
+    for (const k of gear) s.items[k] = 1;
+    equipBest(s);
+    restAll(s);
+    const b = createBattle(s.party, "nushi", seeded(5), s.heroes, s.items);
+    for (let i = 0; i < 40000 && !b.result; i++) {
+      btick(b, 50);
+      if (!b.active) continue;
+      const c = commands(b);
+      const me = b.heroes.find((h) => h.id === b.active);
+      const hurt = b.heroes.some((h) => h.hp < h.maxHp * 0.55);
+      const heal = c.techs.filter((x) => x.ok && (x.id === "omichi" || x.id === "michibue")).pop();
+      const strong = c.techs.filter((x) => x.ok && x.id !== "michibue" && x.id !== "omichi" && x.id !== "oishio" && x.id !== "niodachi").pop();
+      const target = b.foes.findIndex((f) => f.hp > 0);
+      if (c.trio) act(b, { type: "trio" });
+      else if (me.id === "sayo" && hurt && heal) act(b, { type: "tech", id: heal.id });
+      else if (strong) act(b, { type: "tech", id: strong.id, target });
+      else act(b, { type: "attack", target });
+    }
+    return b.result;
+  };
+  assert.equal(play(1, []), "lose");
+  assert.equal(play(8, ["hakuto2", "yumi2", "tsuchi2", "yoroi2", "yoroi3"]), "win");
+});
+
+import { toggleTeam } from "../src/state.js";
+
+t("入れ替え: 連れて歩くのは3人まで。ナギは外せない。ひかえにも経験が入る", () => {
+  const s = newState();
+  join(s, "sayo");
+  join(s, "hayase");
+  assert.deepEqual(s.team, ["nagi", "sayo", "hayase"]);
+  assert.equal(toggleTeam(s, "nagi"), "lead");
+  assert.equal(toggleTeam(s, "sayo"), "out");
+  assert.deepEqual(s.team, ["nagi", "hayase"]);
+  const b = createBattle(s.team, "cellar", seeded(2), s.heroes, s.items);
+  assert.equal(b.heroes.length, 2);
+  for (const f of b.foes) f.hp = 0;
+  b.foes[0].hp = 1;
+  b.active = "nagi";
+  act(b, { type: "attack", target: 0 });
+  settle(b, s);
+  assert.ok(s.heroes.sayo.exp > 0);
+  assert.equal(toggleTeam(s, "sayo"), "in");
+  s.party.push("x");
+  assert.equal(toggleTeam(s, "x"), "full");
+  // 記録を読み直しても組は保たれ、おかしな組は直る
+  const back = deserialize(JSON.stringify({ ...JSON.parse(serialize(s)), party: ["nagi", "sayo", "hayase"], team: ["hayase", "zzz", "hayase"] }));
+  assert.deepEqual(back.team, ["nagi", "hayase"]);
+});
+
+t("隠し武器: 最初の武器を過去に預けると手もとから消え、現在で上の武器になって戻る", () => {
+  const s = newState();
+  s.items.hakuto3 = 1;
+  const r = createRunner(s);
+  const run = (id) => {
+    r.start(EVENTS[id]);
+    for (let i = 0; i < 100 && r.busy; i++) r.tap();
+  };
+  assert.equal(s.heroes.nagi.weapon, "hakuto0");
+  run("keep_sword");
+  assert.equal(s.heroes.nagi.weapon, "hakuto3"); // 代わりに、持っている中でいちばん強い物
+  assert.equal(nearObj(SCENES.port_now, s.flags, 330, 1).id, "claim_sword");
+  run("claim_sword");
+  assert.equal(s.items.hakuto4, 1);
+  assert.equal(nearObj(SCENES.port_now, s.flags, 330, 1), null);
+  equipBest(s);
+  assert.equal(s.heroes.nagi.weapon, "hakuto4");
+  // 条件がそろうまで、棚は出ない
+  assert.equal(nearObj(SCENES.hill_past, {}, 1180, 1), null);
+  assert.equal(nearObj(SCENES.port_past, { pile: true }, 2180, 1), null);
+});
+
+t("戦闘: 「まつ」で仲間のゲージを待てば、2人技・3人技が使える（時間は自然に流す）", () => {
+  const s = newState();
+  join(s, "sayo");
+  join(s, "hayase");
+  const b = createBattle(s.team, "kogashira", seeded(3), s.heroes, s.items);
+  for (const f of b.foes) f.atk = 0; // 待つあいだに倒れないように
+  b.tide = 100;
+  let trio = false;
+  for (let i = 0; i < 4000 && !trio; i++) {
+    btick(b, 50);
+    if (!b.active) continue;
+    const c = commands(b);
+    if (c.trio) trio = act(b, { type: "trio" });
+    else assert.equal(act(b, { type: "wait" }), true);
+  }
+  assert.equal(trio, true);
+  assert.equal(b.tide, 0);
+  assert.ok(b.heroes.every((h) => !h.hold));
+  // 1人きりでは待てない
+  const solo = createBattle(["nagi"], "cellar", seeded(1), s.heroes, s.items);
+  solo.active = "nagi";
+  assert.equal(commands(solo).wait, false);
+  assert.equal(act(solo, { type: "wait" }), false);
+});

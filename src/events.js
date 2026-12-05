@@ -1,0 +1,133 @@
+import { test } from "./cond.js";
+import { setFlag, visit, join, addItem } from "./state.js";
+import { SCENES } from "./data/scenes.js";
+import { switchEra } from "./era.js";
+import { restAll, equipBest } from "./data/rpg.js";
+
+export const KNOWN = [
+  "say",
+  "flag",
+  "join",
+  "item",
+  "visit",
+  "goto",
+  "map",
+  "era",
+  "flash",
+  "if",
+  "battle",
+  "shop",
+  "rest",
+  "gold",
+  "give",
+];
+
+// 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
+export function createRunner(s, opts = {}) {
+  const guardMs = opts.guardMs || 0; // say が出てからこの時間は送らない（歩く連打での読み飛ばし防止）
+  let queue = [];
+  const r = {
+    busy: false,
+    view: null,
+    start(cmds) {
+      if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
+      queue = cmds.slice();
+      r.busy = true;
+      advance();
+      return true;
+    },
+    tap() {
+      if (!r.busy || !r.view || r.view.kind !== "say") return;
+      if (r.view.age < guardMs) return;
+      advance();
+    },
+    // 戦闘の結果を受け取る。勝ったら先へ。負けたら同じ戦闘のまま（絵の側がやり直す）
+    resolve(result) {
+      if (!r.busy || !r.view) return;
+      if (r.view.kind === "battle") {
+        if (result === "win") advance();
+      } else if (r.view.kind === "shop") advance(); // 店は閉じたら先へ
+    },
+    tick(dt) {
+      if (r.view && r.view.kind === "flash") {
+        r.view.t += dt;
+      } else if (r.view && r.view.kind === "say") {
+        r.view.age += dt;
+      }
+      if (r.view && r.view.kind === "flash") {
+        if (r.view.t >= r.view.ms) advance();
+      }
+    },
+  };
+
+  function advance() {
+    r.view = null;
+    while (queue.length) {
+      const c = queue.shift();
+      switch (c[0]) {
+        case "say":
+          r.view = { kind: "say", who: c[1], text: c[2], age: 0 };
+          return;
+        case "battle":
+          r.view = { kind: "battle", id: c[1] };
+          return;
+        case "shop":
+          r.view = { kind: "shop", id: c[1] };
+          return;
+        case "give": // 最初の武器を過去に預ける（手もとから無くなる）
+          setFlag(s, "gave_" + c[1]);
+          for (const id of s.party) if (s.heroes[id] && s.heroes[id].weapon === c[1]) equipBest(s);
+          break;
+        case "rest":
+          restAll(s);
+          break;
+        case "gold":
+          s.gold = Math.max(0, (s.gold || 0) + (c[1] || 0));
+          break;
+        case "flash":
+          r.view = { kind: "flash", era: c[1], ms: c[2] || 1800, t: 0 };
+          return;
+        case "flag":
+          setFlag(s, c[1]);
+          break;
+        case "join":
+          join(s, c[1]);
+          break;
+        case "item":
+          addItem(s, c[1], c[2] || 1);
+          break;
+        case "visit":
+          visit(s, c[1]);
+          break;
+        case "goto": {
+          const sc = SCENES[c[1]];
+          if (sc) {
+            s.mode = "scene";
+            s.sceneId = sc.id;
+            s.era = sc.era;
+            s.x = c[2] ?? sc.entryX ?? 200;
+            s.y = 600;
+          }
+          break;
+        }
+        case "map":
+          s.mode = "map";
+          s.sceneId = null;
+          s.x = c[1];
+          s.y = c[2];
+          break;
+        case "era":
+          switchEra(s, c[1]);
+          break;
+        case "if":
+          queue = (test(c[1], s.flags) ? c[2] || [] : c[3] || []).concat(queue);
+          break;
+        default:
+          break;
+      }
+    }
+    r.busy = false;
+  }
+
+  return r;
+}

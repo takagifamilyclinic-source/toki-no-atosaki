@@ -1,0 +1,414 @@
+// 仮の絵。色と形だけ。本番の絵は後で差し替える。
+import { test } from "./cond.js";
+import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
+import { visibleObjs, visibleExits } from "./scene.js";
+
+export const PAL = {
+  now: {
+    sky1: "#8ec9ee",
+    sky2: "#e6f4fb",
+    sea: "#3d8fc4",
+    land: "#9ccb7a",
+    land2: "#7fb364",
+    ground: "#c9b88a",
+    far: "#7aa7c2",
+    build: "#f4efe4",
+    roof: "#c7553f",
+    ink: "#24384a",
+  },
+  past: {
+    sky1: "#b9c7a2",
+    sky2: "#eef0da",
+    sea: "#4f8f8a",
+    land: "#8aa25a",
+    land2: "#6f8a48",
+    ground: "#a98f62",
+    far: "#7f916e",
+    build: "#8a6a45",
+    roof: "#5b4630",
+    ink: "#2e2a1e",
+  },
+  dusk: {
+    sky1: "#5a3d7a",
+    sky2: "#f0a24a",
+    sea: "#8b6a4a",
+    land: "#7a5f52",
+    land2: "#65493f",
+    ground: "#8f6f55",
+    far: "#4b3558",
+    build: "#4a3a44",
+    roof: "#3a2c36",
+    ink: "#1d1422",
+  },
+};
+
+export const CHARA = { nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f" };
+
+function poly(ctx, pts) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+function sky(ctx, p, era) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, p.sky1);
+  g.addColorStop(0.75, p.sky2);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  if (era === "dusk") {
+    ctx.fillStyle = "#ffd08a";
+    ctx.beginPath();
+    ctx.arc(900, 430, 90, Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+export function person(ctx, x, y, color, t, moving, scale = 1) {
+  const bob = moving ? Math.sin(t * 12) * 3 : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 26, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(-20, -78 + bob, 40, 70, 14);
+  ctx.fill();
+  ctx.fillStyle = "#f3d9bd";
+  ctx.beginPath();
+  ctx.arc(0, -98 + bob, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ---- 全体図 ----
+export function drawMap(ctx, s, era, t, actors) {
+  const p = PAL[era];
+  ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
+  ctx.fillRect(0, 0, W, H);
+  if (era === "dusk") {
+    ctx.fillStyle = p.sea;
+    poly(ctx, SHAPES.SEABED);
+    ctx.fill();
+  }
+  for (const key of ["WEST", "EAST"]) {
+    ctx.fillStyle = p.land;
+    poly(ctx, SHAPES[key]);
+    ctx.fill();
+    ctx.strokeStyle = p.land2;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
+  if (era === "now" && s.flags.pile) {
+    ctx.fillStyle = "#d8d2c4";
+    poly(ctx, SHAPES.BRIDGE);
+    ctx.fill();
+    ctx.strokeStyle = "#8c8676";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  if (era === "past" && s.flags.pile) {
+    ctx.fillStyle = "#5b4630";
+    ctx.fillRect(540, 362, 10, 26);
+  }
+  ctx.textAlign = "center";
+  ctx.font = "22px sans-serif";
+  for (const pl of PLACES) {
+    const on = !!pl.scene[era];
+    ctx.globalAlpha = on ? 1 : 0.35;
+    ctx.fillStyle = on ? p.build : p.land2;
+    ctx.beginPath();
+    ctx.arc(pl.x, pl.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = p.ink;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    if (on) {
+      ctx.fillStyle = p.ink;
+      ctx.fillText(pl.label[era] || "", pl.x, pl.y - 38);
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (const a of actors) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+}
+
+// ---- 場面 ----
+function prop(ctx, pr, p, cam, era, t) {
+  const par = pr.par ?? 1;
+  const x = (pr.x ?? 0) - cam * par;
+  const gy = 540;
+  switch (pr.t) {
+    case "sea":
+      ctx.fillStyle = p.sea;
+      ctx.fillRect(0, 400, W, 160);
+      break;
+    case "drysea":
+      ctx.fillStyle = p.sea;
+      ctx.fillRect(0, 420, W, 140);
+      break;
+    case "house":
+    case "hut": {
+      const w = pr.w || 160;
+      const h = pr.h || 130;
+      ctx.fillStyle = p.build;
+      ctx.fillRect(x - w / 2, gy - h, w, h);
+      ctx.fillStyle = p.roof;
+      poly(ctx, [
+        [x - w / 2 - 16, gy - h],
+        [x, gy - h - 70],
+        [x + w / 2 + 16, gy - h],
+      ]);
+      ctx.fill();
+      break;
+    }
+    case "tower": {
+      ctx.fillStyle = p.build;
+      if (pr.broken) {
+        poly(ctx, [
+          [x - 60, gy],
+          [x - 46, gy - 230],
+          [x + 10, gy - 180],
+          [x + 40, gy - 260],
+          [x + 60, gy],
+        ]);
+        ctx.fill();
+      } else {
+        poly(ctx, [
+          [x - 60, gy],
+          [x - 40, gy - 400],
+          [x + 40, gy - 400],
+          [x + 60, gy],
+        ]);
+        ctx.fill();
+        ctx.fillStyle = p.roof;
+        ctx.fillRect(x - 52, gy - 440, 104, 40);
+        ctx.fillStyle = "#3a3f4a";
+        ctx.fillRect(x - 30, gy - 432, 60, 26);
+      }
+      break;
+    }
+    case "fort": {
+      const w = pr.w || 400;
+      ctx.fillStyle = p.build;
+      ctx.fillRect(x - w / 2, gy - 220, w, 220);
+      for (let i = 0; i < w; i += 60)
+        ctx.fillRect(x - w / 2 + i, gy - 250, 34, 30);
+      ctx.fillStyle = p.roof;
+      ctx.fillRect(x - 40, gy - 110, 80, 110);
+      break;
+    }
+    case "palisade":
+      ctx.fillStyle = p.roof;
+      for (let i = 0; i < 8; i++)
+        (poly(ctx, [
+          [x + i * 30, gy],
+          [x + i * 30, gy - 90],
+          [x + i * 30 + 11, gy - 110],
+          [x + i * 30 + 22, gy - 90],
+          [x + i * 30 + 22, gy],
+        ]),
+          ctx.fill());
+      break;
+    case "tree":
+      ctx.fillStyle = "#5b4630";
+      ctx.fillRect(x - 12, gy - 120, 24, 120);
+      ctx.fillStyle = p.land2;
+      ctx.beginPath();
+      ctx.arc(x, gy - 170, 80, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case "boat":
+      ctx.fillStyle = p.roof;
+      poly(ctx, [
+        [x - 90, gy - 30],
+        [x + 90, gy - 30],
+        [x + 60, gy + 6],
+        [x - 60, gy + 6],
+      ]);
+      ctx.fill();
+      break;
+    case "pier":
+      ctx.fillStyle = "#7a6248";
+      ctx.fillRect(x - 120, gy - 14, 240, 14);
+      break;
+    case "bridge":
+      ctx.fillStyle = "#d8d2c4";
+      ctx.fillRect(x - 40, gy - 60, 420, 30);
+      for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 110, gy - 60, 26, 80);
+      ctx.fillStyle = "#5b4630";
+      ctx.fillRect(x + 8, gy - 30, 10, 50);
+      break;
+    case "pile":
+      ctx.fillStyle = "#5b4630";
+      ctx.fillRect(x + 8, gy - 70, 14, 90);
+      break;
+    case "hull":
+      ctx.strokeStyle = p.ink;
+      ctx.lineWidth = 8;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + i * 36, gy + 10);
+        ctx.quadraticCurveTo(x + i * 50, gy - 120, x + i * 30, gy - 170);
+        ctx.stroke();
+      }
+      break;
+    case "shrinegate":
+      ctx.fillStyle = "#b5442e";
+      ctx.fillRect(x - 70, gy - 170, 16, 170);
+      ctx.fillRect(x + 54, gy - 170, 16, 170);
+      ctx.fillRect(x - 96, gy - 190, 192, 18);
+      ctx.fillRect(x - 80, gy - 150, 160, 12);
+      break;
+    case "room":
+    case "cellar":
+      ctx.fillStyle = pr.t === "room" ? "#e9dcc3" : "#3b3a40";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = pr.t === "room" ? "#d2c19e" : "#2c2b31";
+      ctx.fillRect(0, 0, W, 120);
+      break;
+    case "table":
+      ctx.fillStyle = "#8a6a45";
+      ctx.fillRect(x - 130, gy - 60, 260, 18);
+      ctx.fillRect(x - 110, gy - 42, 14, 60);
+      ctx.fillRect(x + 96, gy - 42, 14, 60);
+      ctx.fillStyle = "#fff";
+      for (const dx of [-70, 0, 70]) {
+        ctx.beginPath();
+        ctx.ellipse(x + dx, gy - 64, 24, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case "pillar":
+      ctx.fillStyle = "#7a5c3c";
+      ctx.fillRect(x - 16, 120, 32, gy - 100);
+      break;
+    case "hook":
+      ctx.strokeStyle = "#c9a15a";
+      ctx.lineWidth = 5;
+      for (const dx of [-14, 0, 14]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, 300);
+        ctx.lineTo(x + dx, 380);
+        ctx.stroke();
+      }
+      break;
+    case "doorway":
+      ctx.fillStyle = "#bfe3f2";
+      ctx.fillRect(x - 40, gy - 220, 80, 230);
+      break;
+    case "wick": {
+      ctx.fillStyle = "#55525c";
+      ctx.fillRect(x - 50, gy - 200, 100, 210);
+      const glow = 0.5 + 0.3 * Math.sin(t * 2);
+      ctx.fillStyle = `rgba(230,80,40,${glow})`;
+      ctx.beginPath();
+      ctx.arc(x, gy - 110, 16, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case "shelf":
+      ctx.fillStyle = "#5b4630";
+      ctx.fillRect(x - 80, gy - 150, 160, 12);
+      ctx.fillStyle = "#c9a15a";
+      ctx.beginPath();
+      ctx.arc(x, gy - 172, 20, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case "gate": {
+      ctx.fillStyle = "#6e6c78";
+      ctx.fillRect(x - 80, gy - 260, 160, 270);
+      const a = 0.45 + 0.25 * Math.sin(t * 1.5);
+      ctx.fillStyle = `rgba(90,190,230,${a})`;
+      ctx.fillRect(x - 56, gy - 236, 112, 246);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+export function sceneCam(scene, x) {
+  return Math.max(0, Math.min(scene.width - W, x - W / 2));
+}
+
+export function drawScene(ctx, s, scene, t, actors, playerX, bare = false) {
+  const p = PAL[scene.era];
+  const cam = sceneCam(scene, playerX);
+  const indoor = !scene.outdoor;
+  if (!indoor) {
+    sky(ctx, p, scene.era);
+    ctx.fillStyle = p.far;
+    for (let i = -1; i < 6; i++) {
+      const hx = i * 420 - ((cam * 0.15) % 420);
+      poly(ctx, [
+        [hx, 420],
+        [hx + 210, 250 + (i % 2) * 40],
+        [hx + 420, 420],
+      ]);
+      ctx.fill();
+    }
+  }
+  const props = (scene.props || []).filter((pr) => test(pr.when, s.flags));
+  for (const pr of props)
+    if ((pr.par ?? 1) < 1 || pr.t === "room" || pr.t === "cellar")
+      prop(ctx, pr, p, cam, scene.era, t);
+  ctx.fillStyle = indoor
+    ? scene.era === "now" && scene.id === "home_now"
+      ? "#b89868"
+      : "#4a4850"
+    : p.ground;
+  ctx.fillRect(0, 520, W, 200);
+  ctx.fillStyle = "rgba(0,0,0,0.08)";
+  ctx.fillRect(0, 520, W, 14);
+  for (const pr of props)
+    if ((pr.par ?? 1) >= 1 && pr.t !== "room" && pr.t !== "cellar")
+      prop(ctx, pr, p, cam, scene.era, t);
+
+  ctx.textAlign = "center";
+  ctx.font = "22px sans-serif";
+  for (const e of bare ? [] : visibleExits(scene, s.flags)) {
+    const x = e.x - cam;
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(x - 46, 470, 92, 36, 10);
+    ctx.fill();
+    ctx.fillStyle = "#24384a";
+    ctx.fillText(e.label, x, 496);
+  }
+  const drawables = [];
+  // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
+  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: 560, o });
+  for (const a of actors) drawables.push({ y: a.y, a });
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) {
+    if (d.a) {
+      person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
+      continue;
+    }
+    const o = d.o;
+    const x = o.x - cam;
+    if (o.kind === "person") person(ctx, x, 560, o.color, t, false);
+    const near = Math.abs(o.x - playerX) < 240;
+    const top = o.kind === "person" ? 400 : 430;
+    ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
+    const bounce = near ? Math.sin(t * 5) * 5 : 0;
+    poly(ctx, [
+      [x - 14, top + bounce],
+      [x + 14, top + bounce],
+      [x, top + 20 + bounce],
+    ]);
+    ctx.fill();
+    if (near) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      const tw = ctx.measureText(o.label).width + 24;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, top - 44 + bounce, tw, 34, 8);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(o.label, x, top - 20 + bounce);
+    }
+  }
+}

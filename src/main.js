@@ -1,0 +1,487 @@
+import { newState, ERA_NAME } from "./state.js";
+import { saveTo, loadFrom, hasSave } from "./save.js";
+import { SCENES } from "./data/scenes.js";
+import { PLACES, W, H } from "./data/world.js";
+import { EVENTS } from "./data/script.js";
+import { placeAt, nearestWalkable, findPath } from "./overworld.js";
+import { canSwitch, switchEra, WHY_TEXT } from "./era.js";
+import { createRunner } from "./events.js";
+import {
+  nearObj,
+  nearExit,
+  clampToBand,
+  enterEvent,
+  visibleObjs,
+  visibleExits,
+} from "./scene.js";
+import { drawMap, drawScene, sceneCam, CHARA } from "./render.js";
+import * as ui from "./ui.js";
+import { VERSION, checkUpdate } from "./update.js";
+import { createSession } from "./battleui.js";
+import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
+
+// 古い Safari（15 以前）には roundRect が無いので、角丸を自前で描く
+if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(Number(r) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + rr, y);
+    this.arcTo(x + w, y, x + w, y + h, rr);
+    this.arcTo(x + w, y + h, x, y + h, rr);
+    this.arcTo(x, y + h, x, y, rr);
+    this.arcTo(x, y, x + w, y, rr);
+    this.closePath();
+  };
+}
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const snap = document.createElement("canvas");
+const sctx = snap.getContext("2d");
+
+// 保存先。Cookie を全部ブロックする設定では localStorage に触れただけで落ちるので、1回だけ安全に取る
+function getStorage() {
+  try {
+    const st = window.localStorage;
+    st.getItem("toki.probe");
+    return st;
+  } catch {
+    const m = {};
+    return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+  }
+}
+const storage = getStorage();
+const GUARD = { guardMs: 280 };
+
+let s = newState();
+let runner = createRunner(s, GUARD);
+let savedExists = hasSave(storage);
+let confirmFresh = false; // 「はじめから」の確かめ
+let holdId = null; // 早歩きに使っている指
+let screen = "title";
+let target = null; // {x,y}
+let pending = null; // {obj}|{exit}|{place}
+let route = []; // 全体図で、これから通る点
+let menuOpen = false;
+let toast = null; // {text, t}
+let fade = null; // {t, dur}
+let wasBusy = false;
+let busyKey = "";
+let moving = false;
+let holding = false;
+let time = 0;
+let trail = [];
+let dpr = 1;
+let battle = null; // 戦闘中だけある
+let bag = null; // 「もちもの」を開いているあいだ
+let shop = null; // 店を開いているあいだ
+
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = Math.floor(W * scale) + "px";
+  canvas.style.height = Math.floor(H * scale) + "px";
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  snap.width = canvas.width;
+  snap.height = canvas.height;
+}
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", resize);
+resize();
+
+function toLogical(ev) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: ((ev.clientX - r.left) * W) / r.width,
+    y: ((ev.clientY - r.top) * H) / r.height,
+  };
+}
+
+function save() {
+  if (saveTo(storage, s)) savedExists = true;
+}
+
+function say(text) {
+  toast = { text, t: 2.2 };
+}
+
+function resetTrail() {
+  trail = [];
+  route = [];
+  target = null;
+  pending = null;
+  moving = false;
+}
+
+// 場面や時代に着いた直後に呼ぶ：保存し、入ったときの出来事を起こす
+function afterArrive(keepTrail = false) {
+  if (keepTrail) {
+    route = [];
+    target = null;
+    pending = null;
+    moving = false;
+  } else resetTrail();
+  save();
+  if (s.mode === "scene") {
+    const ev = enterEvent(SCENES[s.sceneId], s.flags);
+    if (ev) runner.start(EVENTS[ev]);
+  }
+}
+
+function enterScene(id, x) {
+  const sc = SCENES[id];
+  // 倒した敵は、場面に入り直すとまた出る
+  for (const k of Object.keys(s.flags)) if (k.startsWith("_k_")) delete s.flags[k];
+  s.mode = "scene";
+  s.sceneId = id;
+  s.era = sc.era;
+  s.x = x ?? sc.entryX ?? 200;
+  s.y = 600;
+  afterArrive();
+}
+
+function exitTo(exit) {
+  const sc = SCENES[s.sceneId];
+  if (exit.to === "map") {
+    const place = PLACES.find((p) => p.id === sc.place);
+    s.mode = "map";
+    s.sceneId = null;
+    const p = nearestWalkable(s.era, s.flags, place.x, place.y + 52);
+    s.x = p.x;
+    s.y = p.y;
+    afterArrive();
+  } else enterScene(exit.to, exit.tx);
+}
+
+function startSwitch(era) {
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.drawImage(canvas, 0, 0);
+  switchEra(s, era);
+  fade = { t: 0, dur: 0.8 };
+  menuOpen = false;
+  afterArrive();
+}
+
+function begin(fresh) {
+  s = fresh ? newState() : loadFrom(storage);
+  // 7: 地形が変わった後の古い記録でも、立てる所から始める
+  if (s.mode === "map") {
+    const p = nearestWalkable(s.era, s.flags, s.x, s.y);
+    s.x = p.x;
+    s.y = p.y;
+  }
+  runner = createRunner(s, GUARD);
+  confirmFresh = false;
+  battle = null;
+  bag = null;
+  shop = null;
+  screen = "play";
+  menuOpen = false;
+  wasBusy = false;
+  fade = null;
+  afterArrive();
+}
+
+function onDown(ev) {
+  ev.preventDefault();
+  const { x: px, y: py } = toLogical(ev);
+  if (screen === "title") {
+    if (confirmFresh) {
+      if (ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(true);
+      else confirmFresh = false;
+    } else if (savedExists && ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(false);
+    else if (ui.hitBtn(ui.TITLE_BTN.fresh, px, py)) {
+      if (savedExists) confirmFresh = true;
+      else begin(true);
+    }
+    return;
+  }
+  if (fade) return;
+  if (runner.busy) {
+    if (battle) battle.tap(px, py);
+    else if (shop) shop.tap(px, py);
+    else runner.tap();
+    return;
+  }
+  if (bag) {
+    bag.tap(px, py);
+    if (bag.closed) {
+      bag = null;
+      save();
+    }
+    return;
+  }
+  if (menuOpen) {
+    const era = ui.hitMenu(px, py);
+    if (era) {
+      const c = canSwitch(s, era);
+      if (c.ok) startSwitch(era);
+      else say(WHY_TEXT[c.why]);
+    } else menuOpen = false;
+    return;
+  }
+  if (hitBagBtn(px, py)) {
+    bag = createBag(s);
+    target = null;
+    pending = null;
+    return;
+  }
+  if (s.flags.watch && ui.hitWatch(px, py)) {
+    menuOpen = true;
+    target = null;
+    pending = null;
+    return;
+  }
+  holding = true;
+  holdId = ev.pointerId;
+  if (s.mode === "map") {
+    const pl = placeAt(s.era, s.flags, px, py);
+    pending = pl ? { place: pl } : null;
+    route = findPath(
+      s.era,
+      s.flags,
+      s,
+      pl ? { x: pl.x, y: pl.y } : { x: px, y: py },
+    );
+    target = route.shift() || null;
+    return;
+  }
+  const sc = SCENES[s.sceneId];
+  const wx = px + sceneCam(sc, s.x);
+  const obj = py > 330 ? nearObj(sc, s.flags, wx, 70) : null;
+  const exit = !obj && py > 400 ? nearExit(sc, s.flags, wx, 60) : null;
+  if (obj) {
+    const side = s.x < obj.x ? -70 : 70;
+    target = clampToBand(sc, obj.x + (obj.kind === "person" ? side : 0), 600);
+    pending = { obj };
+  } else if (exit) {
+    target = clampToBand(sc, exit.x, 600);
+    pending = { exit };
+  } else {
+    target = clampToBand(sc, wx, py);
+    pending = null;
+  }
+}
+
+function onUp(ev) {
+  if (ev && holdId !== null && ev.pointerId !== holdId) return;
+  holding = false;
+  holdId = null;
+}
+
+canvas.addEventListener("pointerdown", onDown);
+window.addEventListener("pointerup", onUp);
+window.addEventListener("pointercancel", onUp);
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+function arrive() {
+  const p = pending;
+  target = null;
+  pending = null;
+  moving = false;
+  if (!p) return;
+  if (p.place) {
+    if (Math.hypot(p.place.x - s.x, p.place.y - s.y) <= p.place.r + 12)
+      enterScene(p.place.scene[s.era]);
+  } else if (p.obj) {
+    if (Math.abs(p.obj.x - s.x) <= 90) runner.start(EVENTS[p.obj.event]);
+  } else if (p.exit) {
+    if (Math.abs(p.exit.x - s.x) <= 20) exitTo(p.exit);
+  }
+}
+
+function update(dt) {
+  time += dt;
+  if (toast && (toast.t -= dt) <= 0) toast = null;
+  if (screen !== "play") return;
+  if (fade && (fade.t += dt) >= fade.dur) fade = null;
+  runner.tick(dt * 1000);
+  if (runner.view && runner.view.kind === "battle") {
+    if (!battle) battle = createSession(s, runner.view.id);
+    battle.update(dt * 1000);
+    if (battle.done === "win") {
+      battle = null;
+      runner.resolve("win");
+    }
+  } else battle = null;
+  if (runner.view && runner.view.kind === "shop") {
+    if (!shop) shop = createShop(s, runner.view.id);
+    if (shop.closed) {
+      shop = null;
+      runner.resolve("close");
+    }
+  } else shop = null;
+  if (wasBusy && !runner.busy) {
+    wasBusy = false;
+    const key = s.mode + "/" + s.sceneId + "/" + s.era;
+    afterArrive(key === busyKey);
+  }
+  if (runner.busy && !wasBusy) busyKey = s.mode + "/" + s.sceneId + "/" + s.era;
+  wasBusy = runner.busy;
+  if (runner.busy || fade || menuOpen || bag) {
+    moving = false;
+    return;
+  }
+  if (!target) {
+    moving = false;
+    return;
+  }
+  moving = true;
+  if (s.mode === "map") {
+    let left = (holding ? 300 : 210) * dt;
+    while (target && left > 0) {
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= left) {
+        s.x = target.x;
+        s.y = target.y;
+        left -= d;
+        if (route.length) target = route.shift();
+        else arrive();
+      } else {
+        s.x += (dx / d) * left;
+        s.y += (dy / d) * left;
+        left = 0;
+      }
+    }
+  } else {
+    const speed = (holding ? 430 : 290) * dt;
+    const dx = target.x - s.x;
+    const dy = target.y - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= speed) {
+      s.x = target.x;
+      s.y = target.y;
+      arrive();
+    } else {
+      s.x += (dx / d) * speed;
+      s.y += (dy / d) * speed;
+    }
+  }
+  trail.unshift({ x: s.x, y: s.y });
+  if (trail.length > 80) trail.length = 80;
+}
+
+function actors() {
+  const gap = s.mode === "map" ? 10 : 20;
+  const list = [];
+  if (battle) return list; // 戦闘中は battleui が描く
+  s.team.forEach((id, i) => {
+    const p =
+      i === 0
+        ? s
+        : (trail.length > i * gap ? trail[i * gap] : null) || {
+            x: s.x - i * (s.mode === "map" ? 14 : 60),
+            y: s.y,
+          };
+    list.push({ x: p.x, y: p.y, color: CHARA[id] || "#888", moving });
+  });
+  return list.reverse();
+}
+
+function drawWorld(era) {
+  // era が今と違うとき（flash）は、同じ場所のその時代を見せる
+  if (s.mode === "map" || era !== s.era) {
+    if (s.mode === "scene") {
+      const place = PLACES.find((p) => p.id === SCENES[s.sceneId].place);
+      const other = place && place.scene[era] && SCENES[place.scene[era]];
+      if (other) {
+        const x = (s.x * other.width) / SCENES[s.sceneId].width;
+        drawScene(ctx, s, other, time, [], x);
+        return other.title;
+      }
+    }
+    drawMap(ctx, s, era, time, era === s.era ? actors() : []);
+    return "ミナハ湾";
+  }
+  const sc = SCENES[s.sceneId];
+  drawScene(ctx, s, sc, time, actors(), s.x, !!battle);
+  return sc.title;
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (screen === "title") {
+    ui.drawTitle(ctx, time, savedExists, VERSION, confirmFresh);
+    return;
+  }
+  const flash =
+    runner.view && runner.view.kind === "flash" ? runner.view : null;
+  const era = flash ? flash.era : s.era;
+  const title = drawWorld(era);
+  if (flash) {
+    const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
+    ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - Math.max(0, k))})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (fade) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1 - fade.t / fade.dur;
+    ctx.drawImage(snap, 0, 0);
+    ctx.restore();
+    ctx.fillStyle = `rgba(140,210,240,${0.35 * Math.sin((fade.t / fade.dur) * Math.PI)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ui.drawLabel(ctx, `${ERA_NAME[era]}　${title}`, VERSION);
+  if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time);
+  if (menuOpen) ui.drawMenu(ctx, s);
+  if (!runner.busy && !menuOpen) drawBagBtn(ctx);
+  if (battle) battle.draw(ctx, time);
+  if (shop) shop.draw(ctx, time);
+  if (bag) bag.draw(ctx, time);
+  if (runner.view && runner.view.kind === "say")
+    ui.drawSay(ctx, runner.view, time);
+  if (toast) ui.drawToast(ctx, toast.text);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  // 先に次のコマを頼んでおく。途中で何か落ちても、画面が止まったままにならない
+  requestAnimationFrame(frame);
+  try {
+    update(dt);
+    draw();
+  } catch (err) {
+    console.error(err);
+  }
+}
+requestAnimationFrame(frame);
+checkUpdate();
+
+// 確認用（自動の通し確認で使う）
+window.__toki = {
+  get state() {
+    return s;
+  },
+  get busy() {
+    return runner.busy;
+  },
+  get screen() {
+    return screen;
+  },
+  get battle() {
+    return battle;
+  },
+  get bag() {
+    return bag;
+  },
+  get shop() {
+    return shop;
+  },
+  get menuOpen() {
+    return menuOpen;
+  },
+  objs: () =>
+    s.mode === "scene"
+      ? visibleObjs(SCENES[s.sceneId], s.flags).map((o) => o.id)
+      : [],
+  exits: () =>
+    s.mode === "scene"
+      ? visibleExits(SCENES[s.sceneId], s.flags).map((e) => e.to)
+      : [],
+  cam: () => (s.mode === "scene" ? sceneCam(SCENES[s.sceneId], s.x) : 0),
+};

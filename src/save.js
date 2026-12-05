@@ -1,0 +1,89 @@
+import { newState, ERAS } from "./state.js";
+import { SCENES } from "./data/scenes.js";
+import { newHero, HERO_BASE, GEAR } from "./data/rpg.js";
+
+// 育ちの記録を整える（前の版の記録には無いので足す。おかしな値は作り直す）
+function fixHeroes(s) {
+  if (!isObj(s.heroes)) s.heroes = {};
+  // 連れて歩く組：仲間のうちから3人まで。ナギは必ず先頭
+  const team = Array.isArray(s.team) ? s.team.filter((id, i, a) => s.party.includes(id) && a.indexOf(id) === i) : s.party.slice();
+  s.team = ["nagi", ...team.filter((id) => id !== "nagi")].slice(0, 3);
+  if (!Number.isFinite(s.gold) || s.gold < 0) s.gold = 30;
+  for (const id of s.party) {
+    if (!HERO_BASE[id]) continue;
+    const h = s.heroes[id];
+    const ok =
+      isObj(h) &&
+      Number.isInteger(h.lv) &&
+      h.lv >= 1 &&
+      Number.isFinite(h.exp) &&
+      Number.isFinite(h.hp) &&
+      Number.isFinite(h.tp) &&
+      (h.weapon === null || !!GEAR[h.weapon]) &&
+      (h.armor === null || !!GEAR[h.armor]) &&
+      (h.charm === undefined || h.charm === null || !!GEAR[h.charm]);
+    if (!ok) s.heroes[id] = newHero(id);
+    else if (h.charm === undefined) h.charm = null;
+  }
+  return s;
+}
+
+export const KEY = "toki.save.v1";
+
+export function serialize(s) {
+  return JSON.stringify(s);
+}
+
+function isObj(o) {
+  return !!o && typeof o === "object" && !Array.isArray(o);
+}
+
+export function deserialize(str) {
+  try {
+    const s = JSON.parse(str);
+    const ok =
+      isObj(s) &&
+      s.v === 1 &&
+      ERAS.includes(s.era) &&
+      (s.mode === "map" || s.mode === "scene") &&
+      Number.isFinite(s.x) &&
+      Number.isFinite(s.y) &&
+      isObj(s.flags) &&
+      isObj(s.items) &&
+      Array.isArray(s.visited) &&
+      Array.isArray(s.party) &&
+      (s.mode === "map" ||
+        (typeof s.sceneId === "string" &&
+          !!SCENES[s.sceneId] &&
+          SCENES[s.sceneId].era === s.era));
+    return ok ? fixHeroes(s) : newState();
+  } catch {
+    return newState();
+  }
+}
+
+export function saveTo(storage, s) {
+  try {
+    storage.setItem(KEY, serialize(s));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasSave(storage) {
+  try {
+    return !!storage.getItem(KEY);
+  } catch {
+    return false;
+  }
+}
+
+export function loadFrom(storage) {
+  try {
+    const str = storage.getItem(KEY);
+    return str ? deserialize(str) : newState();
+  } catch {
+    return newState();
+  }
+}

@@ -1,0 +1,688 @@
+// 育ち・わざ・武器・道具・店。数字はここに集める。
+
+export const MAX_LV = 50;
+
+// 素の強さ（Lv1）と、1上がるごとの伸び
+export const HERO_BASE = {
+  nagi: {
+    name: "ナギ",
+    type: "hiki",
+    arm: "舶刀",
+    hp: 120,
+    tp: 14,
+    atk: 22,
+    def: 6,
+    spd: 1.0,
+    grow: { hp: 14, tp: 2, atk: 3, def: 1 },
+  },
+  sayo: {
+    name: "サヨ",
+    type: "michi",
+    arm: "弓",
+    hp: 95,
+    tp: 20,
+    atk: 16,
+    def: 4,
+    spd: 1.2,
+    grow: { hp: 10, tp: 3, atk: 2, def: 1 },
+  },
+  hayase: {
+    name: "ハヤセ",
+    type: "shibuki",
+    arm: "戦槌",
+    hp: 150,
+    tp: 12,
+    atk: 28,
+    def: 8,
+    spd: 0.8,
+    grow: { hp: 18, tp: 2, atk: 4, def: 2 },
+  },
+};
+
+// わざ。lv で覚える。eff は battle.js が読む
+export const TECHS = {
+  nagi: [
+    {
+      id: "hikinami",
+      lv: 1,
+      name: "引き波",
+      tp: 4,
+      note: "敵ぜんぶを寄せて斬り、相手の手を遅らせる",
+      eff: { all: 0.6, type: "hiki", slow: 40 },
+    },
+    {
+      id: "issen",
+      lv: 3,
+      name: "一閃",
+      tp: 5,
+      note: "1体を引き寄せ、すれ違いざまに斬る",
+      eff: { one: 1.9, type: "hiki" },
+    },
+    {
+      id: "sokobiki",
+      lv: 5,
+      name: "底引き",
+      tp: 7,
+      note: "敵ぜんぶを斬り、力を引いて弱らせる",
+      eff: { all: 0.8, type: "hiki", atkDown: 0.75 },
+    },
+    {
+      id: "uzumaki",
+      lv: 8,
+      name: "渦巻き",
+      tp: 10,
+      note: "敵ぜんぶを巻きこみ、相手の手を振り出しに戻す",
+      eff: { all: 1.2, type: "hiki", reset: true },
+    },
+    {
+      id: "nagibarai",
+      lv: 12,
+      name: "凪払い",
+      tp: 14,
+      note: "1体に深く斬りこむ。守りを無いものとして通す",
+      eff: { one: 3.0, type: "hiki", pierce: true },
+    },
+  ],
+  sayo: [
+    {
+      id: "michibue",
+      lv: 1,
+      name: "満ち笛",
+      tp: 5,
+      note: "合図の笛で、味方みんなを立て直す",
+      eff: { heal: 0.35 },
+    },
+    {
+      id: "hiya",
+      lv: 2,
+      name: "火矢",
+      tp: 3,
+      note: "1体を射る。まぶしくて次の一手を外させる",
+      eff: { one: 1.5, type: "michi", blind: true },
+    },
+    {
+      id: "oishio",
+      lv: 4,
+      name: "追い潮",
+      tp: 7,
+      note: "味方みんなのゲージを半分満たす",
+      eff: { haste: 50 },
+    },
+    {
+      id: "omichi",
+      lv: 7,
+      name: "大満ち",
+      tp: 12,
+      note: "味方みんなを大きく立て直し、倒れた者も起こす",
+      eff: { heal: 0.7, revive: true },
+    },
+    {
+      id: "yanoame",
+      lv: 11,
+      name: "矢の雨",
+      tp: 11,
+      note: "敵ぜんぶに矢を降らせる",
+      eff: { all: 1.5, type: "michi" },
+    },
+  ],
+  hayase: [
+    {
+      id: "shibukiuchi",
+      lv: 1,
+      name: "しぶき打ち",
+      tp: 4,
+      note: "敵ぜんぶを叩く。人に強く、ハミに弱い",
+      eff: { all: 0.9, type: "shibuki" },
+    },
+    {
+      id: "kuiuchi",
+      lv: 3,
+      name: "杭打ち",
+      tp: 5,
+      note: "1体を真上から打ちこむ",
+      eff: { one: 2.2, type: "plain" },
+    },
+    {
+      id: "niodachi",
+      lv: 5,
+      name: "仁王立ち",
+      tp: 5,
+      note: "しばらく敵の攻めを一人で受け、受ける傷を半分にする",
+      eff: { guard: 3 },
+    },
+    {
+      id: "jinarashi",
+      lv: 8,
+      name: "地ならし",
+      tp: 9,
+      note: "敵ぜんぶを叩き、守りを崩す",
+      eff: { all: 1.1, type: "shibuki", defDown: 1.3 },
+    },
+    {
+      id: "iwakudaki",
+      lv: 12,
+      name: "岩砕き",
+      tp: 13,
+      note: "1体に全力の一撃",
+      eff: { one: 3.4, type: "plain" },
+    },
+  ],
+};
+
+// 武器（who が持てる人）・身につける物・かざり。rank は強さの段
+export const GEAR = {
+  // ナギ：舶刀（船乗りの片刃の刀）
+  hakuto0: {
+    kind: "weapon",
+    who: "nagi",
+    rank: 1,
+    name: "父の古い舶刀",
+    atk: 0,
+    price: 0,
+  },
+  hakuto1: {
+    kind: "weapon",
+    who: "nagi",
+    rank: 2,
+    name: "鉄の舶刀",
+    atk: 6,
+    price: 120,
+  },
+  hakuto2: {
+    kind: "weapon",
+    who: "nagi",
+    rank: 3,
+    name: "砦の軍刀",
+    atk: 13,
+    price: 380,
+  },
+  hakuto3: {
+    kind: "weapon",
+    who: "nagi",
+    rank: 4,
+    name: "鯱党の曲刀",
+    atk: 21,
+    price: 900,
+  },
+  hakuto4: {
+    kind: "weapon",
+    who: "nagi",
+    rank: 5,
+    name: "凪の太刀",
+    atk: 32,
+    price: 0,
+  },
+  // サヨ：弓
+  yumi0: {
+    kind: "weapon",
+    who: "sayo",
+    rank: 1,
+    name: "浜の小弓",
+    atk: 0,
+    price: 0,
+  },
+  yumi1: {
+    kind: "weapon",
+    who: "sayo",
+    rank: 2,
+    name: "猟師の弓",
+    atk: 5,
+    price: 110,
+  },
+  yumi2: {
+    kind: "weapon",
+    who: "sayo",
+    rank: 3,
+    name: "砦の長弓",
+    atk: 11,
+    price: 360,
+  },
+  yumi3: {
+    kind: "weapon",
+    who: "sayo",
+    rank: 4,
+    name: "合図の強弓",
+    atk: 18,
+    price: 860,
+  },
+  yumi4: {
+    kind: "weapon",
+    who: "sayo",
+    rank: 5,
+    name: "月の弓",
+    atk: 28,
+    price: 0,
+  },
+  // ハヤセ：戦槌
+  tsuchi0: {
+    kind: "weapon",
+    who: "hayase",
+    rank: 1,
+    name: "見習いの槌",
+    atk: 0,
+    price: 0,
+  },
+  tsuchi1: {
+    kind: "weapon",
+    who: "hayase",
+    rank: 2,
+    name: "鉄頭の槌",
+    atk: 7,
+    price: 130,
+  },
+  tsuchi2: {
+    kind: "weapon",
+    who: "hayase",
+    rank: 3,
+    name: "砦の戦槌",
+    atk: 15,
+    price: 400,
+  },
+  tsuchi3: {
+    kind: "weapon",
+    who: "hayase",
+    rank: 4,
+    name: "杭砕きの大槌",
+    atk: 24,
+    price: 950,
+  },
+  tsuchi4: {
+    kind: "weapon",
+    who: "hayase",
+    rank: 5,
+    name: "一番杭の槌",
+    atk: 36,
+    price: 0,
+  },
+  // 身につける物（誰でも）
+  yoroi1: { kind: "armor", rank: 1, name: "麻の上着", def: 2, price: 40 },
+  yoroi2: { kind: "armor", rank: 2, name: "帆布の胴着", def: 5, price: 130 },
+  yoroi3: { kind: "armor", rank: 3, name: "革の胸当て", def: 9, price: 340 },
+  yoroi4: { kind: "armor", rank: 4, name: "鎖かたびら", def: 14, price: 780 },
+  yoroi5: { kind: "armor", rank: 5, name: "砦の胴鎧", def: 20, price: 0 },
+  // かざり（誰でも）
+  kazari_ude: {
+    kind: "charm",
+    rank: 2,
+    name: "力の腕輪",
+    atk: 4,
+    price: 220,
+    note: "攻め+4",
+  },
+  kazari_kai: {
+    kind: "charm",
+    rank: 2,
+    name: "貝の守り",
+    hp: 30,
+    price: 200,
+    note: "体力+30",
+  },
+  kazari_shio: {
+    kind: "charm",
+    rank: 3,
+    name: "潮の耳飾り",
+    tp: 10,
+    price: 320,
+    note: "わざの力+10",
+  },
+  kazari_ashi: {
+    kind: "charm",
+    rank: 3,
+    name: "早足の足輪",
+    spd: 0.15,
+    price: 450,
+    note: "ゲージが速く満ちる",
+  },
+  kazari_tate: {
+    kind: "charm",
+    rank: 4,
+    name: "砦の盾章",
+    def: 6,
+    hp: 40,
+    price: 700,
+    note: "守り+6・体力+40",
+  },
+};
+
+export const START_WEAPON = {
+  nagi: "hakuto0",
+  sayo: "yumi0",
+  hayase: "tsuchi0",
+};
+export const SLOTS = ["weapon", "armor", "charm"];
+export const SLOT_NAME = {
+  weapon: "武器",
+  armor: "身につける物",
+  charm: "かざり",
+};
+
+// 道具。同じ働きに段がある（並・上・特）
+export const ITEMS = {
+  // 体力
+  hoshiuo: {
+    rank: 1,
+    name: "干し魚",
+    note: "1人の体力を60戻す",
+    price: 12,
+    eff: { hp: 60 },
+  },
+  yakiuo: {
+    rank: 2,
+    name: "焼き魚の包み",
+    note: "1人の体力を160戻す",
+    price: 45,
+    eff: { hp: 160 },
+  },
+  tairyo: {
+    rank: 3,
+    name: "大漁めし",
+    note: "1人の体力をすっかり戻す",
+    price: 140,
+    eff: { hp: 9999 },
+  },
+  hamanabe: {
+    rank: 2,
+    name: "浜鍋",
+    note: "みんなの体力を100戻す",
+    price: 110,
+    eff: { allHp: 100 },
+  },
+  iwainabe: {
+    rank: 3,
+    name: "祝い鍋",
+    note: "みんなの体力を300戻す",
+    price: 320,
+    eff: { allHp: 300 },
+  },
+  // わざの力
+  shioame: {
+    rank: 1,
+    name: "潮飴",
+    note: "1人のわざの力を15戻す",
+    price: 28,
+    eff: { tp: 15 },
+  },
+  mitsuame: {
+    rank: 2,
+    name: "蜜飴",
+    note: "1人のわざの力を40戻す",
+    price: 90,
+    eff: { tp: 40 },
+  },
+  tsukishizuku: {
+    rank: 3,
+    name: "月の雫",
+    note: "1人のわざの力をすっかり戻す",
+    price: 260,
+    eff: { tp: 9999 },
+  },
+  // 起こす
+  kitsuke: {
+    rank: 1,
+    name: "気つけ草",
+    note: "倒れた者を、体力4割で起こす",
+    price: 60,
+    eff: { revive: 0.4 },
+  },
+  kitsukezake: {
+    rank: 2,
+    name: "気つけ酒",
+    note: "倒れた者を、体力すっかりで起こす",
+    price: 240,
+    eff: { revive: 1 },
+  },
+  // 戦いでだけ使う
+  kayaku: {
+    rank: 1,
+    name: "火薬玉",
+    note: "敵ぜんぶに50の傷（戦いでだけ）",
+    price: 50,
+    battleOnly: true,
+    eff: { bomb: 50 },
+  },
+  okayaku: {
+    rank: 2,
+    name: "大火薬玉",
+    note: "敵ぜんぶに140の傷（戦いでだけ）",
+    price: 170,
+    battleOnly: true,
+    eff: { bomb: 140 },
+  },
+  kemuri: {
+    rank: 1,
+    name: "煙玉",
+    note: "敵ぜんぶの次の一手を外させる（戦いでだけ）",
+    price: 55,
+    battleOnly: true,
+    eff: { smoke: true },
+  },
+  chikaramizu: {
+    rank: 2,
+    name: "力水",
+    note: "みんなの攻めを3割上げる（戦いでだけ）",
+    price: 120,
+    battleOnly: true,
+    eff: { power: 1.3 },
+  },
+};
+
+export const RANK_NAME = { 1: "並", 2: "上", 3: "特", 4: "極", 5: "秘" };
+
+// 店。片方の時代で買った物は、もう片方でも使える
+export const SHOPS = {
+  yorozu_now: {
+    name: "よろず屋",
+    goods: [
+      "hoshiuo",
+      "yakiuo",
+      "shioame",
+      "kitsuke",
+      "kayaku",
+      "kemuri",
+      "hakuto1",
+      "yumi1",
+      "tsuchi1",
+      "yoroi1",
+      "yoroi2",
+      "kazari_kai",
+    ],
+  },
+  monouri_past: {
+    name: "砦の物売り",
+    goods: [
+      "yakiuo",
+      "hamanabe",
+      "mitsuame",
+      "kitsukezake",
+      "okayaku",
+      "chikaramizu",
+      "hakuto2",
+      "yumi2",
+      "tsuchi2",
+      "yoroi3",
+      "kazari_ude",
+      "kazari_ashi",
+    ],
+  },
+};
+
+export const MONEY = "銭";
+
+// 次の Lv までに要る経験
+export function expNeed(lv) {
+  return Math.round(18 * Math.pow(lv, 1.6));
+}
+
+export function newHero(id) {
+  const st = {
+    lv: 1,
+    exp: 0,
+    weapon: START_WEAPON[id] || null,
+    armor: null,
+    charm: null,
+    hp: 0,
+    tp: 0,
+  };
+  const m = statsOf(id, st);
+  st.hp = m.maxHp;
+  st.tp = m.maxTp;
+  return st;
+}
+
+// いまの強さ（Lv と装備こみ）
+export function statsOf(id, st) {
+  const b = HERO_BASE[id];
+  const up = Math.max(0, (st.lv || 1) - 1);
+  let hp = b.hp + b.grow.hp * up;
+  let tp = b.tp + b.grow.tp * up;
+  let atk = b.atk + b.grow.atk * up;
+  let def = b.def + b.grow.def * up;
+  let spd = b.spd;
+  for (const slot of SLOTS) {
+    const g = GEAR[st[slot]];
+    if (!g) continue;
+    hp += g.hp || 0;
+    tp += g.tp || 0;
+    atk += g.atk || 0;
+    def += g.def || 0;
+    spd += g.spd || 0;
+  }
+  return { name: b.name, type: b.type, spd, maxHp: hp, maxTp: tp, atk, def };
+}
+
+export function techsOf(id, lv) {
+  return (TECHS[id] || []).filter((t) => t.lv <= lv);
+}
+
+// 経験を足す。上がった Lv と、覚えたわざを返す。上がったら全快
+export function gainExp(id, st, amount) {
+  const out = { levels: 0, learned: [] };
+  st.exp += Math.max(0, Math.floor(amount) || 0);
+  while (st.lv < MAX_LV && st.exp >= expNeed(st.lv)) {
+    st.exp -= expNeed(st.lv);
+    st.lv += 1;
+    out.levels += 1;
+    for (const t of TECHS[id] || [])
+      if (t.lv === st.lv) out.learned.push(t.name);
+  }
+  if (st.lv >= MAX_LV) st.exp = 0;
+  if (out.levels) {
+    const m = statsOf(id, st);
+    st.hp = m.maxHp;
+    st.tp = m.maxTp;
+  }
+  return out;
+}
+
+export function restAll(s) {
+  for (const id of Object.keys(s.heroes)) {
+    const m = statsOf(id, s.heroes[id]);
+    s.heroes[id].hp = m.maxHp;
+    s.heroes[id].tp = m.maxTp;
+  }
+}
+
+export function owned(s, key) {
+  return (s.items[key] || 0) > 0;
+}
+
+// 買う。装備は1つ持てば十分なので、持っていたら買えない
+export function buy(s, key) {
+  const g = GEAR[key] || ITEMS[key];
+  if (!g) return "none";
+  if (GEAR[key] && owned(s, key)) return "have";
+  if (s.gold < g.price) return "poor";
+  s.gold -= g.price;
+  s.items[key] = (s.items[key] || 0) + 1;
+  return "ok";
+}
+
+// 装備できる物の一覧（外す＝null も含む）。強い順ではなく段の低い順
+export function gearChoices(s, id, kind) {
+  const list = Object.keys(GEAR).filter(
+    (k) => GEAR[k].kind === kind && (!GEAR[k].who || GEAR[k].who === id),
+  );
+  // 過去に預けた最初の武器は、もう手もとに無い（flags.gave_〜）
+  const mine = list.filter((k) => (k === START_WEAPON[id] && !s.flags["gave_" + k]) || owned(s, k));
+  // 誰でも使える物は1つしか無いので、ほかの人が使っている分を除く
+  const free = mine.filter(
+    (k) =>
+      kind === "weapon" ||
+      !Object.keys(s.heroes).some((o) => o !== id && s.heroes[o][kind] === k),
+  );
+  return kind === "weapon" ? free : [null, ...free];
+}
+
+export function equipNext(s, id, kind) {
+  const st = s.heroes[id];
+  const list = gearChoices(s, id, kind);
+  if (!list.length) return;
+  const i = list.indexOf(st[kind] ?? null);
+  st[kind] = list[(i + 1) % list.length];
+  const m = statsOf(id, st);
+  st.hp = Math.min(st.hp, m.maxHp);
+  st.tp = Math.min(st.tp, m.maxTp);
+}
+
+// 持っている中でいちばん強い物を、みんなに付ける
+export function equipBest(s) {
+  const score = (k) => {
+    const g = GEAR[k];
+    return g
+      ? (g.atk || 0) * 2 +
+          (g.def || 0) * 2 +
+          (g.hp || 0) / 10 +
+          (g.tp || 0) / 3 +
+          (g.spd || 0) * 40
+      : -1;
+  };
+  for (const kind of SLOTS) {
+    for (const id of s.party) {
+      if (s.heroes[id])
+        s.heroes[id][kind] = kind === "weapon" ? START_WEAPON[id] : null;
+    }
+    for (const id of s.party) {
+      if (!s.heroes[id]) continue;
+      const best = gearChoices(s, id, kind).sort(
+        (a, b) => score(b) - score(a),
+      )[0];
+      s.heroes[id][kind] = best ?? null;
+    }
+  }
+  for (const id of s.party) {
+    if (!s.heroes[id]) continue;
+    const m = statsOf(id, s.heroes[id]);
+    s.heroes[id].hp = Math.min(s.heroes[id].hp, m.maxHp);
+    s.heroes[id].tp = Math.min(s.heroes[id].tp, m.maxTp);
+  }
+}
+
+// 道具を使う（戦闘の外）。使えたら true
+export function useItem(s, key, id) {
+  const it = ITEMS[key];
+  const st = s.heroes[id];
+  if (!it || !st || !owned(s, key) || it.battleOnly) return false;
+  const m = statsOf(id, st);
+  if (it.eff.revive) {
+    if (st.hp > 0) return false;
+    st.hp = Math.max(1, Math.round(m.maxHp * it.eff.revive));
+  } else if (it.eff.hp) {
+    if (st.hp <= 0 || st.hp >= m.maxHp) return false;
+    st.hp = Math.min(m.maxHp, st.hp + it.eff.hp);
+  } else if (it.eff.tp) {
+    if (st.tp >= m.maxTp) return false;
+    st.tp = Math.min(m.maxTp, st.tp + it.eff.tp);
+  } else if (it.eff.allHp) {
+    let any = false;
+    for (const o of s.party) {
+      const h = s.heroes[o];
+      if (!h || h.hp <= 0) continue;
+      const mm = statsOf(o, h);
+      if (h.hp < mm.maxHp) any = true;
+      h.hp = Math.min(mm.maxHp, h.hp + it.eff.allHp);
+    }
+    if (!any) return false;
+  } else return false;
+  s.items[key] -= 1;
+  return true;
+}
