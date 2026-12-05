@@ -24,6 +24,7 @@ function fixHeroes(s) {
       (h.charm === undefined || h.charm === null || !!GEAR[h.charm]);
     if (!ok) s.heroes[id] = newHero(id);
     else if (h.charm === undefined) h.charm = null;
+    if (!isObj(s.heroes[id].plus)) s.heroes[id].plus = {};
   }
   return s;
 }

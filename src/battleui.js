@@ -1,4 +1,5 @@
-// 戦闘の絵と操作。計算は battle.js。場面の絵の上に重ねて描く（絵は仮）。
+// 戦闘の絵と操作。計算は battle.js。場面の絵の上に重ねて描く。
+// 画面の下に窓を置く：左が命令、右が仲間の体力・わざの力・ゲージ。
 import {
   createBattle,
   tick,
@@ -12,11 +13,63 @@ import {
 } from "./battle.js";
 import { MONEY } from "./data/rpg.js";
 import { person, CHARA } from "./render.js";
+import { drawArt } from "./art.js";
 import { W, H } from "./data/world.js";
 
-const heroPos = (i) => ({ x: 340 - i * 95, y: 470 + i * 42 });
-const foePos = (j) => ({ x: 850 + j * 125, y: 470 + (j % 2) * 52 });
-const MENU = { x: 440, y: 64, w: 400, h: 70, gap: 8 };
+const heroPos = (i) => ({ x: 340 - i * 95, y: 446 + i * 38 });
+const foePos = (j) => ({ x: 850 + j * 125, y: 446 + (j % 2) * 44 });
+const PANEL_Y = 548;
+const CMD = { x: 16, y: PANEL_Y, w: 424, h: 164 };
+const STAT = { x: 450, y: PANEL_Y, w: 814, h: 164 };
+
+// わざ・道具の名前 → 演出の種類
+const FX = {
+  引き波: "wave",
+  底引き: "wave",
+  渦巻き: "swirl",
+  一閃: "slash2",
+  凪払い: "slash2",
+  満ち笛: "heal",
+  大満ち: "heal",
+  火矢: "fire",
+  矢の雨: "rain",
+  追い潮: "buff",
+  しぶき打ち: "smash",
+  杭打ち: "smash",
+  地ならし: "quake",
+  岩砕き: "smash2",
+  仁王立ち: "guard",
+  大潮: "wave",
+  返し波: "wave",
+  潮けむり: "smoke",
+  火薬玉: "boom",
+  大火薬玉: "boom",
+  煙玉: "smoke",
+  力水: "buff",
+  早潮の薬: "buff",
+  なぎ払い: "claw",
+  大口: "claw",
+};
+FX[TRIO_NAME] = "trio";
+const PLAIN = { nagi: "slash", sayo: "arrow", hayase: "smash" };
+
+function win(ctx, r) {
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  g.addColorStop(0, "rgba(28,40,72,0.96)");
+  g.addColorStop(1, "rgba(12,18,36,0.96)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, 12);
+  ctx.fill();
+  ctx.strokeStyle = "#d9e2f2";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(90,110,160,0.9)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10, 8);
+  ctx.stroke();
+}
 
 // s: 記録。勝ったときだけ、体力・経験・お金・持ち物を書き戻す
 export function createSession(s, battleId) {
@@ -25,11 +78,15 @@ export function createSession(s, battleId) {
   let b = fresh();
   let lock = 0; // 打った・打たれた直後の短い間
   let pops = []; // 浮かぶ数字
+  let fx = []; // 演出
+  let flash = {}; // 打たれた直後の白い点滅 { "foe0": ms }
+  let shake = 0;
   let banner = null; // わざの名前
-  let page = "root"; // root | tech | item
+  let page = "root"; // root | tech | link | item
   let pick = null; // {side:"foe"|"hero", cmd}
   let endT = 0;
   let report = null; // 勝ったあとの知らせ
+  let actor = null; // いま動いた人（演出の出どころ）
   const ses = {
     done: null,
     get battle() {
@@ -52,95 +109,130 @@ export function createSession(s, battleId) {
   function buttons() {
     if (!b.active || lock > 0 || b.result || pick) return [];
     const c = commands(b);
+    if (page === "root") {
+      const link = c.duo.length > 0 || c.trio;
+      const list = [
+        { cmd: { type: "attack" }, label: "たたかう", needsFoe: true },
+        { go: "tech", label: "わざ" },
+        {
+          go: "link",
+          label: c.trio ? "れんけい★" : "れんけい",
+          off: !link,
+          big: c.trio,
+        },
+        { go: "item", label: "どうぐ", off: !c.items.length },
+        {
+          cmd: { type: "wait" },
+          label: "まつ",
+          off: !(c.wait && b.heroes.length > 1),
+        },
+      ];
+      return list.map((it, i) => ({
+        ...it,
+        x: CMD.x + 14 + (i % 2) * 202,
+        y: CMD.y + 12 + Math.floor(i / 2) * 48,
+        w: 194,
+        h: 44,
+      }));
+    }
     let list = [];
-    if (page === "tech") {
+    if (page === "tech")
       list = c.techs.map((t) => ({
         cmd: { type: "tech", id: t.id },
-        label: t.name + "　（力 " + t.tp + "）",
+        label: t.name,
+        right: "力 " + t.tp,
         note: t.ok ? t.note : "わざの力が足りない",
         off: !t.ok,
         needsFoe: t.needsTarget,
       }));
-      list.push({ back: true, label: "もどる", note: "" });
-    } else if (page === "item") {
-      list = c.items.map((it) => ({
-        cmd: { type: "item", key: it.key },
-        label: it.name + "　×" + it.count,
-        note: it.note,
-        needsHero: it.needsHero,
-      }));
-      list.push({ back: true, label: "もどる", note: "" });
-    } else {
-      list.push({
-        cmd: { type: "attack" },
-        label: "たたかう",
-        note: "敵1体を打つ",
-        needsFoe: true,
-      });
-      list.push({
-        go: "tech",
-        label: "わざ",
-        note: "わざの力を使う（" + c.techs.length + "つ）",
-      });
+    else if (page === "link") {
       for (const d of c.duo)
         list.push({
           cmd: { type: "duo", partner: d.partner },
-          label: "2人技　" + d.name + "（" + HEROES[d.partner].name + "と）",
+          label: "2人技　" + d.name,
+          right: HEROES[d.partner].name + "と",
           note: duoNote(b.active, d.partner),
         });
       if (c.trio)
         list.push({
           cmd: { type: "trio" },
           label: "3人技　" + TRIO_NAME,
+          right: "潮位",
           note: TRIO_NOTE,
           big: true,
         });
-      if (c.items.length)
-        list.push({ go: "item", label: "どうぐ", note: "持ち物を使う" });
-      if (c.wait && b.heroes.length > 1)
-        list.push({
-          cmd: { type: "wait" },
-          label: "まつ",
-          note: "仲間のゲージを待つ（2人技・3人技のため）",
-        });
-    }
-    // 数が多いとき（どうぐ）は3列に並べる。1列だと画面の下へはみ出す
-    if (page === "item" && list.length > 6) {
-      const cw = 404;
-      return list.map((it, i) => ({
-        ...it,
-        x: 22 + (i % 3) * (cw + 12),
-        y: MENU.y + Math.floor(i / 3) * (MENU.h + MENU.gap),
-        w: cw,
-        h: MENU.h,
+    } else if (page === "item")
+      list = c.items.map((it) => ({
+        cmd: { type: "item", key: it.key },
+        label: it.name,
+        right: "×" + it.count,
+        note: it.note,
+        needsHero: it.needsHero,
       }));
-    }
-    // 6つより多いときは2列（下の体力の欄に重ねない）
-    if (list.length > 6)
-      return list.map((it, i) => ({
-        ...it,
-        x: 232 + (i % 2) * (MENU.w + 16),
-        y: MENU.y + Math.floor(i / 2) * (MENU.h + MENU.gap),
-        w: MENU.w,
-        h: MENU.h,
-      }));
+    list.push({ back: true, label: "もどる" });
+    // どうぐは数が多いので3列。ほかは1列。下の窓のすぐ上に、下から積む
+    const cols = page === "item" && list.length > 6 ? 3 : 1;
+    const cw = cols === 3 ? 410 : 640;
+    const rows = Math.ceil(list.length / cols);
+    const top = PANEL_Y - 10 - rows * 58;
     return list.map((it, i) => ({
       ...it,
-      x: MENU.x,
-      y: MENU.y + i * (MENU.h + MENU.gap),
-      w: MENU.w,
-      h: MENU.h,
+      x: 16 + (i % cols) * (cw + 9),
+      y: top + Math.floor(i / cols) * 58,
+      w: cw,
+      h: 52,
+      row: true,
     }));
+  }
+
+  function spawn(kind, x, y, extra) {
+    fx.push({ kind, x, y, t: 0, dur: 520, ...extra });
   }
 
   function drain() {
     if (!b.events.length) return;
+    const named = b.events.find((e) => e.kind === "name");
+    const kind = named ? FX[named.text] : null;
+    const from = actor
+      ? heroPos(b.heroes.findIndex((h) => h.id === actor))
+      : null;
+    // 画面ぜんたいの演出は1回だけ
+    if (
+      kind === "wave" ||
+      kind === "trio" ||
+      kind === "quake" ||
+      kind === "rain" ||
+      kind === "swirl"
+    ) {
+      spawn(kind, 0, 0, { dur: kind === "trio" ? 900 : 650 });
+      if (kind === "trio" || kind === "quake")
+        shake = kind === "trio" ? 500 : 300;
+    }
+    if (kind === "smoke") spawn("smoke", 960, 420, { dur: 800 });
+    if (kind === "buff" || kind === "guard")
+      b.heroes.forEach(
+        (h, i) =>
+          h.hp > 0 &&
+          (kind === "buff" || h.id === actor) &&
+          spawn(kind, heroPos(i).x, heroPos(i).y, { dur: 700 }),
+      );
     for (const e of b.events) {
       if (e.kind === "name") {
         banner = { text: e.text, t: 1100 };
         continue;
       }
       const p = e.side === "foe" ? foePos(e.index) : heroPos(e.index);
+      if (e.kind === "heal") spawn("heal", p.x, p.y, { dur: 700 });
+      else if (e.kind === "hit") {
+        flash[e.side + e.index] = 220;
+        if (e.side === "hero") spawn("claw", p.x, p.y - 60);
+        else if (kind === "boom" || kind === "fire") spawn(kind, p.x, p.y - 50);
+        else if (kind === "slash2" || kind === "smash" || kind === "smash2")
+          spawn(kind, p.x, p.y - 50);
+        else if (!kind) spawn(PLAIN[actor] || "slash", p.x, p.y - 50, { from });
+        else spawn("spark", p.x, p.y - 50);
+        if (kind === "smash2") shake = 260;
+      }
       const text =
         e.kind === "miss"
           ? "はずれ"
@@ -162,10 +254,12 @@ export function createSession(s, battleId) {
       });
     }
     b.events.length = 0;
-    lock = 520;
+    actor = null;
+    lock = 560;
   }
 
   function doAct(cmd) {
+    actor = b.active;
     if (act(b, cmd)) {
       page = "root";
       drain();
@@ -176,6 +270,11 @@ export function createSession(s, battleId) {
   ses.update = (dtMs) => {
     for (const p of pops) p.t += dtMs;
     pops = pops.filter((p) => p.t < 900);
+    for (const f of fx) f.t += dtMs;
+    fx = fx.filter((f) => f.t < f.dur);
+    for (const k of Object.keys(flash))
+      if ((flash[k] -= dtMs) <= 0) delete flash[k];
+    if (shake > 0) shake -= dtMs;
     if (banner && (banner.t -= dtMs) <= 0) banner = null;
     if (b.result) {
       endT += dtMs;
@@ -200,6 +299,7 @@ export function createSession(s, battleId) {
       if (endT > 700) {
         b = fresh();
         pops = [];
+        fx = [];
         banner = null;
         pick = null;
         page = "root";
@@ -219,9 +319,15 @@ export function createSession(s, battleId) {
         if (j >= 0) doAct({ ...pick.cmd, target: j });
         else pick = null;
       } else {
-        const i = b.heroes.findIndex(
+        // 仲間は、立っている所か、右下の欄の行を押す
+        let i = b.heroes.findIndex(
           (h, k) => Math.hypot(heroPos(k).x - px, heroPos(k).y - 60 - py) <= 80,
         );
+        if (i < 0 && px >= STAT.x && py >= STAT.y + 10)
+          i = Math.min(
+            b.heroes.length - 1,
+            Math.floor((py - STAT.y - 10) / 48),
+          );
         if (i >= 0) doAct({ ...pick.cmd, target: i });
         else pick = null;
       }
@@ -230,7 +336,11 @@ export function createSession(s, battleId) {
     const hit = buttons().find(
       (k) => px >= k.x && px <= k.x + k.w && py >= k.y && py <= k.y + k.h,
     );
-    if (!hit || hit.off) return;
+    if (!hit) {
+      if (page !== "root") page = "root"; // 窓の外を押すと、もどる
+      return;
+    }
+    if (hit.off) return;
     if (hit.back) page = "root";
     else if (hit.go) page = hit.go;
     else if (hit.needsFoe && b.foes.filter((f) => f.hp > 0).length > 1)
@@ -240,7 +350,9 @@ export function createSession(s, battleId) {
   };
 
   function bar(ctx, x, y, w, h, rate, color) {
-    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = color;
     ctx.fillRect(x, y, Math.max(0, Math.min(1, rate)) * w, h);
@@ -254,20 +366,210 @@ export function createSession(s, battleId) {
     ctx.stroke();
   }
 
-  ses.draw = (ctx, t) => {
-    ctx.fillStyle = "rgba(10,14,24,0.28)";
-    ctx.fillRect(0, 0, W, H);
-    // 敵
-    b.foes.forEach((f, j) => {
-      if (f.hp <= 0) return;
-      const p = foePos(j);
-      if (f.kind === "human") person(ctx, p.x, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
-      else {
+  function drawFx(ctx, f) {
+    const k = f.t / f.dur; // 0→1
+    const fade = 1 - k;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.lineCap = "round";
+    if (f.kind === "slash" || f.kind === "slash2") {
+      const n = f.kind === "slash2" ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const len = (f.kind === "slash2" ? 150 : 100) * Math.min(1, k * 3);
+        const dir = i ? -1 : 1;
+        ctx.strokeStyle = i ? "#bfe9ff" : "#ffffff";
+        ctx.lineWidth = (f.kind === "slash2" ? 12 : 8) * fade + 1;
+        ctx.beginPath();
+        ctx.moveTo(f.x - 60 * dir, f.y - 60);
+        ctx.quadraticCurveTo(
+          f.x + 30 * dir,
+          f.y - 20,
+          f.x - 60 * dir + len * dir,
+          f.y - 60 + len,
+        );
+        ctx.stroke();
+      }
+    } else if (f.kind === "arrow") {
+      const sx = f.from ? f.from.x + 30 : f.x - 400;
+      const sy = f.from ? f.from.y - 70 : f.y;
+      const q = Math.min(1, k * 2.5);
+      const hx = sx + (f.x - sx) * q;
+      const hy = sy + (f.y - sy) * q - Math.sin(q * Math.PI) * 40;
+      ctx.strokeStyle = "#fff2c0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(hx - 46, hy + (q < 1 ? 8 : 0));
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      if (q >= 1) burst(ctx, f.x, f.y, k, "#fff2c0", 6, 40);
+    } else if (f.kind === "smash" || f.kind === "smash2") {
+      const big = f.kind === "smash2" ? 1.6 : 1;
+      ctx.strokeStyle = "#ffd9a0";
+      ctx.lineWidth = 8 * fade + 1;
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y + 40, 90 * k * big, 28 * k * big, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      burst(ctx, f.x, f.y + 20, k, "#e8c9a0", 9, 80 * big);
+    } else if (f.kind === "fire" || f.kind === "boom") {
+      const r = (f.kind === "boom" ? 90 : 60) * Math.sqrt(k);
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r + 1);
+      g.addColorStop(0, "rgba(255,250,200,0.95)");
+      g.addColorStop(0.5, "rgba(255,150,40,0.8)");
+      g.addColorStop(1, "rgba(200,40,20,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, r + 1, 0, Math.PI * 2);
+      ctx.fill();
+      burst(ctx, f.x, f.y, k, "#ffb060", 8, 110);
+    } else if (f.kind === "spark") burst(ctx, f.x, f.y, k, "#ffffff", 7, 60);
+    else if (f.kind === "claw") {
+      ctx.strokeStyle = "#ff6a6a";
+      ctx.lineWidth = 6 * fade + 1;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(f.x + 34 + i * 16, f.y - 44);
+        ctx.lineTo(
+          f.x + 34 + i * 16 - 70 * Math.min(1, k * 3),
+          f.y - 44 + 90 * Math.min(1, k * 3),
+        );
+        ctx.stroke();
+      }
+    } else if (f.kind === "heal" || f.kind === "buff") {
+      ctx.fillStyle = f.kind === "heal" ? "#9ff0b0" : "#ffe08a";
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.8;
+        const x = f.x + Math.sin(a * 3 + k * 4) * 40;
+        const y = f.y - 10 - ((k * 150 + i * 22) % 150);
+        ctx.beginPath();
+        if (f.kind === "heal") ctx.arc(x, y, 5, 0, Math.PI * 2);
+        else {
+          ctx.moveTo(x, y - 10);
+          ctx.lineTo(x + 8, y + 4);
+          ctx.lineTo(x - 8, y + 4);
+        }
+        ctx.fill();
+      }
+    } else if (f.kind === "guard") {
+      ctx.strokeStyle = "#cfd8e3";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(f.x + 30, f.y - 60, 40 + 30 * k, -1.2, 1.2);
+      ctx.stroke();
+    } else if (f.kind === "smoke") {
+      ctx.fillStyle = "#c9ced6";
+      for (let i = 0; i < 9; i++) {
+        ctx.globalAlpha = Math.max(0, 0.5 * fade);
+        ctx.beginPath();
+        ctx.arc(
+          f.x - 190 + i * 48,
+          f.y - Math.sin(i * 1.7) * 30 - k * 30,
+          50 + k * 40,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+    } else if (f.kind === "wave" || f.kind === "trio") {
+      // 左から右へ走る波
+      const trio = f.kind === "trio";
+      const front = 300 + k * 1100;
+      for (let n = 0; n < (trio ? 3 : 1); n++) {
+        ctx.fillStyle =
+          trio && n === 1 ? "rgba(232,197,106,0.75)" : "rgba(150,215,245,0.75)";
+        ctx.beginPath();
+        const x0 = front - n * 90;
+        ctx.moveTo(x0 - 260, 520);
+        for (let x = x0 - 260; x <= x0; x += 20) {
+          const h = ((x - (x0 - 260)) / 260) ** 2 * (trio ? 230 : 150);
+          ctx.lineTo(x, 520 - h - Math.sin(x * 0.05 + k * 20) * 8);
+        }
+        ctx.lineTo(x0 + 30, 520);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (trio) {
+        ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.max(0, 1 - k * 3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    } else if (f.kind === "swirl") {
+      ctx.strokeStyle = "#a8dcf2";
+      ctx.lineWidth = 7;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(
+          960,
+          440,
+          60 + i * 70 + k * 40,
+          20 + i * 22,
+          0,
+          k * 9 + i,
+          k * 9 + i + 4.4,
+        );
+        ctx.stroke();
+      }
+    } else if (f.kind === "quake") {
+      ctx.strokeStyle = "#e8c9a0";
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 6; i++) {
+        const x = 760 + i * 80;
+        ctx.beginPath();
+        ctx.moveTo(x, 520);
+        ctx.lineTo(x + 14, 520 - 90 * Math.sin(k * Math.PI));
+        ctx.lineTo(x + 30, 520);
+        ctx.stroke();
+      }
+    } else if (f.kind === "rain") {
+      ctx.strokeStyle = "#fff2c0";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 16; i++) {
+        const x = 740 + ((i * 53) % 480);
+        const y = -60 + ((k * 900 + i * 71) % 560);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 14, y - 46);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function burst(ctx, x, y, k, color, n, r) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * k * 0.5, y + Math.sin(a) * r * k * 0.5);
+      ctx.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k);
+      ctx.stroke();
+    }
+  }
+
+  function drawFoe(ctx, f, j, t) {
+    const p = foePos(j);
+    const hitNow = flash["foe" + j] > 0;
+    const dx = hitNow ? Math.sin(t * 90) * 6 : 0;
+    const artH = f.big ? 230 : f.key === "koborebi" ? 90 : 150;
+    if (!drawArt(ctx, "foe_" + f.key, p.x + dx, p.y + 6, artH)) {
+      if (f.kind === "human")
+        person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
+      else if (f.kind === "spark") {
+        // コボレビ：小さな火のかけら
+        const y = p.y - 40 + Math.sin(t * 9 + j) * 8;
+        const g = ctx.createRadialGradient(p.x + dx, y, 2, p.x + dx, y, 34);
+        g.addColorStop(0, "#ffffff");
+        g.addColorStop(0.4, f.color);
+        g.addColorStop(1, "rgba(246,231,160,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x + dx, y, 34, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
         const big = f.big ? 1.9 : f.maxHp > 100 ? 1.35 : 1;
         ctx.fillStyle = f.color;
         ctx.beginPath();
         ctx.ellipse(
-          p.x,
+          p.x + dx,
           p.y - 34 * big + Math.sin(t * 3 + j) * 4,
           46 * big,
           34 * big,
@@ -279,7 +581,7 @@ export function createSession(s, battleId) {
         ctx.fillStyle = "#f3e9a8";
         ctx.beginPath();
         ctx.arc(
-          p.x - 14,
+          p.x + dx - 14,
           p.y - 40 * big + Math.sin(t * 3 + j) * 4,
           6,
           0,
@@ -287,16 +589,31 @@ export function createSession(s, battleId) {
         );
         ctx.fill();
       }
-      bar(ctx, p.x - 50, p.y + 14, 100, 8, f.hp / f.maxHp, "#e0603a");
-      ctx.fillStyle = "#fff";
-      ctx.font = "18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(f.name, p.x, p.y + 44);
-      if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
-    });
+    }
+    if (hitNow) {
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 50, 60, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    bar(ctx, p.x - 50, p.y + 14, 100, 8, f.hp / f.maxHp, "#e0603a");
+    ctx.fillStyle = "#fff";
+    ctx.font = "18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(f.name, p.x, p.y + 44);
+    if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
+  }
+
+  ses.draw = (ctx, t) => {
+    ctx.fillStyle = "rgba(10,14,24,0.22)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
+    b.foes.forEach((f, j) => f.hp > 0 && drawFoe(ctx, f, j, t));
     // 味方
     b.heroes.forEach((h, i) => {
       const p = heroPos(i);
+      const hitNow = flash["hero" + i] > 0;
       if (h.id === b.active) {
         ctx.fillStyle = "rgba(143,211,238,0.55)";
         ctx.beginPath();
@@ -304,7 +621,9 @@ export function createSession(s, battleId) {
         ctx.fill();
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
-      person(ctx, p.x, p.y, CHARA[h.id] || "#888", t, false, 1);
+      const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
+      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 6, 150))
+        person(ctx, p.x + dx, p.y, CHARA[h.id] || "#888", t, false, 1);
       ctx.globalAlpha = 1;
       if (h.guard > 0) {
         ctx.strokeStyle = "#cfd8e3";
@@ -313,139 +632,246 @@ export function createSession(s, battleId) {
         ctx.arc(p.x + 34, p.y - 60, 44, -1.1, 1.1);
         ctx.stroke();
       }
+      if (h.hold) {
+        ctx.fillStyle = "#cfd8e3";
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("まつ", p.x, p.y - 128);
+      }
       if (pick && pick.side === "hero") ring(ctx, p.x, p.y - 60, t);
     });
-    // 下の帯：体力・わざの力・ゲージ
-    ctx.fillStyle = "rgba(16,22,34,0.9)";
-    ctx.fillRect(0, 590, W, 130);
-    b.heroes.forEach((h, i) => {
-      const x = 40 + i * 310;
-      ctx.textAlign = "left";
-      ctx.fillStyle = h.id === b.active ? "#8fd3ee" : "#fff";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText(h.name + "　Lv" + h.lv, x, 620);
-      ctx.font = "18px sans-serif";
-      ctx.fillStyle = h.hp > 0 ? "#fff" : "#ff8f8f";
+    for (const f of fx) drawFx(ctx, f);
+    ctx.restore();
+
+    // 下の窓。左：命令
+    win(ctx, CMD);
+    const me = b.heroes.find((h) => h.id === b.active);
+    const root = page === "root" ? buttons() : [];
+    if (!root.length && page === "root") {
+      ctx.fillStyle = "#7f8db0";
+      ctx.font = "20px sans-serif";
+      ctx.textAlign = "center";
       ctx.fillText(
-        h.hp > 0 ? "体 " + h.hp + "/" + h.maxHp : "たおれた",
-        x,
-        646,
+        b.result ? "" : me ? "" : "ゲージが満ちるのを待っている",
+        CMD.x + CMD.w / 2,
+        CMD.y + 88,
+      );
+    }
+    // 右：仲間
+    win(ctx, STAT);
+    b.heroes.forEach((h, i) => {
+      const y = STAT.y + 40 + i * 48;
+      const on = h.id === b.active;
+      if (on) {
+        ctx.fillStyle = "rgba(143,211,238,0.16)";
+        ctx.fillRect(STAT.x + 8, y - 30, STAT.w - 16, 44);
+      }
+      ctx.textAlign = "left";
+      ctx.fillStyle = h.hp <= 0 ? "#ff8f8f" : on ? "#8fd3ee" : "#fff";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(h.name, STAT.x + 22, y);
+      ctx.font = "15px sans-serif";
+      ctx.fillStyle = "#9fb4c8";
+      ctx.fillText("Lv" + h.lv, STAT.x + 112, y);
+      ctx.font = "22px sans-serif";
+      ctx.fillStyle =
+        h.hp <= 0 ? "#ff8f8f" : h.hp < h.maxHp * 0.3 ? "#ffd27a" : "#fff";
+      ctx.textAlign = "right";
+      ctx.fillText(
+        h.hp > 0 ? h.hp + " / " + h.maxHp : "たおれた",
+        STAT.x + 320,
+        y,
       );
       ctx.fillStyle = "#b9c8ff";
-      ctx.fillText("力 " + h.tp + "/" + h.maxTp, x + 150, 646);
-      bar(ctx, x, 656, 270, 10, h.hp / h.maxHp, "#6fcf7f");
-      bar(ctx, x, 672, 270, 6, h.maxTp ? h.tp / h.maxTp : 0, "#8f9cf0");
+      ctx.fillText(h.tp + " / " + h.maxTp, STAT.x + 450, y);
+      ctx.textAlign = "left";
+      ctx.font = "13px sans-serif";
+      ctx.fillStyle = "#9fb4c8";
+      ctx.fillText("体", STAT.x + 172, y - 20);
+      ctx.fillText("力", STAT.x + 352, y - 20);
+      bar(ctx, STAT.x + 172, y + 6, 148, 5, h.hp / h.maxHp, "#6fcf7f");
       bar(
         ctx,
-        x,
-        686,
-        270,
-        12,
+        STAT.x + 352,
+        y + 6,
+        98,
+        5,
+        h.maxTp ? h.tp / h.maxTp : 0,
+        "#8f9cf0",
+      );
+      bar(
+        ctx,
+        STAT.x + 474,
+        y - 14,
+        170,
+        16,
         h.gauge / 100,
         h.gauge >= 100 ? "#8fd3ee" : "#4d7fa8",
       );
     });
     ctx.textAlign = "left";
     ctx.fillStyle = "#e8c56a";
-    ctx.font = "20px sans-serif";
-    ctx.fillText(b.tide >= 100 ? "潮位　満ちた（3人技）" : "潮位", 990, 628);
-    bar(
-      ctx,
-      990,
-      642,
-      250,
-      34,
-      b.tide / 100,
-      b.tide >= 100 ? "#e8c56a" : "#a8873a",
+    ctx.font = "18px sans-serif";
+    ctx.fillText("潮位", STAT.x + 668, STAT.y + 34);
+    ctx.font = "14px sans-serif";
+    ctx.fillText(
+      b.tide >= 100 ? "満ちた！" : "満ちると3人技",
+      STAT.x + 668,
+      STAT.y + 128,
     );
-    // 命令
+    // 潮位は、たてに満ちる
+    const tx = STAT.x + 668;
+    const ty = STAT.y + 44;
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(tx - 1, ty - 1, 124, 66);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(tx, ty, 122, 64);
+    const th = (64 * Math.min(100, b.tide)) / 100;
+    ctx.fillStyle = b.tide >= 100 ? "#e8c56a" : "#5d9fc4";
+    ctx.fillRect(tx, ty + 64 - th, 122, th);
+
+    // 命令の札
     for (const k of buttons()) {
-      ctx.fillStyle = k.big ? "rgba(120,90,20,0.94)" : "rgba(16,22,34,0.92)";
+      if (k.row) continue;
+      ctx.fillStyle = k.big
+        ? "rgba(150,110,20,0.95)"
+        : "rgba(255,255,255,0.09)";
       ctx.beginPath();
-      ctx.roundRect(k.x, k.y, k.w, k.h, 14);
+      ctx.roundRect(k.x, k.y, k.w, k.h, 8);
       ctx.fill();
-      ctx.strokeStyle = k.big ? "#e8c56a" : "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
       ctx.textAlign = "left";
-      ctx.fillStyle = k.off ? "#7c8794" : "#fff";
-      ctx.font = "25px sans-serif";
-      ctx.fillText(k.label, k.x + 20, k.y + (k.note ? 31 : 44));
-      ctx.fillStyle = k.off ? "#c98a8a" : "#9fb4c8";
-      ctx.font = "16px sans-serif";
-      if (k.note) ctx.fillText(k.note, k.x + 20, k.y + 56);
+      ctx.fillStyle = k.off ? "#5f6b85" : k.big ? "#fff3c4" : "#fff";
+      ctx.font = "24px sans-serif";
+      ctx.fillText(k.label, k.x + 16, k.y + 31);
+    }
+    const rows = buttons().filter((k) => k.row);
+    if (rows.length) {
+      const x0 = Math.min(...rows.map((k) => k.x));
+      const y0 = Math.min(...rows.map((k) => k.y));
+      const x1 = Math.max(...rows.map((k) => k.x + k.w));
+      const y1 = Math.max(...rows.map((k) => k.y + k.h));
+      win(ctx, { x: x0 - 8, y: y0 - 8, w: x1 - x0 + 16, h: y1 - y0 + 16 });
+      for (const k of rows) {
+        ctx.fillStyle = k.big
+          ? "rgba(150,110,20,0.95)"
+          : "rgba(255,255,255,0.08)";
+        ctx.beginPath();
+        ctx.roundRect(k.x, k.y, k.w, k.h, 8);
+        ctx.fill();
+        ctx.textAlign = "left";
+        ctx.fillStyle = k.off ? "#5f6b85" : "#fff";
+        ctx.font = "23px sans-serif";
+        ctx.fillText(k.label, k.x + 14, k.y + (k.note ? 24 : 34));
+        if (k.right) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = k.off ? "#5f6b85" : "#b9c8ff";
+          ctx.font = "18px sans-serif";
+          ctx.fillText(k.right, k.x + k.w - 14, k.y + 24);
+          ctx.textAlign = "left";
+        }
+        if (k.note) {
+          ctx.fillStyle = k.off ? "#c98a8a" : "#9fb4c8";
+          ctx.font = "14px sans-serif";
+          ctx.fillText(k.note, k.x + 14, k.y + 44);
+        }
+      }
     }
     ctx.textAlign = "center";
     if (pick) {
+      ctx.fillStyle = "rgba(16,22,34,0.8)";
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 330, 84, 660, 48, 12);
+      ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.font = "28px sans-serif";
+      ctx.font = "24px sans-serif";
       ctx.fillText(
         pick.side === "foe"
           ? "どの敵に？（敵を押す。ほかを押すとやめる）"
           : "だれに使う？（仲間を押す。ほかを押すとやめる）",
         W / 2,
-        150,
+        116,
       );
     }
     if (banner) {
-      ctx.fillStyle = "rgba(16,22,34,0.85)";
-      ctx.beginPath();
-      ctx.roundRect(W / 2 - 200, 6, 400, 54, 16);
-      ctx.fill();
+      win(ctx, { x: W / 2 - 210, y: 8, w: 420, h: 56 });
       ctx.fillStyle = "#e8c56a";
-      ctx.font = "bold 32px serif";
-      ctx.fillText(banner.text, W / 2, 44);
+      ctx.font = "bold 30px serif";
+      ctx.fillText(banner.text, W / 2, 47);
     }
     for (const p of pops) {
       ctx.globalAlpha = 1 - p.t / 900;
+      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      ctx.lineWidth = 5;
+      ctx.font = "bold 36px sans-serif";
+      ctx.strokeText(p.text, p.x, p.y - p.t * 0.05);
       ctx.fillStyle = p.color;
-      ctx.font = "bold 34px sans-serif";
       ctx.fillText(p.text, p.x, p.y - p.t * 0.05);
     }
     ctx.globalAlpha = 1;
     if (b.result === "lose") {
-      ctx.fillStyle = "rgba(16,22,34,0.85)";
-      ctx.beginPath();
-      ctx.roundRect(W / 2 - 320, 240, 640, 120, 18);
-      ctx.fill();
+      win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: 120 });
       ctx.fillStyle = "#fff";
       ctx.font = "bold 40px serif";
-      ctx.fillText("たおれた……", W / 2, 292);
+      ctx.fillText("たおれた……", W / 2, 272);
       ctx.font = "22px sans-serif";
       ctx.fillText(
         "画面を押すと、もう一度（失うものはありません）",
         W / 2,
-        336,
+        316,
       );
     }
     if (b.result === "win") {
-      const rows = report ? report.rows.filter((r) => r.levels) : [];
+      const rows2 = report ? report.rows.filter((r) => r.levels) : [];
       const lines = [];
-      for (const r of rows) {
-        lines.push(r.name + "は Lv" + r.lv + " に上がった！");
-        for (const name of r.learned) lines.push("　「" + name + "」を覚えた");
+      for (const r of rows2) {
+        const g = r.gain || {};
+        const ups = [
+          g.hp ? "体力+" + g.hp : "",
+          g.tp ? "わざの力+" + g.tp : "",
+          g.atk ? "攻め+" + g.atk : "",
+          g.def ? "守り+" + g.def : "",
+          g.agi ? "素早さ+" + g.agi : "",
+        ].filter(Boolean);
+        lines.push({
+          text: r.name + "は Lv" + r.lv + " に上がった！",
+          color: "#8fe3a0",
+          size: 24,
+        });
+        if (ups.length)
+          lines.push({ text: ups.join("　"), color: "#cfd8e3", size: 19 });
+        for (const name of r.learned)
+          lines.push({
+            text: "「" + name + "」を覚えた",
+            color: "#ffe08a",
+            size: 22,
+          });
       }
-      const h = 184 + lines.length * 34;
-      ctx.fillStyle = "rgba(16,22,34,0.9)";
-      ctx.beginPath();
-      ctx.roundRect(W / 2 - 340, 170, 680, h, 18);
-      ctx.fill();
+      const h = 150 + lines.length * 30;
+      const y0 = Math.max(20, 250 - h / 2);
+      win(ctx, { x: W / 2 - 360, y: y0, w: 720, h });
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 40px serif";
-      ctx.fillText("追い払った", W / 2, 226);
+      ctx.font = "bold 38px serif";
+      ctx.fillText(
+        b.foes.every((f) => f.fled) ? "逃げられた" : "追い払った",
+        W / 2,
+        y0 + 52,
+      );
       if (report) {
         ctx.font = "24px sans-serif";
         ctx.fillStyle = "#e8c56a";
         ctx.fillText(
           "経験 +" + report.exp + "　　" + MONEY + " +" + report.gold,
           W / 2,
-          270,
+          y0 + 92,
         );
-        ctx.fillStyle = "#8fe3a0";
-        lines.forEach((ln, i) => ctx.fillText(ln, W / 2, 312 + i * 34));
+        lines.forEach((ln, i) => {
+          ctx.fillStyle = ln.color;
+          ctx.font = ln.size + "px sans-serif";
+          ctx.fillText(ln.text, W / 2, y0 + 128 + i * 30);
+        });
         ctx.fillStyle = "#9fb4c8";
-        ctx.font = "18px sans-serif";
-        ctx.fillText("画面を押すと進む", W / 2, 170 + h - 18);
+        ctx.font = "16px sans-serif";
+        ctx.fillText("画面を押すと進む", W / 2, y0 + h - 14);
       }
     }
   };

@@ -84,7 +84,7 @@ export function gearText(g) {
   if (g.def) parts.push("守り+" + g.def);
   if (g.hp) parts.push("体力+" + g.hp);
   if (g.tp) parts.push("わざの力+" + g.tp);
-  if (g.spd) parts.push("ゲージが速い");
+  if (g.spd) parts.push("素早さ+" + Math.round(g.spd * 10));
   return g.name + "　" + (parts.join("・") || "ふつう");
 }
 
@@ -94,6 +94,12 @@ const rankMark = (g) => "〔" + (RANK_NAME[g.rank] || "並") + "〕";
 export function createBag(s) {
   let sel = s.party[0];
   let note = "";
+  let eat = null; // 実は取り返しがつかないので、2回押して食べる
+  const confirmEat = (key) => {
+    const ok = eat === key + "/" + sel;
+    eat = ok ? null : key + "/" + sel;
+    return ok;
+  };
   const m = { closed: false };
   const tabs = () =>
     s.party
@@ -105,13 +111,13 @@ export function createBag(s) {
   const itemRows = () =>
     Object.keys(ITEMS)
       .filter((k) => owned(s, k))
-      .slice(0, 14)
+      .slice(0, 20)
       .map((k, i) => ({
         key: k,
         x: 650 + (i % 2) * 300,
-        y: 150 + Math.floor(i / 2) * 64,
+        y: 146 + Math.floor(i / 2) * 52,
         w: 290,
-        h: 56,
+        h: 47,
       }));
 
   m.tap = (px, py) => {
@@ -156,7 +162,9 @@ export function createBag(s) {
     if (it)
       note = ITEMS[it.key].battleOnly
         ? "これは戦いの中でだけ使える"
-        : useItem(s, it.key, sel)
+        : ITEMS[it.key].fieldOnly && !confirmEat(it.key)
+          ? ITEMS[it.key].name + "を食べさせる？　もう一度押すと食べる"
+          : useItem(s, it.key, sel)
           ? HERO_BASE[sel].name + "に" + ITEMS[it.key].name + "を使った"
           : "いまは使えない";
   };
@@ -194,7 +202,8 @@ export function createBag(s) {
     ctx.fillText("体力　" + st.hp + " / " + v.maxHp, 36, 228);
     ctx.fillText("わざの力　" + st.tp + " / " + v.maxTp, 300, 228);
     ctx.fillText("攻め　" + v.atk, 36, 264);
-    ctx.fillText("守り　" + v.def, 300, 264);
+    ctx.fillText("守り　" + v.def, 200, 264);
+    ctx.fillText("素早さ　" + v.agi, 364, 264);
     SLOTS.forEach((kind, i) => {
       const r = gearRow(i);
       box(ctx, r, false);
@@ -254,15 +263,15 @@ export function createBag(s) {
       const it = ITEMS[r.key];
       box(ctx, r, false);
       ctx.fillStyle = it.battleOnly ? "#c9b98a" : "#fff";
-      ctx.font = "20px sans-serif";
+      ctx.font = "18px sans-serif";
       ctx.fillText(
         rankMark(it) + it.name + " ×" + s.items[r.key],
         r.x + 10,
-        r.y + 24,
+        r.y + 21,
       );
       ctx.fillStyle = "#9fb4c8";
-      ctx.font = "13px sans-serif";
-      ctx.fillText(it.note, r.x + 10, r.y + 46);
+      ctx.font = "12px sans-serif";
+      ctx.fillText(it.note, r.x + 10, r.y + 39);
     }
     ctx.fillStyle = "#cfd8e3";
     ctx.font = "18px sans-serif";
@@ -286,9 +295,9 @@ export function createShop(s, shopId) {
     shop.goods.map((k, i) => ({
       key: k,
       x: 36 + (i % 2) * 608,
-      y: 96 + Math.floor(i / 2) * 92,
+      y: 92 + Math.floor(i / 2) * (shop.goods.length > 12 ? 84 : 92),
       w: 592,
-      h: 84,
+      h: shop.goods.length > 12 ? 77 : 84,
     }));
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {

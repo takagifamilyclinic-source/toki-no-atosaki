@@ -73,12 +73,28 @@ export const FOES = {
   },
 };
 
+// コボレビ：常火からこぼれた火のかけら。硬く、すばしこく、すぐ逃げる。倒せば経験が多い
+FOES.koborebi = {
+  name: "コボレビ",
+  hp: 5,
+  atk: 8,
+  def: 0,
+  spd: 1.7,
+  kind: "spark",
+  color: "#f6e7a0",
+  exp: 180,
+  gold: 5,
+  hard: true, // どんな攻めも傷は1（守りを通す技だけ3）
+  flee: 3, // 3回動いたら、次に逃げる
+};
+
 export const BATTLES = {
   cellar: { foes: ["sunahami", "sunahami"] },
   scouts: { foes: ["scout", "scout", "scout"] },
   // くり返し戦える相手（場面に見えている敵）
-  hami_small: { foes: ["sunahami", "sunahami"] },
-  hami_pack: { foes: ["sunahami", "yuhami", "sunahami"] },
+  hami_small: { foes: ["sunahami", "sunahami"], rare: { key: "koborebi", rate: 0.12 } },
+  hami_pack: { foes: ["sunahami", "yuhami", "sunahami"], rare: { key: "koborebi", rate: 0.15 } },
+  kobore: { foes: ["koborebi"] },
   shachi_beach: { foes: ["scout", "scout"] },
   // 腕だめし（強い相手。勝つと良い物が手に入る）
   kogashira: { foes: ["scout", "kogashira", "scout"] },
@@ -143,7 +159,13 @@ export function createBattle(
         guard: 0,
       };
     });
-  const foes = def.foes.map((key, i) => ({
+  // まれに、経験の多い相手が混じる（3体のときは最後の1体と入れ替わる）
+  const keys = def.foes.slice();
+  if (def.rare && rng() < def.rare.rate) {
+    if (keys.length >= 3) keys[keys.length - 1] = def.rare.key;
+    else keys.push(def.rare.key);
+  }
+  const foes = keys.map((key, i) => ({
     id: "e" + i,
     key,
     ...FOES[key],
@@ -160,6 +182,7 @@ export function createBattle(
     foes,
     bag: { ...(bag || {}) },
     power: 1, // 力水などで上がる、味方の攻めの倍率
+    haste: 1, // 早潮の薬で上がる、味方のゲージの速さの倍率
     tide: 0, // 潮位。満ちると3人技
     active: null, // 命令を待っている人
     result: null, // "win" | "lose"
@@ -188,10 +211,11 @@ function hitFoe(b, index, power, type, pierce = false) {
   if (!f || f.hp <= 0) return;
   const res = (RESIST[f.kind] && RESIST[f.kind][type]) || 1;
   const cut = pierce ? 0 : f.def / 2;
-  const amount = Math.max(
-    1,
-    Math.round(power * b.power * res * f.hurtMul * vary(b) - cut),
-  );
+  const amount = f.hard
+    ? pierce
+      ? 3
+      : 1
+    : Math.max(1, Math.round(power * b.power * res * f.hurtMul * vary(b) - cut));
   f.hp = Math.max(0, f.hp - amount);
   b.events.push({
     kind: "hit",
@@ -219,6 +243,18 @@ function healAll(b, rate, revive = false) {
 
 function foeTurn(b, f) {
   f.gauge = 0;
+  if (f.flee) {
+    f.fleeT = (f.fleeT || 0) + 1;
+    if (f.fleeT > f.flee) {
+      // 逃げた。経験もお金も残さない
+      f.hp = 0;
+      f.fled = true;
+      b.reward.exp -= f.exp;
+      b.reward.gold -= f.gold;
+      b.events.push({ kind: "name", text: f.name + "は逃げた" });
+      return;
+    }
+  }
   const targets = alive(b.heroes);
   if (!targets.length) return;
   const wall = targets.find((h) => h.guard > 0);
@@ -269,7 +305,7 @@ export function tick(b, dtMs) {
   if (b.result) return;
   if (!b.active) {
     for (const u of alive(b.heroes))
-      u.gauge = Math.min(100, u.gauge + (u.spd * dtMs * 100) / FILL_MS);
+      u.gauge = Math.min(100, u.gauge + (u.spd * b.haste * dtMs * 100) / FILL_MS);
     for (const f of alive(b.foes)) {
       f.gauge = Math.min(100, f.gauge + (f.spd * dtMs * 100) / FILL_MS);
       if (f.gauge >= 100) {
@@ -318,10 +354,10 @@ export function commands(b) {
       needsTarget: !!t.eff.one,
     })),
     items: Object.keys(ITEMS)
-      .filter((k) => (b.bag[k] || 0) > 0)
+      .filter((k) => (b.bag[k] || 0) > 0 && !ITEMS[k].fieldOnly)
       .map((k) => {
         const e = ITEMS[k].eff;
-        const needsHero = !(e.allHp || e.bomb || e.smoke || e.power);
+        const needsHero = !(e.allHp || e.bomb || e.smoke || e.power || e.haste);
         return {
           key: k,
           name: ITEMS[k].name,
@@ -375,14 +411,18 @@ function useItemInBattle(b, key, index) {
   if (e.bomb) {
     b.foes.forEach((f, i) => {
       if (f.hp <= 0) return;
-      f.hp = Math.max(0, f.hp - e.bomb);
-      b.events.push({ kind: "hit", side: "foe", index: i, amount: e.bomb });
+      const dmg = f.hard ? 1 : e.bomb;
+      f.hp = Math.max(0, f.hp - dmg);
+      b.events.push({ kind: "hit", side: "foe", index: i, amount: dmg });
     });
   } else if (e.smoke) {
     for (const f of b.foes) f.miss = true;
   } else if (e.power) {
     if (b.power >= e.power) return false;
     b.power = e.power;
+  } else if (e.haste) {
+    if (b.haste >= e.haste) return false;
+    b.haste = e.haste;
   } else if (e.allHp) {
     b.heroes.forEach((u, i) => {
       if (u.hp <= 0) return;

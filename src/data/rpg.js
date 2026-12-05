@@ -13,7 +13,7 @@ export const HERO_BASE = {
     atk: 22,
     def: 6,
     spd: 1.0,
-    grow: { hp: 14, tp: 2, atk: 3, def: 1 },
+    grow: { hp: 14, tp: 2, atk: 3, def: 1, spd: 0.02 },
   },
   sayo: {
     name: "サヨ",
@@ -24,7 +24,7 @@ export const HERO_BASE = {
     atk: 16,
     def: 4,
     spd: 1.2,
-    grow: { hp: 10, tp: 3, atk: 2, def: 1 },
+    grow: { hp: 10, tp: 3, atk: 2, def: 1, spd: 0.03 },
   },
   hayase: {
     name: "ハヤセ",
@@ -35,7 +35,7 @@ export const HERO_BASE = {
     atk: 28,
     def: 8,
     spd: 0.8,
-    grow: { hp: 18, tp: 2, atk: 4, def: 2 },
+    grow: { hp: 18, tp: 2, atk: 4, def: 2, spd: 0.015 },
   },
 };
 
@@ -329,9 +329,17 @@ export const GEAR = {
     kind: "charm",
     rank: 3,
     name: "早足の足輪",
-    spd: 0.15,
+    spd: 0.2,
     price: 450,
-    note: "ゲージが速く満ちる",
+    note: "素早さ+2",
+  },
+  kazari_kaze: {
+    kind: "charm",
+    rank: 4,
+    name: "疾風の羽根",
+    spd: 0.4,
+    price: 900,
+    note: "素早さ+4",
   },
   kazari_tate: {
     kind: "charm",
@@ -464,6 +472,19 @@ export const ITEMS = {
     battleOnly: true,
     eff: { power: 1.3 },
   },
+  hayashio: {
+    rank: 2,
+    name: "早潮の薬",
+    note: "みんなの素早さを3割上げる（戦いでだけ）",
+    price: 130,
+    battleOnly: true,
+    eff: { haste: 1.3 },
+  },
+  // 実（み）。食べた人の強さが、ずっと上がる。店では売らない
+  mi_inochi: { rank: 4, name: "命の実", note: "体力の上限が、ずっと+15", price: 0, fieldOnly: true, eff: { plus: { hp: 15 } } },
+  mi_chikara: { rank: 4, name: "力の実", note: "攻めが、ずっと+2", price: 0, fieldOnly: true, eff: { plus: { atk: 2 } } },
+  mi_mamori: { rank: 4, name: "守りの実", note: "守りが、ずっと+2", price: 0, fieldOnly: true, eff: { plus: { def: 2 } } },
+  mi_hayate: { rank: 4, name: "疾風の実", note: "素早さが、ずっと+1", price: 0, fieldOnly: true, eff: { plus: { spd: 0.1 } } },
 };
 
 export const RANK_NAME = { 1: "並", 2: "上", 3: "特", 4: "極", 5: "秘" };
@@ -502,6 +523,7 @@ export const SHOPS = {
       "yoroi3",
       "kazari_ude",
       "kazari_ashi",
+      "hayashio",
     ],
   },
 };
@@ -520,6 +542,7 @@ export function newHero(id) {
     weapon: START_WEAPON[id] || null,
     armor: null,
     charm: null,
+    plus: {},
     hp: 0,
     tp: 0,
   };
@@ -537,7 +560,14 @@ export function statsOf(id, st) {
   let tp = b.tp + b.grow.tp * up;
   let atk = b.atk + b.grow.atk * up;
   let def = b.def + b.grow.def * up;
-  let spd = b.spd;
+  let spd = b.spd + (b.grow.spd || 0) * up;
+  // 実（み）で上げた分。ずっと残る
+  const plus = st.plus || {};
+  hp += plus.hp || 0;
+  tp += plus.tp || 0;
+  atk += plus.atk || 0;
+  def += plus.def || 0;
+  spd += plus.spd || 0;
   for (const slot of SLOTS) {
     const g = GEAR[st[slot]];
     if (!g) continue;
@@ -547,7 +577,8 @@ export function statsOf(id, st) {
     def += g.def || 0;
     spd += g.spd || 0;
   }
-  return { name: b.name, type: b.type, spd, maxHp: hp, maxTp: tp, atk, def };
+  // agi＝画面に出す「素早さ」。ゲージの満ちる速さ（spd）の10倍
+  return { name: b.name, type: b.type, spd, agi: Math.round(spd * 10), maxHp: hp, maxTp: tp, atk, def };
 }
 
 export function techsOf(id, lv) {
@@ -556,7 +587,8 @@ export function techsOf(id, lv) {
 
 // 経験を足す。上がった Lv と、覚えたわざを返す。上がったら全快
 export function gainExp(id, st, amount) {
-  const out = { levels: 0, learned: [] };
+  const out = { levels: 0, learned: [], gain: null };
+  const was = statsOf(id, st);
   st.exp += Math.max(0, Math.floor(amount) || 0);
   while (st.lv < MAX_LV && st.exp >= expNeed(st.lv)) {
     st.exp -= expNeed(st.lv);
@@ -570,6 +602,7 @@ export function gainExp(id, st, amount) {
     const m = statsOf(id, st);
     st.hp = m.maxHp;
     st.tp = m.maxTp;
+    out.gain = { hp: m.maxHp - was.maxHp, tp: m.maxTp - was.maxTp, atk: m.atk - was.atk, def: m.def - was.def, agi: m.agi - was.agi };
   }
   return out;
 }
@@ -663,7 +696,11 @@ export function useItem(s, key, id) {
   const st = s.heroes[id];
   if (!it || !st || !owned(s, key) || it.battleOnly) return false;
   const m = statsOf(id, st);
-  if (it.eff.revive) {
+  if (it.eff.plus) {
+    st.plus = st.plus || {};
+    for (const k of Object.keys(it.eff.plus)) st.plus[k] = Math.round(((st.plus[k] || 0) + it.eff.plus[k]) * 100) / 100;
+    if (it.eff.plus.hp && st.hp > 0) st.hp += it.eff.plus.hp;
+  } else if (it.eff.revive) {
     if (st.hp > 0) return false;
     st.hp = Math.max(1, Math.round(m.maxHp * it.eff.revive));
   } else if (it.eff.hp) {

@@ -768,3 +768,58 @@ t("戦闘: 「まつ」で仲間のゲージを待てば、2人技・3人技が�
   assert.equal(commands(solo).wait, false);
   assert.equal(act(solo, { type: "wait" }), false);
 });
+
+t("素早さ: Lv と装備と実で上がり、ゲージが速く満ちる。上がった分は知らせに出る", () => {
+  const s = newState();
+  const a0 = statsOf("nagi", s.heroes.nagi);
+  assert.equal(a0.agi, 10);
+  let gain = null;
+  for (let i = 1; i < 11; i++) gain = gainExp("nagi", s.heroes.nagi, expNeed(s.heroes.nagi.lv)).gain;
+  assert.ok(gain && gain.hp === 14 && gain.atk === 3);
+  assert.equal(statsOf("nagi", s.heroes.nagi).agi, 12);
+  s.items.kazari_kaze = 1;
+  equipBest(s);
+  assert.equal(statsOf("nagi", s.heroes.nagi).agi, 16);
+  s.items.mi_hayate = 1;
+  assert.equal(useOut(s, "mi_hayate", "nagi"), true);
+  assert.equal(statsOf("nagi", s.heroes.nagi).agi, 17);
+  assert.equal(s.items.mi_hayate, 0);
+  // 記録を読み直しても、実の分は残る
+  assert.equal(statsOf("nagi", deserialize(serialize(s)).heroes.nagi).agi, 17);
+  // 実は戦いの中の道具には出ない。早潮の薬はゲージを速める
+  s.items.mi_chikara = 1;
+  s.items.hayashio = 1;
+  const b = createBattle(s.team, "cellar", seeded(1), s.heroes, s.items);
+  b.active = "nagi";
+  assert.equal(commands(b).items.some((i) => i.key === "mi_chikara"), false);
+  assert.equal(act(b, { type: "item", key: "hayashio" }), true);
+  assert.equal(b.haste, 1.3);
+});
+
+t("コボレビ: 傷は1ずつ。3回動くと逃げ、逃げたら経験は入らない。倒せば多い", () => {
+  const s = newState();
+  const b = createBattle(s.team, "kobore", seeded(1), s.heroes, s.items);
+  assert.equal(b.reward.exp, 180);
+  b.active = "nagi";
+  act(b, { type: "attack", target: 0 });
+  assert.equal(b.foes[0].hp, 4);
+  for (let i = 0; i < 400 && !b.result; i++) {
+    btick(b, 50);
+    if (b.active) act(b, { type: "wait" }) || (b.heroes[0].gauge = 0, (b.active = null));
+  }
+  assert.equal(b.result, "win");
+  assert.equal(b.foes[0].fled, true);
+  assert.equal(b.reward.exp, 0);
+  const b2 = createBattle(s.team, "kobore", seeded(1), s.heroes, s.items);
+  for (let i = 0; i < 5; i++) {
+    b2.active = "nagi";
+    act(b2, { type: "attack", target: 0 });
+  }
+  assert.equal(b2.result, "win");
+  assert.equal(b2.reward.exp, 180);
+  // まれに、ふつうの群れに混じる
+  let seen = 0;
+  const r = seeded(7);
+  for (let n = 1; n <= 200; n++) if (createBattle(s.team, "hami_pack", r, s.heroes, s.items).foes.some((f) => f.key === "koborebi")) seen++;
+  assert.ok(seen > 5 && seen < 80, "seen " + seen);
+});

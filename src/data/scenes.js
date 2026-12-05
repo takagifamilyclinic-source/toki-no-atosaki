@@ -63,7 +63,7 @@ export const SCENES = {
     width: 2400,
     band: BAND,
     entryX: 200,
-    title: "港町ミナハ",
+    title: "港町 潮待",
     props: [
       { t: "sea", par: 0.3 },
       { t: "house", x: 260, w: 220, h: 200, par: 0.7 },

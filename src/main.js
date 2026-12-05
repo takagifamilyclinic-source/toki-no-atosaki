@@ -18,6 +18,7 @@ import { drawMap, drawScene, sceneCam, CHARA } from "./render.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
+import { loadArt } from "./art.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 
 // 古い Safari（15 以前）には roundRect が無いので、角丸を自前で描く
@@ -393,7 +394,7 @@ function drawWorld(era) {
       }
     }
     drawMap(ctx, s, era, time, era === s.era ? actors() : []);
-    return "ミナハ湾";
+    return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
   drawScene(ctx, s, sc, time, actors(), s.x, !!battle);
@@ -451,6 +452,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 checkUpdate();
+loadArt();
 
 // 確認用（自動の通し確認で使う）
 window.__toki = {
