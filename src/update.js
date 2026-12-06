@@ -1,4 +1,4 @@
-export const VERSION = "0.23.0";
+export const VERSION = "0.24.0";
 
 // 配信側の version.txt と違えば、1回だけ読み直す（古い版が残るのを防ぐ）
 export async function checkUpdate() {
