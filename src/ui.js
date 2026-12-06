@@ -75,7 +75,7 @@ export function drawMenu(ctx, s) {
     ctx.fillText(known ? ERA_NAME[era] : "？？？", MENU.x + 22, y + 34);
     ctx.font = "18px sans-serif";
     ctx.fillStyle = c.ok ? "#8fd3ee" : "#9aa5b1";
-    ctx.fillText(c.ok ? "ここから渡る" : WHY_TEXT[c.why], MENU.x + 22, y + 60);
+    ctx.fillText(c.ok ? "▶ 押して渡る" : WHY_TEXT[c.why], MENU.x + 22, y + 60);
     ctx.font = "26px sans-serif";
   }
 }

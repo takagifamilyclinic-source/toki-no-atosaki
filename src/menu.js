@@ -1,6 +1,7 @@
 // もちもの（つよさ・そうび・どうぐ）と、店の画面。
 import { W, H } from "./data/world.js";
-import { CHARA, person } from "./render.js";
+import { CHARA } from "./render.js";
+import { drawArt } from "./art.js";
 import {
   GEAR,
   ITEMS,
@@ -20,6 +21,8 @@ import {
   owned,
   HERO_BASE,
   HERO_PROFILE,
+  GEAR_LORE,
+  SHOP_TALK,
   MAX_LV,
 } from "./data/rpg.js";
 
@@ -141,7 +144,7 @@ export function createBag(s) {
         const before = s.heroes[sel][kind];
         equipNext(s, sel, kind);
         note =
-          s.heroes[sel][kind] === before ? "ほかに持っていない" : "付け替えた";
+          s.heroes[sel][kind] === before ? "替えの装備を持っていない" : GEAR[s.heroes[sel][kind]].name + "に持ち替えた";
         return;
       }
     }
@@ -151,18 +154,18 @@ export function createBag(s) {
     }
     if (inRect(BEST, px, py)) {
       equipBest(s);
-      note = "みんなに、いちばん強い物を付けた";
+      note = "全員、手持ちでいちばん強い装備にした";
       return;
     }
     const it = itemRows().find((r) => inRect(r, px, py));
     if (it)
       note = ITEMS[it.key].battleOnly
-        ? "これは戦いの中でだけ使える"
+        ? "これは戦闘用。戦いの中で使おう"
         : ITEMS[it.key].fieldOnly && !confirmEat(it.key)
-          ? ITEMS[it.key].name + "を食べさせる？　もう一度押すと食べる"
+          ? ITEMS[it.key].name + "を食べる？　もう一度押すと決定"
           : useItem(s, it.key, sel)
           ? HERO_BASE[sel].name + "に" + ITEMS[it.key].name + "を使った"
-          : "いまは使えない";
+          : "いまは使っても効果がない";
   };
 
   m.draw = (ctx, t) => {
@@ -191,8 +194,8 @@ export function createBag(s) {
     ctx.fillStyle = "#cfd8e3";
     ctx.fillText(
       st.lv >= MAX_LV
-        ? "これ以上は上がらない"
-        : "次の Lv まで　あと " + (expNeed(st.lv) - st.exp),
+        ? "レベル最大"
+        : "次のレベルまで　あと " + (expNeed(st.lv) - st.exp),
       300,
       190,
     );
@@ -212,9 +215,11 @@ export function createBag(s) {
       ctx.font = "16px sans-serif";
       ctx.fillText(
         SLOT_NAME[kind] +
-          (kind === "weapon" ? "（" + HERO_BASE[sel].arm + "）" : ""),
+          (kind === "weapon" ? "（" + HERO_BASE[sel].arm + "）" : "") +
+          (GEAR_LORE[st[kind]] ? "　" + GEAR_LORE[st[kind]] : ""),
         r.x + 16,
         r.y + 22,
+        r.w - 150,
       );
       ctx.fillStyle = "#fff";
       ctx.font = "22px sans-serif";
@@ -222,14 +227,14 @@ export function createBag(s) {
       ctx.fillStyle = "#8fd3ee";
       ctx.font = "16px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(n > 1 ? "押すと付け替え" : "", r.x + r.w - 14, r.y + 22);
+      ctx.fillText(n > 1 ? "押して持ち替え" : "", r.x + r.w - 14, r.y + 22);
     });
     box(ctx, BEST, false);
     ctx.textAlign = "center";
     ctx.fillStyle = "#e8c56a";
     ctx.font = "20px sans-serif";
     ctx.fillText(
-      "いちばん強い物を、みんなに付ける",
+      "おまかせ装備（全員）",
       BEST.x + BEST.w / 2,
       BEST.y + 30,
     );
@@ -252,11 +257,11 @@ export function createBag(s) {
     });
     ctx.fillStyle = "#e8c56a";
     ctx.font = "20px sans-serif";
-    ctx.fillText("どうぐ（押すと、えらんでいる人に使う）", 650, 132);
+    ctx.fillText("どうぐ　押すと" + HERO_BASE[sel].name + "に使う", 650, 132);
     const rows = itemRows();
     if (!rows.length) {
       ctx.fillStyle = "#9fb4c8";
-      ctx.fillText("何も持っていない", 650, 180);
+      ctx.fillText("どうぐ袋は空っぽだ", 650, 180);
     }
     for (const r of rows) {
       const it = ITEMS[r.key];
@@ -280,7 +285,7 @@ export function createBag(s) {
       ctx.font = "20px sans-serif";
       ctx.fillText(note, 110, 580);
     }
-    person(ctx, 590, 262, CHARA[sel] || "#888", t, false, 0.9);
+    drawArt(ctx, "hero_" + sel, 588, 284, 112, false);
   };
   return m;
 }
@@ -288,15 +293,18 @@ export function createBag(s) {
 // ---- 店 ----
 export function createShop(s, shopId) {
   const shop = SHOPS[shopId] || SHOPS.yorozu_now;
-  let note = "いらっしゃい。";
+  const talk = SHOP_TALK[shopId] || SHOP_TALK.yorozu_now;
+  let note = talk.hi;
   const m = { closed: false };
+  // 品数が多い店でも、下の口上の上に収まる高さにする
+  const PITCH = Math.min(92, Math.floor((H - 156) / Math.ceil(shop.goods.length / 2)));
   const rows = () =>
     shop.goods.map((k, i) => ({
       key: k,
       x: 36 + (i % 2) * 608,
-      y: 92 + Math.floor(i / 2) * (shop.goods.length > 12 ? 84 : 92),
+      y: 92 + Math.floor(i / 2) * PITCH,
       w: 592,
-      h: shop.goods.length > 12 ? 77 : 84,
+      h: PITCH - 8,
     }));
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {
@@ -309,12 +317,11 @@ export function createShop(s, shopId) {
     const res = buy(s, r.key);
     note =
       res === "ok"
-        ? g.name +
-          "を買った。" +
-          (GEAR[r.key] ? "「もちもの」で付けられる。" : "")
+        ? talk.ok +
+          (GEAR[r.key] ? "　（" + g.name + "は「もちもの」で装備できる）" : "")
         : res === "have"
-          ? "それはもう持っている。"
-          : MONEY + "が足りない。";
+          ? talk.have
+          : talk.poor;
   };
   m.draw = (ctx) => {
     panel(ctx, shop.name, s);
@@ -325,20 +332,31 @@ export function createShop(s, shopId) {
       box(ctx, r, false);
       ctx.textAlign = "left";
       ctx.fillStyle = have ? "#7c8794" : "#fff";
-      ctx.font = "24px sans-serif";
-      ctx.fillText(rankMark(g) + g.name, r.x + 16, r.y + 34);
+      ctx.font = (PITCH < 80 ? 21 : 24) + "px sans-serif";
+      ctx.fillText(rankMark(g) + g.name, r.x + 16, r.y + r.h * 0.44);
       ctx.fillStyle = "#9fb4c8";
       ctx.font = "17px sans-serif";
-      const about = !isGear
-        ? g.note + "（持っている数 " + (s.items[r.key] || 0) + "）"
-        : (g.who
-            ? HERO_BASE[g.who].name + "の" + HERO_BASE[g.who].arm
-            : g.kind === "armor"
-              ? "身につける物・だれでも"
-              : "かざり・だれでも") +
-          "　" +
-          gearText(g).split("　")[1];
-      ctx.fillText(about, r.x + 16, r.y + 64);
+      // 左下：ひとこと。右下：だれ用か・強さ（武器は、いまの装備との差も）
+      ctx.fillText(isGear ? GEAR_LORE[r.key] || "" : g.note, r.x + 16, r.y + r.h - 12, r.w - 300);
+      let spec;
+      if (!isGear) spec = "手持ち ×" + (s.items[r.key] || 0);
+      else {
+        const power = gearText(g).split("　")[1];
+        if (g.who) {
+          const h = s.heroes[g.who];
+          const now = h && GEAR[h.weapon] ? GEAR[h.weapon].atk || 0 : null;
+          const d = now === null ? null : (g.atk || 0) - now;
+          spec =
+            HERO_BASE[g.who].name +
+            "専用　" +
+            power +
+            (d === null || have ? "" : d > 0 ? "　▲" + d : d < 0 ? "　▼" + -d : "　＝");
+        } else spec = (g.kind === "armor" ? "よろい" : "かざり") + "・全員　" + power;
+      }
+      ctx.textAlign = "right";
+      ctx.fillStyle = have ? "#7c8794" : "#cfe6c8";
+      ctx.font = "16px sans-serif";
+      ctx.fillText(spec, r.x + r.w - 16, r.y + r.h - 12);
       ctx.textAlign = "right";
       ctx.fillStyle = have
         ? "#7c8794"
@@ -347,15 +365,24 @@ export function createShop(s, shopId) {
           : "#c98a8a";
       ctx.font = "22px sans-serif";
       ctx.fillText(
-        have ? "持っている" : g.price + " " + MONEY,
+        have ? "購入ずみ" : g.price + " " + MONEY,
         r.x + r.w - 16,
-        r.y + 36,
+        r.y + r.h * 0.44,
       );
     }
+    // 店の人のひとこと（名札つき）
     ctx.textAlign = "left";
-    ctx.fillStyle = "#8fe3a0";
+    ctx.font = "bold 18px sans-serif";
+    const tw = ctx.measureText(talk.who).width + 28;
+    ctx.fillStyle = "#e8c56a";
+    ctx.beginPath();
+    ctx.roundRect(36, H - 52, tw, 32, 8);
+    ctx.fill();
+    ctx.fillStyle = "#1a2030";
+    ctx.fillText(talk.who, 50, H - 30);
+    ctx.fillStyle = "#fff";
     ctx.font = "22px sans-serif";
-    ctx.fillText(note, 36, H - 28);
+    ctx.fillText("「" + note + "」", 36 + tw + 12, H - 28, W - tw - 90);
   };
   return m;
 }

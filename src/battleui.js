@@ -869,7 +869,7 @@ export function createSession(s, battleId, canLeave = false) {
       }
       ctx.fillStyle = "#fff";
       ctx.font = "bold 40px serif";
-      ctx.fillText("たおれた……", W / 2, 272);
+      ctx.fillText("全滅……", W / 2, 272);
       ctx.font = "22px sans-serif";
       ctx.fillText(
         canLeave ? "何も失わない。相手はその場で待っている" : "画面を押すと再挑戦（何も失わない）",
@@ -890,7 +890,7 @@ export function createSession(s, battleId, canLeave = false) {
           g.agi ? "素早さ+" + g.agi : "",
         ].filter(Boolean);
         lines.push({
-          text: r.name + "は Lv" + r.lv + " に上がった！",
+          text: "レベルアップ！　" + r.name + "　Lv " + r.lv,
           color: "#8fe3a0",
           size: 24,
         });
@@ -898,7 +898,7 @@ export function createSession(s, battleId, canLeave = false) {
           lines.push({ text: ups.join("　"), color: "#cfd8e3", size: 19 });
         for (const name of r.learned)
           lines.push({
-            text: "「" + name + "」を覚えた",
+            text: "新しいわざ「" + name + "」を覚えた！",
             color: "#ffe08a",
             size: 22,
           });
@@ -909,7 +909,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fillStyle = "#fff";
       ctx.font = "bold 38px serif";
       ctx.fillText(
-        b.foes.every((f) => f.fled) ? "逃げられた" : "追い払った",
+        b.foes.every((f) => f.fled) ? "逃げられた……" : "勝利！",
         W / 2,
         y0 + 52,
       );
@@ -917,7 +917,7 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.font = "24px sans-serif";
         ctx.fillStyle = "#e8c56a";
         ctx.fillText(
-          "経験 +" + report.exp + "　　" + MONEY + " +" + report.gold,
+          "経験値 +" + report.exp + "　　" + MONEY + " +" + report.gold,
           W / 2,
           y0 + 92,
         );

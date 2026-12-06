@@ -4,11 +4,11 @@ import { nearestWalkable } from "./overworld.js";
 import { ERAS } from "./state.js";
 
 export const WHY_TEXT = {
-  same: "いま、その時代にいる",
-  unvisited: "まだ潮が通っていない",
-  indoor: "ここでは空が見えない",
-  nowatch: "月盤が無い",
-  far: "ここからは、その潮に届かない",
+  same: "いまいる時代",
+  unvisited: "まだ渡ったことがない",
+  indoor: "空が見えない。外へ出れば渡れる",
+  nowatch: "月盤を持っていない",
+  far: "この土地からは、まだ渡れない",
 };
 
 export function canSwitch(s, toEra) {
