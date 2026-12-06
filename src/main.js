@@ -202,7 +202,7 @@ function enterScene(id, x) {
   afterArrive();
 }
 
-// 場面の中から、全体図へひと押しで戻るボタン（谷の外の土地には全体図が無いので出さない）
+// 場面の中から、全体図へひと押しで戻るボタン（入り江の外の土地には全体図が無いので出さない）
 function mapBtn() {
   if (!s || s.mode !== "scene") return null;
   const sc = SCENES[s.sceneId];
@@ -636,7 +636,7 @@ function drawWorld(era) {
         drawScene(ctx, s, other, time, [], x);
         return other.title;
       }
-      // 谷の外で、その時代の場面が無いとき（船ごと渡る光）は、いまの場面のまま
+      // 入り江の外で、その時代の場面が無いとき（船ごと渡る光）は、いまの場面のまま
       if (place && place.far) {
         drawScene(ctx, s, SCENES[s.sceneId], time, [], s.x);
         return SCENES[s.sceneId].title;

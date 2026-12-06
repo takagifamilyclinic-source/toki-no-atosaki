@@ -6,7 +6,7 @@ import { drawArt, drawBg, ART } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
-  migiwa: "hero_migiwa",
+  migiwa: "walk_migiwa",
   aratame: "npc_aratame",
   ninai: "npc_ninai",
   urite: "npc_urite",
@@ -31,8 +31,8 @@ const NPC_ART = {
   kid: "npc_kid",
   peddler: "npc_peddler",
   guard: "npc_guard",
-  sayo: "hero_sayo",
-  hayase: "hero_hayase",
+  sayo: "walk_sayo",
+  hayase: "walk_hayase",
   foe_nushi: "foe_shinhami",
   foe_kogashira: "foe_kogashira",
 };
@@ -249,7 +249,7 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
       ctx.ellipse(a.x, a.y + 2, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       const bob = a.moving ? Math.abs(Math.sin(t * 11 + a.x * 0.05)) * 3 : 0;
-      if (!a.id || !drawArt(ctx, "hero_" + a.id, a.x, a.y + 4 - bob, 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+      if (!a.id || !drawArt(ctx, "walk_" + a.id, a.x, a.y + 4 - bob, 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
     }
   }
 }
@@ -583,7 +583,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   for (const d of drawables) {
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
-      if (!d.a.id || !drawArt(ctx, "hero_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, 132, d.a.dir < 0))
+      if (!d.a.id || !drawArt(ctx, "walk_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, 128, d.a.dir < 0))
         person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
       continue;
     }
@@ -602,7 +602,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
       const big = o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
-      const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
+      const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (THING_ART[o.id]) {

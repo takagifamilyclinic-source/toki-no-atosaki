@@ -87,6 +87,11 @@ export const HAVE = [
   "foe_dorohami",
   "foe_sokobi",
   "obj_atosaki",
+  "walk_nagi",
+  "walk_sayo",
+  "walk_hayase",
+  "walk_ganji",
+  "walk_migiwa",
 ];
 
 export const ART = {};

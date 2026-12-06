@@ -94,7 +94,7 @@ t("全体図: 歩ける所", () => {
   assert.equal(walkable("dusk", {}, 650, 375), true);
   assert.equal(walkable("now", {}, -5, 300), false);
   assert.equal(walkable("now", {}, NaN, 300), false);
-  // 谷の外の土地（far）は全体図に無いので除く
+  // 入り江の外の土地（far）は全体図に無いので除く
   for (const p of PLACES.filter((q) => !q.far))
     for (const era of Object.keys(p.scene))
       assert.equal(walkable(era, {}, p.x, p.y), true, p.id + era);
@@ -1332,7 +1332,7 @@ t("引き返す: 出来事を途中でやめると、戦いの後の旗は立た
   }
 });
 
-t("1章: 谷を出てから一の輪・母の紐まで通る。遠い土地では、場面のある時代へだけ渡れる", () => {
+t("1章: 入り江を出てから一の輪・母の紐まで通る。遠い土地では、場面のある時代へだけ渡れる", () => {
   const s = newState();
   const r = createRunner(s);
   const run = (id, pick = 0) => {
@@ -1508,7 +1508,7 @@ t("2章: 母の紐→梁の札→150年前→ミギワ→進水→内海の図�
   run("elder");
   assert.ok(s.flags.s_tally);
   assert.deepEqual(canSwitch(s, "sail"), { ok: true });
-  // 谷の場面や全体図からは、150年前へ渡れない
+  // 入り江の場面や全体図からは、150年前へ渡れない
   s.sceneId = "port_now";
   assert.deepEqual(canSwitch(s, "sail"), { ok: false, why: "far" });
   s.mode = "map";
@@ -1548,7 +1548,7 @@ t("2章: 母の紐→梁の札→150年前→ミギワ→進水→内海の図�
   assert.equal(see("mio_now", "atosaki_m"), true);
   assert.equal(see("port_now", "sayobune"), false);
   assert.equal(see("port_now", "atosaki_p"), true);
-  // 内海の図：谷へ／まんなかへ
+  // 内海の図：入り江へ／まんなかへ
   run("sea_board", 0, "shio");
   assert.equal(s.sceneId, "port_now");
   s.seaVisits = 0;

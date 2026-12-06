@@ -131,7 +131,7 @@ export const SCENES = {
         event: "bridgefoot",
       },
     ],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
   },
 
   hill_now: {
@@ -159,7 +159,7 @@ export const SCENES = {
       },
     ],
     exits: [
-      { x: 60, label: "谷へ", to: "map" },
+      { x: 60, label: "外へ", to: "map" },
       { x: 1856, label: "地下へ", to: "hillcellar_now", tx: 200, when: "sayo" },
     ],
   },
@@ -252,7 +252,7 @@ export const SCENES = {
         event: "hayase",
       },
     ],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
     enter: [{ when: { not: "arrived_past" }, event: "arrived_past" }],
   },
 
@@ -300,7 +300,7 @@ export const SCENES = {
         event: "pile",
       },
     ],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
   },
 
   shrine_now: {
@@ -328,7 +328,7 @@ export const SCENES = {
         event: "acorn",
       },
     ],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
   },
 
   port_dusk: {
@@ -346,7 +346,7 @@ export const SCENES = {
       { t: "hull", x: 2000 },
     ],
     objs: [],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
   },
 
   hill_dusk: {
@@ -363,7 +363,7 @@ export const SCENES = {
       { t: "tower", x: 1300, broken: true },
     ],
     objs: [],
-    exits: [{ x: 60, label: "谷へ", to: "map" }],
+    exits: [{ x: 60, label: "外へ", to: "map" }],
   },
 };
 

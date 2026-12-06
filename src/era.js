@@ -3,7 +3,7 @@ import { PLACES } from "./data/world.js";
 import { nearestWalkable } from "./overworld.js";
 import { ERAS } from "./state.js";
 
-const MAP_ERAS = ["now", "past", "dusk"]; // 谷の全体図がある時代
+const MAP_ERAS = ["now", "past", "dusk"]; // 入り江の全体図がある時代
 
 export const WHY_TEXT = {
   same: "いまいる時代",
