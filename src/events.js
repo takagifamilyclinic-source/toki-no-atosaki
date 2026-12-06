@@ -44,6 +44,13 @@ export function createRunner(s, opts = {}) {
       if (r.view.age < guardMs) return;
       advance();
     },
+    // 出来事を途中でやめる（負けて引き返したとき）。この先の旗は立たない
+    abort() {
+      queue = [];
+      r.view = null;
+      r.busy = false;
+      r.pic = null;
+    },
     // 選択肢を選ぶ。選んだ側の出来事を、続きの前に差しこむ
     choose(i) {
       if (!r.busy || !r.view || r.view.kind !== "choice") return;

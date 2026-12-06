@@ -1309,3 +1309,24 @@ t("台本: 楠から序章の結びまで通る", () => {
   run("pillar");
   assert.equal(s.flags.end, true);
 });
+
+t("引き返す: 出来事を途中でやめると、戦いの後の旗は立たず、もう一度挑める", () => {
+  const s = newState();
+  const r = createRunner(s);
+  s.flags.boat_seen = true;
+  assert.ok(r.start(EVENTS.foe_kure));
+  for (let i = 0; i < 50 && r.view.kind !== "battle"; i++) r.tap();
+  assert.equal(r.view.kind, "battle");
+  r.abort();
+  assert.equal(r.busy, false);
+  assert.equal(s.flags.kure, undefined);
+  assert.ok(r.start(EVENTS.foe_kure));
+  // 引き返せる戦いは、どれも戦いの前に旗・持ち物を動かさない
+  for (const id of ["foe_kogashira", "foe_nushi", "foe_kure"]) {
+    const flat = (cmds) => cmds.flatMap((c) => (c[0] === "if" ? [c, ...flat(c[2] || []), ...flat(c[3] || [])] : [c]));
+    const cmds = flat(EVENTS[id]);
+    const at = cmds.findIndex((c) => c[0] === "battle");
+    assert.ok(at >= 0, id);
+    for (const c of cmds.slice(0, at)) assert.ok(c[0] === "say" || c[0] === "if", id + " " + c[0]);
+  }
+});

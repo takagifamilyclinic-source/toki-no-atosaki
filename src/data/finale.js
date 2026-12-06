@@ -116,7 +116,7 @@ export const FINALE_OBJS = {
       kind: "person",
       color: "#6a3a5a",
       x: 1120,
-      label: "折れた灯台の主",
+      label: "折れた灯台の主　推奨Lv7",
       when: { not: "kure" },
       event: "foe_kure",
     },
