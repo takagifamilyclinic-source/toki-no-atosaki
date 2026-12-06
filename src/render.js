@@ -439,7 +439,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
-  const painted = !!scene.bg && drawBg(ctx, "bg_" + scene.bg, cam);
+  const painted = drawBg(ctx, "bg_" + scene.id, cam, scene.width);
   if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;

@@ -546,20 +546,4 @@ SCENES.port_now.objs.push({
   event: "claim_hammer",
 });
 
-// ---- 背景の絵（assets/bg_<名前>.jpg）。無ければ仮の形のまま ----
-const BG = {
-  home_now: "home",
-  port_now: "port_now",
-  hill_now: "hill_now",
-  hillcellar_now: "cellar",
-  cellar2_now: "cellar",
-  cellar3_now: "cellar",
-  hill_past: "hill_past",
-  port_past: "port_past",
-  shrine_now: "shrine",
-  port_dusk: "dusk",
-  hill_dusk: "dusk",
-  iso_past: "iso",
-  isodo_past: "cave",
-};
-for (const [id, bg] of Object.entries(BG)) SCENES[id].bg = bg;
+// 背景の絵は assets/bg_<場面id>.jpg（場面ごとに専用。docs の背景-注文表）。無ければ仮の形で描く

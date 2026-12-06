@@ -1,16 +1,16 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 export const HAVE = [
-  "bg_cave",
-  "bg_cellar",
-  "bg_dusk",
   "bg_hill_now",
   "bg_hill_past",
-  "bg_home",
-  "bg_iso",
+  "bg_hillcellar_now",
+  "bg_home_now",
+  "bg_iso_past",
+  "bg_isodo_past",
+  "bg_port_dusk",
   "bg_port_now",
   "bg_port_past",
-  "bg_shrine",
+  "bg_shrine_now",
   "foe_arashidori",
   "foe_fujihami",
   "foe_isogani",
@@ -35,9 +35,18 @@ export const HAVE = [
   "npc_fisher",
   "npc_mother",
   "npc_shop",
+  "title",
+  "op_1",
+  "op_2",
+  "op_3",
+  "op_4",
+  "bg_cellar2_now",
+  "bg_cellar3_now",
+  "bg_hill_dusk",
+  "bg_sea_past",
 ];
 
-const ART = {};
+export const ART = {};
 
 export function loadArt() {
   if (typeof Image === "undefined") return;
@@ -46,27 +55,39 @@ export function loadArt() {
     im.onload = () => {
       ART[name] = im;
     };
-    im.src = "./assets/" + name + (name.startsWith("bg_") ? ".jpg" : ".png");
+    im.src = "./assets/" + name + (/^(bg_|op_|title)/.test(name) ? ".jpg" : ".png");
   }
 }
 
-// 場面の背景。絵の幅 1600（画面の単位）で、左右を鏡に返しながら並べる。描けたら true
-// 絵の下3分の1が地面。画面では y=500 から下が地面になるよう、100 上へずらして描く
-export function drawBg(ctx, name, cam) {
+// 場面の背景。絵の左はしが場面の x=0。縦 900 の絵を、画面では 100 上へずらして描く
+// （絵の下3分の1が地面で、画面の y=500 から下に来る）。描けたら true
+// 専用の絵がまだ無い場面は、近い場面の絵を借りる（専用の絵ができたら自動でそちらになる）
+const BORROW = {
+  bg_cellar2_now: "bg_hillcellar_now",
+  bg_cellar3_now: "bg_hillcellar_now",
+  bg_hill_dusk: "bg_port_dusk",
+};
+
+export function drawBg(ctx, name, cam, sceneW = 1280) {
+  const im = ART[name] || ART[BORROW[name]];
+  if (!im) return false;
+  const w = (im.width * 900) / im.height;
+  // 絵が場面より短いときは、絵をゆっくり流して、端から端まで1枚でもたせる（くり返さない）
+  const span = Math.max(1, sceneW - 1280);
+  const k = w >= sceneW ? 1 : Math.max(0, w - 1280) / span;
+  const x = -Math.max(0, Math.min(w - 1280, cam * k));
+  ctx.drawImage(im, x, -100, w, 900);
+  return true;
+}
+
+// 画面いっぱいの一枚絵（はみ出す分は切る）。描けたら true
+export function drawFull(ctx, name, t = 0) {
   const im = ART[name];
   if (!im) return false;
-  const TW = 1600;
-  const first = Math.floor(cam / TW);
-  for (let k = first; k <= first + 1; k++) {
-    const x = k * TW - cam;
-    if (k % 2) {
-      ctx.save();
-      ctx.translate(x + TW, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(im, 0, -100, TW + 1, 900);
-      ctx.restore();
-    } else ctx.drawImage(im, x, -100, TW + 1, 900);
-  }
+  const k = Math.max(1280 / im.width, 720 / im.height) * (1.04 + 0.02 * Math.sin(t * 0.25));
+  const w = im.width * k;
+  const h = im.height * k;
+  ctx.drawImage(im, (1280 - w) / 2, (720 - h) / 2, w, h);
   return true;
 }
 

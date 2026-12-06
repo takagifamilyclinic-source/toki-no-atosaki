@@ -20,6 +20,7 @@ export const KNOWN = [
   "rest",
   "gold",
   "give",
+  "pic",
 ];
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
@@ -29,6 +30,7 @@ export function createRunner(s, opts = {}) {
   const r = {
     busy: false,
     view: null,
+    pic: null, // 画面いっぱいの一枚絵（導入など）。["pic", 名前] で出し、["pic", null] で消す
     start(cmds) {
       if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
       queue = cmds.slice();
@@ -77,6 +79,9 @@ export function createRunner(s, opts = {}) {
         case "give": // 最初の武器を過去に預ける（手もとから無くなる）
           setFlag(s, "gave_" + c[1]);
           for (const id of s.party) if (s.heroes[id] && s.heroes[id].weapon === c[1]) equipBest(s);
+          break;
+        case "pic":
+          r.pic = c[1] || null;
           break;
         case "rest":
           restAll(s);
@@ -127,6 +132,7 @@ export function createRunner(s, opts = {}) {
       }
     }
     r.busy = false;
+    r.pic = null;
   }
 
   return r;

@@ -21,6 +21,7 @@ import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
 import { loadArt } from "./art.js";
+import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 
 // 古い Safari（15 以前）には roundRect が無いので、角丸を自前で描く
@@ -459,7 +460,7 @@ function drawWorld(era) {
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (screen === "title") {
-    ui.drawTitle(ctx, time, savedExists, VERSION, confirmFresh);
+    ui.drawTitle(ctx, time, savedExists, VERSION, confirmFresh, (c) => drawTitleArt(c, time));
     return;
   }
   const flash =
@@ -473,6 +474,9 @@ function draw() {
     drawWorld(era);
     ctx.restore();
   }
+  // 導入の一枚絵（動く）。消えるときは場面へ溶ける
+  const movie = drawMovie(ctx, runner.pic, time);
+  ctx.globalAlpha = 1;
   if (flash) {
     const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
     ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - Math.max(0, k))})`;
@@ -487,15 +491,17 @@ function draw() {
     ctx.fillStyle = `rgba(140,210,240,${0.35 * Math.sin((fade.t / fade.dur) * Math.PI)})`;
     ctx.fillRect(0, 0, W, H);
   }
-  ui.drawLabel(ctx, `${ERA_NAME[era]}　${title}`, VERSION);
+  if (!movie) ui.drawLabel(ctx, `${ERA_NAME[era]}　${title}`, VERSION);
   if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time);
   if (menuOpen) ui.drawMenu(ctx, s);
   if (!runner.busy && !menuOpen) drawBagBtn(ctx);
   if (battle) battle.draw(ctx, time);
   if (shop) shop.draw(ctx, time);
   if (bag) bag.draw(ctx, time);
-  if (runner.view && runner.view.kind === "say")
-    ui.drawSay(ctx, runner.view, time);
+  if (runner.view && runner.view.kind === "say") {
+    if (movie) drawCaption(ctx, runner.view, time);
+    else ui.drawSay(ctx, runner.view, time);
+  }
   if (toast) ui.drawToast(ctx, toast.text);
 }
 
@@ -515,6 +521,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 checkUpdate();
 loadArt();
+loadMovies();
 
 // 確認用（自動の通し確認で使う）
 window.__toki = {

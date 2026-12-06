@@ -152,21 +152,34 @@ export function hitBtn(b, px, py) {
   return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
 }
 
-export function drawTitle(ctx, t, canContinue, version, confirmFresh) {
+export function drawTitle(ctx, t, canContinue, version, confirmFresh, art) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#22324e");
   g.addColorStop(0.6, "#c9774a");
   g.addColorStop(1, "#f0b060");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(20,24,40,0.6)";
-  ctx.fillRect(0, 560, W, 160);
+  const has = art && art(ctx);
+  if (!has) {
+    ctx.fillStyle = "rgba(20,24,40,0.6)";
+    ctx.fillRect(0, 560, W, 160);
+  } else {
+    const sh = ctx.createLinearGradient(0, 0, 0, H);
+    sh.addColorStop(0, "rgba(10,14,28,0.55)");
+    sh.addColorStop(0.45, "rgba(10,14,28,0)");
+    sh.addColorStop(1, "rgba(10,14,28,0.5)");
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,0.7)";
+  ctx.shadowBlur = 18;
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 92px serif";
-  ctx.fillText("刻のあとさき", W / 2, 240);
-  ctx.font = "26px sans-serif";
-  ctx.fillText("序章　ためしの版（絵は仮のものです）", W / 2, 300);
+  ctx.font = "bold 96px serif";
+  ctx.fillText("刻のあとさき", W / 2, 190);
+  ctx.font = "26px serif";
+  ctx.fillText("序章　父のいない朝", W / 2, 244);
+  ctx.shadowBlur = 0;
   for (const key of ["cont", "fresh"]) {
     if (key === "cont" && !canContinue) continue;
     const b = TITLE_BTN[key];
