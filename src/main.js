@@ -411,6 +411,13 @@ function draw() {
     runner.view && runner.view.kind === "flash" ? runner.view : null;
   const era = flash ? flash.era : s.era;
   const title = drawWorld(era);
+  if (battle) {
+    // 戦いのあいだは下に窓が出るので、場面を上へずらして地面を見せる
+    ctx.save();
+    ctx.translate(0, -100);
+    drawWorld(era);
+    ctx.restore();
+  }
   if (flash) {
     const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
     ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - Math.max(0, k))})`;

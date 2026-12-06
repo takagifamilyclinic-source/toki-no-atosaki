@@ -1,6 +1,16 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
-export const HAVE = [];
+export const HAVE = [
+  "hero_nagi",
+  "hero_sayo",
+  "hero_hayase",
+  "foe_sunahami",
+  "foe_yuhami",
+  "foe_shinhami",
+  "foe_koborebi",
+  "foe_scout",
+  "foe_kogashira",
+];
 
 const ART = {};
 

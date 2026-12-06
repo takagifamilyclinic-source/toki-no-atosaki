@@ -16,8 +16,8 @@ import { person, CHARA } from "./render.js";
 import { drawArt } from "./art.js";
 import { W, H } from "./data/world.js";
 
-const heroPos = (i) => ({ x: 340 - i * 95, y: 446 + i * 38 });
-const foePos = (j) => ({ x: 850 + j * 125, y: 446 + (j % 2) * 44 });
+const heroPos = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
+const foePos = (j) => ({ x: 800 + j * 150, y: 452 + (j % 2) * 34 });
 const PANEL_Y = 548;
 const CMD = { x: 16, y: PANEL_Y, w: 424, h: 164 };
 const STAT = { x: 450, y: PANEL_Y, w: 814, h: 164 };
@@ -51,6 +51,8 @@ const FX = {
   大口: "claw",
 };
 FX[TRIO_NAME] = "trio";
+// 絵の高さ（画面の単位）
+const ART_H = { sunahami: 100, yuhami: 165, shinhami: 250, koborebi: 78, scout: 178, kogashira: 215 };
 const PLAIN = { nagi: "slash", sayo: "arrow", hayase: "smash" };
 
 function win(ctx, r) {
@@ -549,7 +551,7 @@ export function createSession(s, battleId) {
     const p = foePos(j);
     const hitNow = flash["foe" + j] > 0;
     const dx = hitNow ? Math.sin(t * 90) * 6 : 0;
-    const artH = f.big ? 230 : f.key === "koborebi" ? 90 : 150;
+    const artH = ART_H[f.key] || (f.big ? 230 : 150);
     if (!drawArt(ctx, "foe_" + f.key, p.x + dx, p.y + 6, artH)) {
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
@@ -622,7 +624,7 @@ export function createSession(s, battleId) {
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
       const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
-      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 6, 150))
+      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 10, 172))
         person(ctx, p.x + dx, p.y, CHARA[h.id] || "#888", t, false, 1);
       ctx.globalAlpha = 1;
       if (h.guard > 0) {
