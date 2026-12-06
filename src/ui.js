@@ -223,6 +223,10 @@ export function drawLabel(ctx, text, version) {
   ctx.fillText("v" + version, 12, H - 10);
 }
 
+// 題名と副題（副題は2026-12-06に院長が選んだ）
+export const TITLE_MAIN = "刻のあとさき";
+export const TITLE_SUB = "切り捨てた明日を迎えにいく";
+
 export const TITLE_BTN = {
   cont: { x: W / 2 - 180, y: 400, w: 360, h: 76, label: "つづきから" },
   fresh: { x: W / 2 - 180, y: 500, w: 360, h: 76, label: "はじめから" },
@@ -254,11 +258,27 @@ export function drawTitle(ctx, t, canContinue, version, confirmFresh, art) {
   ctx.textAlign = "center";
   ctx.shadowColor = "rgba(0,0,0,0.7)";
   ctx.shadowBlur = 18;
-  ctx.fillStyle = "#fff";
-  ctx.font = "bold 96px serif";
-  ctx.fillText("刻のあとさき", W / 2, 190);
-  ctx.font = "26px serif";
-  ctx.fillText("序章　父のいない朝", W / 2, 244);
+  // 題名：上が白、下が淡い金。下に細い線と菱、その下に副題
+  const tg = ctx.createLinearGradient(0, 100, 0, 200);
+  tg.addColorStop(0, "#ffffff");
+  tg.addColorStop(0.55, "#fff6dc");
+  tg.addColorStop(1, "#e8c56a");
+  ctx.fillStyle = tg;
+  ctx.font = "bold 104px serif";
+  ctx.fillText(TITLE_MAIN, W / 2, 186);
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#e8c56a";
+  ctx.fillRect(W / 2 - 300, 216, 280, 2);
+  ctx.fillRect(W / 2 + 20, 216, 280, 2);
+  ctx.save();
+  ctx.translate(W / 2, 217);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillRect(-6, -6, 12, 12);
+  ctx.restore();
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#fff6dc";
+  ctx.font = "34px serif";
+  ctx.fillText(TITLE_SUB, W / 2, 268);
   ctx.shadowBlur = 0;
   for (const key of ["cont", "fresh"]) {
     if (key === "cont" && !canContinue) continue;
