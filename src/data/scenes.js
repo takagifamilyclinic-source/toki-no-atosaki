@@ -69,7 +69,10 @@ export const SCENES = {
     outdoor: true,
     width: 3080,
     // 橋は、過去で杭を打つと現れる。背景も入れ替える
-    bgAlt: [{ when: "pile", name: "port_now_pile" }],
+    bgAlt: [
+      { when: { all: ["t_kage", { not: "t_dawn" }] }, name: "port_now_dawn" },
+      { when: "pile", name: "port_now_pile" },
+    ],
     band: BAND,
     entryX: 200,
     title: "港町 潮待",
