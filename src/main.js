@@ -71,6 +71,12 @@ let fade = null; // {t, dur}
 let wasBusy = false;
 let busyKey = "";
 let moving = false;
+let holdX = 0;
+let holdY = 0;
+let downX = 0;
+let downY = 0;
+let dragged = false;
+let steerT = 0;
 let holding = false;
 let time = 0;
 let trail = [];
@@ -263,6 +269,10 @@ function onDown(ev) {
   }
   holding = true;
   holdId = ev.pointerId;
+  holdX = downX = px;
+  holdY = downY = py;
+  dragged = false;
+  steerT = 0;
   if (s.mode === "map") {
     const pl = placeAt(s.era, s.flags, px, py);
     pending = pl ? { place: pl } : null;
@@ -298,7 +308,38 @@ function onUp(ev) {
   holdId = null;
 }
 
+// 指を置いたまま動かすと、主人公が指を追いかける
+function onMove(ev) {
+  if (!holding || ev.pointerId !== holdId) return;
+  const p = toLogical(ev);
+  holdX = p.x;
+  holdY = p.y;
+  if (Math.hypot(p.x - downX, p.y - downY) > 24) dragged = true;
+}
+
+// 押しているあいだ、行き先を指の位置に合わせ直す。
+// 場面では画面が流れても指の下へ歩き続けるので、端を押しっぱなしで端から端まで行ける
+function steer(dt) {
+  if (pending && !dragged) return; // 人・物・出口・場所を選んだ一回押しは、そのまま
+  if (s.mode === "map") {
+    if (!dragged) return;
+    steerT -= dt;
+    if (steerT > 0) return;
+    steerT = 0.2;
+    const pl = placeAt(s.era, s.flags, holdX, holdY);
+    pending = pl ? { place: pl } : null;
+    route = findPath(s.era, s.flags, s, pl ? { x: pl.x, y: pl.y } : { x: holdX, y: holdY });
+    target = route.shift() || null;
+    return;
+  }
+  const sc = SCENES[s.sceneId];
+  pending = null;
+  const t = clampToBand(sc, holdX + sceneCam(sc, s.x), holdY);
+  target = Math.hypot(t.x - s.x, t.y - s.y) < 10 ? null : t;
+}
+
 canvas.addEventListener("pointerdown", onDown);
+canvas.addEventListener("pointermove", onMove);
 window.addEventListener("pointerup", onUp);
 window.addEventListener("pointercancel", onUp);
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -373,6 +414,7 @@ function update(dt) {
     runner.start([["battle", hit.battle]]);
     return;
   }
+  if (holding) steer(dt);
   if (!target) {
     moving = false;
     return;
