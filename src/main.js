@@ -23,7 +23,7 @@ import { createSession } from "./battleui.js";
 import { loadArt } from "./art.js";
 import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
-import { createTeam, hitTeamBtn, drawTeamBtn } from "./team.js";
+import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
@@ -199,6 +199,28 @@ function enterScene(id, x) {
   afterArrive();
 }
 
+// 場面の中から、全体図へひと押しで戻るボタン（谷の外の土地には全体図が無いので出さない）
+function mapBtn() {
+  if (!s || s.mode !== "scene") return null;
+  const sc = SCENES[s.sceneId];
+  const place = sc && PLACES.find((p) => p.id === sc.place);
+  if (!place || place.far) return null;
+  return { x: 24, y: hasReserve(s) ? 196 : 136, w: 150, h: 50 };
+}
+
+function drawMapBtn(ctx) {
+  const b = mapBtn();
+  if (!b) return;
+  ctx.fillStyle = "rgba(16,22,34,0.75)";
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, 12);
+  ctx.fill();
+  ctx.fillStyle = "#e8c56a";
+  ctx.font = "22px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("マップへ", b.x + b.w / 2, b.y + 33);
+}
+
 function exitTo(exit) {
   const sc = SCENES[s.sceneId];
   sfx("door");
@@ -310,6 +332,13 @@ function onDown(ev) {
     bag = createTeam(s);
     target = null;
     pending = null;
+    return;
+  }
+  const mb = mapBtn();
+  if (mb && px >= mb.x && px <= mb.x + mb.w && py >= mb.y && py <= mb.y + mb.h) {
+    target = null;
+    pending = null;
+    exitTo({ to: "map" });
     return;
   }
   if (hitBagBtn(px, py)) {
@@ -646,6 +675,7 @@ function draw() {
   if (!runner.busy && !menuOpen) {
     drawBagBtn(ctx);
     drawTeamBtn(ctx, s);
+    drawMapBtn(ctx);
     drawSndBtn(ctx, SND_PLAY);
   }
   if (battle) battle.draw(ctx, time);
