@@ -2,7 +2,23 @@
 import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits } from "./scene.js";
-import { drawArt } from "./art.js";
+import { drawArt, drawBg } from "./art.js";
+
+// 場面にいる人の絵（objs の id → 絵の名前）
+const NPC_ART = {
+  father: "npc_father",
+  mother: "npc_mother",
+  shop: "npc_shop",
+  fisher: "npc_fisher",
+  granny: "npc_granny",
+  kid: "npc_kid",
+  peddler: "npc_peddler",
+  guard: "npc_guard",
+  sayo: "hero_sayo",
+  hayase: "hero_hayase",
+  foe_nushi: "foe_shinhami",
+  foe_kogashira: "foe_kogashira",
+};
 import { FIELD_H } from "./roam.js";
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
@@ -423,7 +439,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
-  if (!indoor) {
+  const painted = !!scene.bg && drawBg(ctx, "bg_" + scene.bg, cam);
+  if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;
     for (let i = -1; i < 6; i++) {
@@ -436,7 +453,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       ctx.fill();
     }
   }
-  const props = (scene.props || []).filter((pr) => test(pr.when, s.flags));
+  // 背景の絵があるときは、旗で出たり消えたりする物（杭・橋など）だけを上に描く
+  const props = (scene.props || []).filter((pr) => test(pr.when, s.flags) && (!painted || pr.when || pr.t === "deck"));
   for (const pr of props)
     if ((pr.par ?? 1) < 1 || pr.t === "room" || pr.t === "cellar")
       prop(ctx, pr, p, cam, scene.era, t);
@@ -447,9 +465,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     : scene.water
       ? p.sea
       : p.ground;
-  ctx.fillRect(0, 520, W, 200);
-  ctx.fillStyle = "rgba(0,0,0,0.08)";
-  ctx.fillRect(0, 520, W, 14);
+  if (!painted) {
+    ctx.fillRect(0, 520, W, 200);
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(0, 520, W, 14);
+  }
   for (const pr of props)
     if ((pr.par ?? 1) >= 1 && pr.t !== "room" && pr.t !== "cellar")
       prop(ctx, pr, p, cam, scene.era, t);
@@ -489,7 +509,12 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
     const o = d.o;
     const x = o.x - cam;
-    if (o.kind === "person") person(ctx, x, 560, o.color, t, false);
+    if (o.kind === "person") {
+      const art = NPC_ART[o.id];
+      const big = o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : 132;
+      const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") ? playerX < o.x : playerX > o.x);
+      if (!art || !drawArt(ctx, art, x, 568, big, flip)) person(ctx, x, 560, o.color, t, false);
+    }
     const near = Math.abs(o.x - playerX) < 240;
     const top = o.kind === "person" ? 400 : 430;
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";

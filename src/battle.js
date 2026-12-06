@@ -251,7 +251,7 @@ export const CHARGE_TEXT = "大口を開けた";
 // rec＝推奨Lv（画面で相手の札と戦闘開始時に見せる）
 export const BATTLES = {
   cellar: { rec: 1, foes: ["sunahami", "sunahami"] },
-  scouts: { rec: 2, foes: ["scout", "scout", "scout"] },
+  scouts: { rec: 2, form: "file", foes: ["scout", "scout", "scout"] },
   // くり返し戦える相手（場面に見えている敵）
   hami_small: {
     rec: 1,
@@ -281,11 +281,11 @@ export const BATTLES = {
   shachi_beach: { rec: 3, foes: ["scout", "yumimochi", "yumimochi"] },
   raid_shield: { rec: 4, foes: ["tatemochi", "yumimochi", "scout"] },
   raid_drum: { rec: 5, foes: ["kosyu", "tatemochi", "yumimochi"] },
-  iso_crab: { rec: 3, foes: ["isogani", "isogani"] },
+  iso_crab: { rec: 3, form: "file", foes: ["isogani", "isogani"] },
   iso_bird: { rec: 4, foes: ["arashidori", "arashidori", "isogani"] },
-  sea_toge: { rec: 4, foes: ["togeuo", "togeuo", "togeuo"] },
-  sea_mix: { rec: 4, foes: ["togeuo", "arashidori", "arashidori"] },
-  dusk_yodomi: { rec: 6, foes: ["yodomi", "yodomi", "kagehami"] },
+  sea_toge: { rec: 4, form: "clump", foes: ["togeuo", "togeuo", "togeuo"] },
+  sea_mix: { rec: 4, form: "wide", foes: ["togeuo", "arashidori", "arashidori"] },
+  dusk_yodomi: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   // 腕だめし（強い相手。勝つと良い物が手に入る）
   kogashira: { rec: 5, foes: ["scout", "kogashira", "scout"] },
   nushi: { rec: 7, foes: ["yuhami", "shinhami", "yuhami"] },
@@ -324,6 +324,65 @@ export function duoNote(a, b) {
 }
 
 // roster: 記録にある各人の育ち（s.heroes）。bag: 持ち物（s.items）。どちらも写しを使い、勝ったときだけ書き戻す
+// ---- 立ち位置（画面の単位）。線と輪のわざは、位置で当たる相手が変わる ----
+export const heroAt = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
+const FORMS = {
+  zig: [
+    [800, 452],
+    [950, 486],
+    [1100, 452],
+    [1180, 500],
+  ],
+  // 一列：線のわざがぜんぶに通る
+  file: [
+    [780, 470],
+    [935, 470],
+    [1090, 470],
+    [1200, 470],
+  ],
+  // かたまり：輪のわざがぜんぶに届く
+  clump: [
+    [860, 440],
+    [960, 500],
+    [1060, 440],
+    [1150, 500],
+  ],
+  // ばらけ：線も輪も1体ずつ
+  wide: [
+    [770, 420],
+    [960, 530],
+    [1140, 470],
+    [1200, 400],
+  ],
+};
+export function formOf(battleId) {
+  const def = BATTLES[battleId] || BATTLES.cellar;
+  return (FORMS[def.form] || FORMS.zig).map(([x, y]) => ({ x, y }));
+}
+const LINE_W = 30; // 線からこの幅までに立つ相手に当たる
+const AREA_R = 170; // 輪の半径
+// 線・輪のわざが当たる相手（ねらった相手を先頭に）
+export function reach(b, heroIndex, target, eff) {
+  const t = b.foes[target];
+  if (!t) return [];
+  const out = [target];
+  const h = heroAt(heroIndex);
+  b.foes.forEach((f, i) => {
+    if (i === target || f.hp <= 0) return;
+    if (eff.area) {
+      if (Math.hypot(f.x - t.x, f.y - t.y) <= AREA_R) out.push(i);
+    } else if (eff.line) {
+      const dx = t.x - h.x;
+      const dy = t.y - h.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const along = ((f.x - h.x) * dx + (f.y - h.y) * dy) / len;
+      const off = Math.abs((f.x - h.x) * dy - (f.y - h.y) * dx) / len;
+      if (along > 0 && off <= LINE_W) out.push(i);
+    }
+  });
+  return out;
+}
+
 export function createBattle(
   partyIds,
   battleId,
@@ -356,9 +415,12 @@ export function createBattle(
     if (keys.length >= 3) keys[keys.length - 1] = def.rare.key;
     else keys.push(def.rare.key);
   }
+  const form = formOf(battleId);
   const foes = keys.map((key, i) => ({
     id: "e" + i,
     key,
+    x: (form[i] || form[0]).x,
+    y: (form[i] || form[0]).y,
     ...FOES[key],
     maxHp: FOES[key].hp,
     gauge: 0,
@@ -632,7 +694,7 @@ export function commands(b) {
       tp: t.tp,
       note: t.note,
       ok: me.tp >= t.tp,
-      needsTarget: !!t.eff.one,
+      needsTarget: !!(t.eff.one || t.eff.line || t.eff.area),
     })),
     items: Object.keys(ITEMS)
       .filter((k) => (b.bag[k] || 0) > 0 && !ITEMS[k].fieldOnly)
@@ -685,6 +747,15 @@ function useTech(b, me, t, target) {
     );
     hitFoe(b, j.index, pow(me) * e.one, e.type, !!e.pierce, j.covered);
     if (e.blind && b.foes[j.index]) b.foes[j.index].miss = true;
+  }
+  if (e.line || e.area) {
+    const want = b.foes[target] && b.foes[target].hp > 0 ? target : firstFoe;
+    reach(b, b.heroes.indexOf(me), want, e).forEach((i, n) => {
+      if (n === 0) {
+        const j = coverOf(b, i);
+        hitFoe(b, j.index, pow(me) * (e.line || e.area), e.type, false, j.covered);
+      } else hitFoe(b, i, pow(me) * (e.line || e.area), e.type);
+    });
   }
   if (e.all) hitAllFoes(b, pow(me) * e.all, e.type);
   if (e.slow) for (const f of b.foes) f.gauge = Math.max(0, f.gauge - e.slow);

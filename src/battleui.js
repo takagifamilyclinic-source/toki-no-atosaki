@@ -10,15 +10,18 @@ import {
   TRIO_NOTE,
   duoNote,
   HEROES,
+  formOf,
+  reach,
 } from "./battle.js";
 import { BATTLES } from "./battle.js";
-import { MONEY } from "./data/rpg.js";
+import { MONEY, TECHS } from "./data/rpg.js";
 import { person, CHARA } from "./render.js";
 import { drawArt } from "./art.js";
 import { W, H } from "./data/world.js";
 
 const heroPos = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
-const foePos = (j) => ({ x: 800 + j * 150, y: 452 + (j % 2) * 34 });
+let form = [];
+const foePos = (j) => form[j] || { x: 800 + j * 150, y: 452 + (j % 2) * 34 };
 const PANEL_Y = 548;
 const CMD = { x: 16, y: PANEL_Y, w: 424, h: 164 };
 const STAT = { x: 450, y: PANEL_Y, w: 814, h: 164 };
@@ -29,6 +32,8 @@ const FX = {
   底引き: "wave",
   渦巻き: "swirl",
   一閃: "slash2",
+  通し突き: "slash2",
+  散らし矢: "fire",
   凪払い: "slash2",
   満ち笛: "heal",
   大満ち: "heal",
@@ -84,6 +89,7 @@ export function createSession(s, battleId, canLeave = false) {
   let fx = []; // 演出
   let flash = {}; // 打たれた直後の白い点滅 { "foe0": ms }
   let shake = 0;
+  form = formOf(battleId);
   let banner = null; // わざの名前
   const rec = (BATTLES[battleId] && BATTLES[battleId].rec) || 0;
   if (rec) banner = { text: "推奨Lv " + rec, t: 1600 };
@@ -623,6 +629,17 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fillText(m[0], p.x + (i - (marks.length - 1) / 2) * 52, p.y + 64);
     });
     if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
+    // 線・輪のわざ：この相手をねらうと何体に当たるか
+    if (pick && pick.side === "foe" && pick.cmd.type === "tech") {
+      const me = b.heroes.findIndex((h) => h.id === b.active);
+      const tech = Object.values(TECHS).flat().find((x) => x.id === pick.cmd.id);
+      if (tech && (tech.eff.line || tech.eff.area) && me >= 0) {
+        const n = reach(b, me, j, tech.eff).length;
+        ctx.fillStyle = n > 1 ? "#ffd24a" : "rgba(255,255,255,0.75)";
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText(n + "体", p.x, p.y - 150);
+      }
+    }
   }
 
   ses.draw = (ctx, t) => {

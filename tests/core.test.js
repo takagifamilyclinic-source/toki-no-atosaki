@@ -1184,3 +1184,43 @@ t("回復の道具: その時期の雑魚1戦のお金で、店のいちばん�
   assert.ok(ITEMS.kitsuke.price > ITEMS.shioame.price && ITEMS.shioame.price > ITEMS.hoshiuo.price);
   assert.ok(ITEMS.kitsukezake.price > ITEMS.mitsuame.price && ITEMS.mitsuame.price > ITEMS.yakiuo.price);
 });
+
+// ---- 立ち位置で当たる相手が変わるわざ／歩く敵 ----
+t("位置: 一列なら線のわざがぜんぶに通り、ばらけなら1体だけ", async () => {
+  const B = await import("../src/battle.js");
+  const file = B.createBattle(["nagi", "sayo", "hayase"], "scouts", () => 0.5);
+  assert.deepEqual(B.reach(file, 0, 0, { line: 1 }).sort(), [0, 1, 2]);
+  const wide = B.createBattle(["nagi", "sayo", "hayase"], "sea_mix", () => 0.5);
+  assert.deepEqual(B.reach(wide, 0, 0, { line: 1 }), [0]);
+  assert.deepEqual(B.reach(wide, 0, 1, { area: 1 }), [1]);
+  const clump = B.createBattle(["nagi", "sayo", "hayase"], "sea_toge", () => 0.5);
+  assert.deepEqual(B.reach(clump, 1, 1, { area: 1 }).sort(), [0, 1, 2]);
+  // 倒れた相手には当たらない
+  clump.foes[2].hp = 0;
+  assert.deepEqual(B.reach(clump, 1, 1, { area: 1 }).sort(), [0, 1]);
+});
+
+t("歩く敵: 寄ってきて触れる。奥行きでよければ触れない。入った直後は寄らない", async () => {
+  const R = await import("../src/roam.js");
+  const mk = () => R.spawn([{ id: "r1", foe: "sunahami", battle: "hami_small", x: 600, range: 100 }]);
+  let list = mk();
+  let hit = null;
+  for (let i = 0; i < 200 && !hit; i++) hit = R.stepScene(list, {}, 500, 610, 0.05, false);
+  assert.ok(hit && hit.id === "r1");
+  list = mk();
+  hit = null;
+  for (let i = 0; i < 60 && !hit; i++) hit = R.stepScene(list, {}, 500, 610, 0.05, true);
+  assert.equal(hit, null);
+  // 条件つきの敵は、旗が立つまでいない
+  const cond = R.spawn([{ id: "r1", foe: "yuhami", battle: "hami_pack", x: 500, when: "hayase" }]);
+  assert.equal(R.alive(cond, {}).length, 0);
+  assert.equal(R.alive(cond, { hayase: true }).length, 1);
+});
+
+t("歩く敵: 場面に置いた戦いの id は、ぜんぶ BATTLES にある", async () => {
+  const B = await import("../src/battle.js");
+  const { SEA_ROAM } = await import("../src/data/world.js");
+  const all = Object.values(SCENES).flatMap((sc) => sc.roam || []).concat(Object.values(SEA_ROAM).flat());
+  assert.ok(all.length >= 10);
+  for (const r of all) assert.ok(B.BATTLES[r.battle], r.battle);
+});

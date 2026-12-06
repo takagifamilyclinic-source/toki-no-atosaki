@@ -59,6 +59,14 @@ export const TECHS = {
       eff: { one: 1.9, type: "hiki" },
     },
     {
+      id: "tooshi",
+      lv: 4,
+      name: "通し突き",
+      tp: 6,
+      note: "ねらった相手と、その後ろに並ぶ敵をつらぬく",
+      eff: { line: 1.5, type: "hiki" },
+    },
+    {
       id: "sokobiki",
       lv: 5,
       name: "底引き",
@@ -99,6 +107,14 @@ export const TECHS = {
       tp: 3,
       note: "1体を射る。まぶしくて次の一手を外させる",
       eff: { one: 1.5, type: "michi", blind: true },
+    },
+    {
+      id: "chirashiya",
+      lv: 3,
+      name: "散らし矢",
+      tp: 5,
+      note: "ねらった相手と、そのそばの敵に当たる",
+      eff: { area: 1.1, type: "michi" },
     },
     {
       id: "oishio",
