@@ -166,7 +166,7 @@ export const SCENES = {
     place: "hill",
     era: "now",
     outdoor: false,
-    width: 1280,
+    width: 1600,
     band: BAND,
     entryX: 200,
     title: "灯台の地下",
@@ -177,12 +177,12 @@ export const SCENES = {
       { t: "gate", x: 1080 },
     ],
     objs: [
-      { id: "wick", kind: "thing", x: 520, label: "灯の芯", event: "wick" },
+      { id: "wick", kind: "thing", x: 525, label: "灯の芯", event: "wick" },
       {
         id: "foe_cellar",
         kind: "person",
         color: "#6a4c8c",
-        x: 660,
+        x: 700,
         label: "スナハミ",
         when: { all: ["watch", { not: "_k_cellar" }] },
         event: "foe_cellar",
@@ -190,7 +190,7 @@ export const SCENES = {
       {
         id: "watch",
         kind: "thing",
-        x: 800,
+        x: 1005,
         label: "棚の時計",
         when: { not: "watch" },
         event: "watch",
@@ -198,13 +198,13 @@ export const SCENES = {
       {
         id: "gate",
         kind: "thing",
-        x: 1080,
+        x: 1330,
         label: "石の扉",
         when: "watch",
         event: "gate",
       },
     ],
-    exits: [{ x: 80, label: "上へ", to: "hill_now", tx: 1820 }],
+    exits: [{ x: 110, label: "上へ", to: "hill_now", tx: 1820 }],
   },
 
   hill_past: {
@@ -212,7 +212,7 @@ export const SCENES = {
     place: "hill",
     era: "past",
     outdoor: true,
-    width: 1800,
+    width: 2960,
     band: BAND,
     entryX: 200,
     title: "砦",
@@ -222,12 +222,12 @@ export const SCENES = {
       { t: "palisade", x: 500 },
     ],
     objs: [
-      { id: "fire", kind: "thing", x: 330, label: "焚き火", event: "rest_fire" },
+      { id: "fire", kind: "thing", x: 230, label: "焚き火", event: "rest_fire" },
       {
         id: "peddler",
         kind: "person",
         color: "#7a6a3d",
-        x: 1080,
+        x: 1420,
         label: "砦の物売り",
         event: "shop_past",
       },
@@ -235,7 +235,7 @@ export const SCENES = {
         id: "guard",
         kind: "person",
         color: "#6b5a4a",
-        x: 560,
+        x: 640,
         label: "砦の兵",
         event: "guard",
       },
@@ -243,7 +243,7 @@ export const SCENES = {
         id: "hayase",
         kind: "person",
         color: "#3f8a4f",
-        x: 900,
+        x: 1250,
         label: "若い工兵",
         when: { not: "hayase" },
         event: "hayase",
@@ -258,7 +258,7 @@ export const SCENES = {
     place: "port",
     era: "past",
     outdoor: true,
-    width: 2400,
+    width: 2960,
     band: BAND,
     entryX: 200,
     title: "浜",
@@ -267,7 +267,7 @@ export const SCENES = {
       { t: "hut", x: 420, par: 0.7 },
       { t: "palisade", x: 900 },
       { t: "boat", x: 1500 },
-      { t: "pile", x: 2100, when: "pile" },
+      { t: "pile", x: 2330, when: "pile" },
     ],
     objs: [
       {
@@ -291,7 +291,7 @@ export const SCENES = {
       {
         id: "pilespot",
         kind: "thing",
-        x: 2080,
+        x: 2300,
         label: "一番杭を打つ場所",
         when: { all: ["hayase", { not: "pile" }] },
         event: "pile",
@@ -375,14 +375,14 @@ for (const id of ["foe_pack", "foe_beach"]) {
   o.splice(o.findIndex((x) => x.id === id), 1);
 }
 SCENES.hillcellar_now.roam = [
-  { id: "r1", foe: "sunahami", battle: "hami_small", label: "スナハミ", x: 660, range: 120, when: "watch" },
+  { id: "r1", foe: "sunahami", battle: "hami_small", label: "スナハミ", x: 760, range: 120, when: "watch" },
 ];
-SCENES.hillcellar_now.exits.push({ x: 1210, label: "下の層へ", to: "cellar2_now", tx: 160, when: "watch" });
+SCENES.hillcellar_now.exits.push({ x: 1545, label: "下の層へ", to: "cellar2_now", tx: 160, when: "watch" });
 SCENES.port_past.roam = [
-  { id: "r1", foe: "yuhami", battle: "hami_pack", label: "ハミの群れ", x: 760, range: 200, when: "hayase" },
-  { id: "r2", foe: "scout", battle: "shachi_beach", label: "鯱党の見張り", x: 1320, range: 160, y: 640, when: "pile" },
+  { id: "r1", foe: "yuhami", battle: "hami_pack", label: "ハミの群れ", x: 820, range: 200, when: "hayase" },
+  { id: "r2", foe: "scout", battle: "shachi_beach", label: "鯱党の見張り", x: 1560, range: 160, y: 640, when: "pile" },
 ];
-SCENES.port_past.objs.push({ id: "boat", kind: "thing", x: 1500, label: "小舟", when: "hayase", event: "boat_past" });
+SCENES.port_past.objs.push({ id: "boat", kind: "thing", x: 1830, label: "小舟", when: "hayase", event: "boat_past" });
 SCENES.port_dusk.roam = [
   { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 900, range: 260, speed: 40 },
   { id: "r2", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1800, range: 260, speed: 40, y: 640 },
@@ -411,7 +411,7 @@ Object.assign(SCENES, {
       { id: "r3", foe: "sunahami", battle: "cellar_shell", label: "スナハミ", x: 2000, range: 160 },
     ],
     exits: [
-      { x: 60, label: "上へ", to: "hillcellar_now", tx: 1120 },
+      { x: 60, label: "上へ", to: "hillcellar_now", tx: 1470 },
       { x: 2340, label: "底へ", to: "cellar3_now", tx: 160 },
     ],
   },
@@ -492,7 +492,7 @@ Object.assign(SCENES, {
 
 // ---- 宝箱と、腕だめしの強い相手（あとから足した分） ----
 SCENES.hillcellar_now.objs.push(
-  { id: "chest_cellar", kind: "thing", x: 880, label: "木箱", when: { all: ["watch", { not: "c_cellar" }] }, event: "chest_cellar" },
+  { id: "chest_cellar", kind: "thing", x: 870, label: "木箱", when: { all: ["watch", { not: "c_cellar" }] }, event: "chest_cellar" },
   {
     id: "foe_nushi",
     kind: "person",
@@ -503,13 +503,13 @@ SCENES.hillcellar_now.objs.push(
     event: "foe_nushi",
   },
 );
-SCENES.hill_past.objs.push({ id: "chest_fort", kind: "thing", x: 760, label: "木箱", when: { not: "c_fort" }, event: "chest_fort" });
+SCENES.hill_past.objs.push({ id: "chest_fort", kind: "thing", x: 900, label: "木箱", when: { not: "c_fort" }, event: "chest_fort" });
 SCENES.shrine_now.objs.push({ id: "chest_shrine", kind: "thing", x: 760, label: "供えの包み", when: { not: "c_shrine" }, event: "chest_shrine" });
 SCENES.port_past.objs.push({
   id: "foe_kogashira",
   kind: "person",
   color: "#5a2b4a",
-  x: 1700,
+  x: 2020,
   label: "鯱党の小頭（火持ち）",
   when: { all: ["pile", { not: "_k_kogashira" }] },
   event: "foe_kogashira",
@@ -519,7 +519,7 @@ SCENES.port_past.objs.push({
 SCENES.hill_past.objs.push({
   id: "keep_sword",
   kind: "thing",
-  x: 1180,
+  x: 2090,
   label: "預かり物の棚",
   when: { all: ["r_kogashira", { not: "kept_sword" }] },
   event: "keep_sword",
@@ -535,7 +535,7 @@ SCENES.port_now.objs.push({
 SCENES.port_past.objs.push({
   id: "keep_hammer",
   kind: "thing",
-  x: 2180,
+  x: 2420,
   label: "一番杭",
   when: { all: ["pile", "r_nushi", { not: "kept_hammer" }] },
   event: "keep_hammer",

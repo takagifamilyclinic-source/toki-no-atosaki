@@ -745,8 +745,8 @@ t("隠し武器: 最初の武器を過去に預けると手もとから消え、
   equipBest(s);
   assert.equal(s.heroes.nagi.weapon, "hakuto4");
   // 条件がそろうまで、棚は出ない
-  assert.equal(nearObj(SCENES.hill_past, {}, 1180, 1), null);
-  assert.equal(nearObj(SCENES.port_past, { pile: true }, 2180, 1), null);
+  assert.equal(nearObj(SCENES.hill_past, {}, 2090, 1), null);
+  assert.equal(nearObj(SCENES.port_past, { pile: true }, 2420, 1), null);
 });
 
 t("戦闘: 「まつ」で仲間のゲージを待てば、2人技・3人技が使える（時間は自然に流す）", () => {
