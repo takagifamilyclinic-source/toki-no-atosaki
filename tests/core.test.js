@@ -1924,3 +1924,134 @@ t("寄り道: 武器の出来事（サヨの手紙・ガンジの要の石・ツ
   run("i_kashira");
   assert.equal(s.items.tsuru3, 1);
 });
+
+t("6章: 涸れ海→塔船の字→3000年前→ホムラ→都の学び舎→船腹に刻む→現在が変わる→泉の主→四の輪→ホムラが加わるまで通る", async () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  const exits = (sceneId) => (SCENES[sceneId].exits || []).filter((e) => test(e.when, s.flags)).map((e) => e.to);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "t_end", "k_end", "i_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi"]) join(s, id);
+  s.visited = ["now", "oya", "sail", "past", "dusk"];
+  const { createSea } = await import("../src/sea.js");
+  s.mode = "scene";
+  s.sceneId = "iwa_now";
+  s.era = "now";
+  assert.ok(createSea(s).go("kare"));
+  s.sceneId = "kare_now";
+  assert.equal(enterEvent(SCENES.kare_now, s.flags), "r_arrive");
+  run("r_arrive");
+  run("r_fune"); // ウルイに会う前は、船を眺めるだけ
+  assert.ok(!s.flags.r_fune);
+  assert.equal(see("kare_now", "izumi"), false);
+  run("r_urui");
+  run("r_urui");
+  run("r_izumi"); // ふさいである
+  assert.ok(!s.flags.r_ring);
+  assert.equal(canSwitch(s, "kodai").ok, false); // 字を読むまでは渡れない
+  run("r_fune");
+  assert.ok(s.flags.r_fune);
+  assert.deepEqual(canSwitch(s, "kodai"), { ok: true });
+  assert.equal(canSwitch(s, "oya").ok, false); // この章に20年前の夜は無い
+  switchEra(s, "kodai");
+  assert.equal(s.sceneId, "kare_kodai");
+  assert.equal(enterEvent(SCENES.kare_kodai, s.flags), "r_kodai");
+  run("r_kodai");
+  assert.equal(see("kare_kodai", "omori"), false);
+  run("r_homura");
+  run("r_homura");
+  assert.deepEqual(exits("kare_kodai"), []);
+  run("r_omori");
+  run("r_omori");
+  assert.ok(!s.flags.r_kizami);
+  assert.deepEqual(exits("kare_kodai"), ["hinowa"]);
+  s.sceneId = "hinowa";
+  assert.equal(enterEvent(SCENES.hinowa, s.flags), "r_miyako");
+  run("r_miyako");
+  run("r_yuri");
+  run("r_yuri");
+  run("r_hito");
+  run("r_hito");
+  run("r_fuda");
+  run("r_fuda");
+  assert.ok(s.flags.r_fuda);
+  assert.equal(canSwitch(s, "now").ok, false); // 都は古代にしか無い
+  s.sceneId = "kare_kodai";
+  run("r_homura");
+  run("r_omori");
+  assert.ok(s.flags.r_kizami);
+  run("r_omori");
+  run("r_homura");
+  assert.ok(!s.party.includes("homura")); // 輪を取るまでは来ない
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "kare_now");
+  assert.equal(enterEvent(SCENES.kare_now, s.flags), "r_now2");
+  run("r_now2");
+  run("r_izumi"); // ウルイが開けるまでは下りられない
+  assert.ok(!s.flags.r_ring);
+  run("r_urui");
+  run("r_fune");
+  run("r_izumi");
+  assert.ok(s.flags.r_ring);
+  run("r_izumi");
+  run("r_urui");
+  switchEra(s, "kodai");
+  const cord = s.items.cord || 0;
+  run("r_homura");
+  assert.ok(s.flags.r_end);
+  assert.ok(s.party.includes("homura"));
+  assert.ok(s.heroes.homura.lv >= 20);
+  assert.equal(s.items.cord || 0, cord); // 決まっている5本目。選べる紐は減らない
+  assert.equal(see("kare_kodai", "homura"), false);
+  switchEra(s, "now");
+  run("r_urui");
+  // 内海の図：常磐の森は見えるが、まだ着けない
+  s.sceneId = "kare_now";
+  assert.ok(createSea(s).go("toki"));
+});
+
+t("ホムラ: 光の技はすぐ次が打て、ハミによく効き、使った回数が記録に残って、あとの相手を育てる", async () => {
+  const { isariGrowth, LIGHT_STEP, LIGHT_MAX } = await import("../src/battle.js");
+  const s = newState();
+  join(s, "homura");
+  s.heroes.homura.lv = 20;
+  const b = createBattle(["nagi", "homura"], "kare_heat", () => 0.5, s.heroes, s.items);
+  const me = b.heroes.find((h) => h.id === "homura");
+  me.gauge = 100;
+  b.active = me.id;
+  const hp0 = b.foes[0].hp;
+  assert.ok(act(b, { type: "tech", id: "hibana", target: 0 }));
+  assert.ok(me.gauge >= 60); // 待ち時間がほとんど無い
+  assert.equal(b.light, 1);
+  const lightHit = hp0 - b.foes[0].hp;
+  me.gauge = 100;
+  b.active = me.id;
+  const hp1 = b.foes[1].hp;
+  assert.ok(act(b, { type: "tech", id: "hikaki", target: 1 }));
+  assert.equal(me.gauge, 0); // 槍は、ふつうに待つ
+  assert.equal(b.light, 1);
+  assert.ok(lightHit > (hp1 - b.foes[1].hp) * 1.5);
+  // 2人技の相手にはならない
+  assert.equal(duoName("homura", "nagi"), null);
+  // 勝つと回数が残る
+  for (const f of b.foes) f.hp = 0;
+  b.result = "win";
+  settle(b, s);
+  assert.equal(s.light, 1);
+  assert.equal(isariGrowth(0).stage, 0);
+  assert.equal(isariGrowth(LIGHT_STEP).stage, 1);
+  assert.equal(isariGrowth(9999).stage, LIGHT_MAX);
+  assert.ok(isariGrowth(9999).mul <= 1.4 + 1e-9); // 育っても4割増しまで。勝てなくはしない
+  // 記録に残る
+  assert.equal(deserialize(serialize(s)).light, 1);
+});

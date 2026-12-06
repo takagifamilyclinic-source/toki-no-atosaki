@@ -3,6 +3,7 @@ import { CH2_EVENTS, wrapMother2, wrapElder2 } from "./ch2.js";
 import { CH3_EVENTS, wrapTsugumi3, wrapMother3, wrapBoat3 } from "./ch3.js";
 import { CH4_EVENTS } from "./ch4.js";
 import { CH5_EVENTS } from "./ch5.js";
+import { CH6_EVENTS } from "./ch6.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
 import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
@@ -539,7 +540,7 @@ EVENTS.mother = wrapMother2(EVENTS.mother);
 EVENTS.elder = wrapElder2(EVENTS.elder);
 
 // 3章（ch3.js）。暮れ残りの鈴を持った子から始まる
-Object.assign(EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS);
+Object.assign(EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS);
 EVENTS.tsugumi = wrapTsugumi3(EVENTS.tsugumi);
 EVENTS.mother = wrapMother3(EVENTS.mother);
 EVENTS.depart = wrapBoat3(EVENTS.depart);

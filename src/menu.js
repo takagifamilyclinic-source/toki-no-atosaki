@@ -2,6 +2,7 @@
 import { W, H } from "./data/world.js";
 import { CHARA } from "./render.js";
 import { drawArt } from "./art.js";
+import { isariGrowth, LIGHT_MAX } from "./battle.js";
 import {
   GEAR,
   ITEMS,
@@ -281,6 +282,7 @@ export function createBag(s) {
     ctx.fillStyle = "#cfd8e3";
     ctx.font = "18px sans-serif";
     ctx.fillText("舫い紐　残り " + (s.items.cord || 0) + " 本", 950, 690);
+    if (s.party.includes("homura")) ctx.fillText("光の技　" + (s.light || 0) + " 回（火の向こうの育ち " + isariGrowth(s.light).stage + " / " + LIGHT_MAX + "）", 950, 656);
     if (note) {
       ctx.fillStyle = "#8fe3a0";
       ctx.font = "20px sans-serif";

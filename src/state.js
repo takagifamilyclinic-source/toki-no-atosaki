@@ -1,7 +1,7 @@
 import { newHero } from "./data/rpg.js";
 
-export const ERAS = ["now", "oya", "sail", "past", "dusk"];
-export const ERA_NAME = { now: "現在", oya: "20年前", sail: "150年前", past: "300年前", dusk: "暮れ残り" };
+export const ERAS = ["now", "oya", "sail", "past", "kodai", "dusk"];
+export const ERA_NAME = { now: "現在", oya: "20年前", sail: "150年前", past: "300年前", kodai: "3000年前", dusk: "暮れ残り" };
 
 export const TEAM_MAX = 3;
 
@@ -33,6 +33,7 @@ export function newState() {
     team: ["nagi"], // いま連れて歩く組（3人まで。ナギは外せない）
     items: {},
     cords: 3,
+    light: 0, // ホムラの光の技を使った回数。多いほどイサリが育つ
     gold: 30,
     heroes: { nagi: newHero("nagi") },
   };

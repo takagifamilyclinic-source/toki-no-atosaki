@@ -157,6 +157,53 @@ export const FOES = {
     gold: 120,
     pattern: ["hit", "hit", "ebb"],
   },
+  // ---- 6章：涸れ海 ----
+  // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
+  kagerou: {
+    name: "カゲロウ",
+    hp: 1900,
+    atk: 72,
+    def: 20,
+    spd: 1.6,
+    kind: "hami",
+    color: "#e8e4d8",
+    exp: 300,
+    gold: 170,
+    pattern: ["hit", "hit", "ebb"],
+  },
+  // 塩の殻をかぶったハミ。固く、溜めて噛む
+  shiohami: {
+    name: "シオハミ",
+    hp: 2400,
+    atk: 82,
+    def: 60,
+    spd: 0.85,
+    kind: "hami",
+    color: "#d8d8d0",
+    exp: 360,
+    gold: 200,
+    pattern: ["hit", "charge"],
+    chargeMul: 1.5,
+    burst: "塩がみ",
+  },
+  // 6章の主。涸れた泉の残り火の跡を、20年なめて肥えた
+  izuminushi: {
+    name: "イズミヌシ",
+    hp: 8600,
+    atk: 106,
+    def: 50,
+    spd: 1.0,
+    kind: "hami",
+    color: "#e0e0d8",
+    exp: 3800,
+    gold: 2200,
+    big: true,
+    all: "塩あらし",
+    pattern: ["hit", "all", "hit", "pin", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "泉がれ",
+    allMul: 1.3,
+  },
   // 塔の根石をかじる獣。固く、溜めて噛む
   nekui: {
     name: "ネクイ",
@@ -506,6 +553,11 @@ export const BATTLES = {
   yumi_kiri: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },
   tani_kaname: { rec: 18, foes: ["nekui", "tsubute", "nekui"] },
   // 5章：磐座の峰
+  // 6章：涸れ海
+  kare_heat: { rec: 20, foes: ["kagerou", "kagerou", "kagerou"] },
+  kare_salt: { rec: 20, foes: ["shiohami", "kagerou", "kagerou"] },
+  kare_wish: { rec: 20, foes: ["shiohami", "kagerou", "shiohami"] },
+  izuminushi: { rec: 22, foes: ["izuminushi"] },
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
   iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },
@@ -528,7 +580,15 @@ export const BATTLES = {
 };
 
 // 型の相性：しぶきは人に強く、ハミに弱い
-const RESIST = { hami: { shibuki: 0.5 }, human: { shibuki: 1.5 } };
+const RESIST = { hami: { shibuki: 0.5, hikari: 1.4 }, human: { shibuki: 1.5 } };
+// 光の技：待ち時間がほとんど無い。使った回数だけ、最後の相手イサリが育つ（光は餌）
+const LIGHT_GAUGE = 65; // 光の技のあとに残るゲージ
+export const LIGHT_STEP = 8; // この回数ごとに1段育つ
+export const LIGHT_MAX = 5; // 育つのは5段まで
+export function isariGrowth(light) {
+  const stage = Math.min(LIGHT_MAX, Math.floor((light || 0) / LIGHT_STEP));
+  return { stage, mul: 1 + stage * 0.08 };
+}
 
 const DUO = {
   "hiki+nagi": { name: "凪待ち", note: "敵全体を斬り、しばらく止める" },
@@ -1177,6 +1237,10 @@ export function act(b, cmd) {
     const t = me.techs.find((x) => x.id === cmd.id) || me.techs[0];
     if (!t || me.tp < t.tp) return false;
     useTech(b, me, t, cmd.target);
+    if (t.eff.light) {
+      b.light = (b.light || 0) + 1;
+      me.keep = LIGHT_GAUGE;
+    }
     b.tide = Math.min(100, b.tide + TIDE.tech);
   } else if (cmd.type === "item") {
     if (!useItemInBattle(b, cmd.key, cmd.target)) return false;
@@ -1210,7 +1274,8 @@ export function act(b, cmd) {
     b.tide = Math.min(100, b.tide + TIDE.attack);
   }
   if (me.atkDown > 0) me.atkDown -= 1;
-  me.gauge = 0;
+  me.gauge = me.keep || 0;
+  me.keep = 0;
   b.active = null;
   judge(b);
   return true;
@@ -1219,6 +1284,7 @@ export function act(b, cmd) {
 // 勝ったあと：体力・わざの力・持ち物・お金・経験を記録へ書き戻す。上がった Lv と覚えたわざを返す
 export function settle(b, s) {
   if (b.result !== "win") return [];
+  s.light = (s.light || 0) + (b.light || 0);
   s.gold = (s.gold || 0) + b.reward.gold;
   for (const k of Object.keys(ITEMS))
     if (k in s.items || k in b.bag) s.items[k] = b.bag[k] || 0;

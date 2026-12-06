@@ -1010,3 +1010,36 @@ Object.assign(GEAR_LORE, {
 });
 
 
+
+// ---- 6章：ホムラ（光の技の使い手） ----
+// 光の技（eff.light）は待ち時間がほとんど無く強い。使った回数は記録に残り、多いほど最後の相手イサリが育つ。
+HERO_BASE.homura = {
+  name: "ホムラ",
+  type: "hikari",
+  arm: "短槍",
+  hp: 96,
+  tp: 10,
+  atk: 16,
+  def: 5,
+  spd: 1.0,
+  grow: { hp: 11, tp: 1, atk: 2, def: 1, spd: 0.015 },
+};
+TECHS.homura = [
+  { id: "hibana", lv: 1, name: "火花", tp: 5, note: "光｜敵1体を焼く。すぐ次が打てる。使った回数だけ、あとの相手が育つ", eff: { one: 2.3, type: "hikari", light: true } },
+  { id: "inabikari", lv: 1, name: "稲光", tp: 9, note: "光｜敵全体に雷。すぐ次が打てる。使った回数だけ、あとの相手が育つ", eff: { all: 1.5, type: "hikari", light: true } },
+  { id: "tomoshibi", lv: 20, name: "ともしび", tp: 11, note: "光｜味方全体を回復。すぐ次が打てる。使った回数だけ、あとの相手が育つ", eff: { heal: 0.4, light: true } },
+  { id: "hikaki", lv: 1, name: "火かき", tp: 2, note: "敵1体｜短槍で足もとを払う。光は使わない", eff: { one: 1.5, type: "plain" } },
+  { id: "hiruyobi", lv: 23, name: "昼呼び", tp: 16, note: "光｜敵全体を真昼の光で焼く。すぐ次が打てる。使った回数だけ、あとの相手が育つ", eff: { all: 2.5, type: "hikari", light: true } },
+];
+Object.assign(GEAR, {
+  yari0: { kind: "weapon", who: "homura", rank: 4, name: "火かきの短槍", atk: 14, price: 0 },
+});
+START_WEAPON.homura = "yari0";
+HERO_PROFILE.homura = {
+  job: "火司の子",
+  line: ["光の技は強く、待ち時間がほとんど無い。", "使った回数だけ、最後の相手が育つ。使わなくても戦える。"],
+  pips: [3, 2, 4, 3],
+};
+Object.assign(GEAR_LORE, {
+  yari0: "塔の火床の灰をかく道具。穂先は焼けて黒い",
+});

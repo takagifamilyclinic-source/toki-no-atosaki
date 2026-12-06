@@ -199,18 +199,9 @@ export const CH5_PLACES = [
 ];
 
 export const CH5_SEA_AT = { iwa_now: "iwa" };
-export const CH5_SEA_PORTS = [
-  { id: "kare", name: "涸れ海", x: 1100, y: 330, when: "i_end", land: false },
-];
+export const CH5_SEA_PORTS = [];
 export const CH5_SEA_DEST = {
   iwa: [["goto", "iwa_now", 330]],
-  kare: [
-    ["say", "", "東の水平線が、白い。波ではなかった。塩だ。"],
-    ["say", MI, "……海が、無いよ。あそこから先。"],
-    ["say", "てびき", "6章は準備中。涸れ海には、まだ渡れない。"],
-    ["sea"],
-    ["seago"],
-  ],
 };
 
 // ---- 石工の頭 ----

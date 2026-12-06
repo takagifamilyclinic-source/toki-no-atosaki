@@ -8,6 +8,10 @@ import { drawArt, drawBg, ART } from "./art.js";
 const NPC_ART = {
   ishigashira: "npc_ishigashira",
   nazuna: "npc_nazuna",
+  urui: "npc_urui",
+  homura: "npc_homura",
+  omori: "npc_omori",
+  miyakobito: "npc_miyakobito",
   nazunako: "npc_nazunako",
   tagane: "npc_tagane",
   sumi: "npc_sumi",
@@ -54,7 +58,7 @@ import { FIELD_H } from "./roam.js";
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
+const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -119,7 +123,7 @@ export const PAL = {
   },
 };
 
-export const CHARA = { tsugumi: "#b98a92", migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
+export const CHARA = { homura: "#d08a3a", tsugumi: "#b98a92", migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
 
 function poly(ctx, pts) {
   ctx.beginPath();
