@@ -196,8 +196,19 @@ function one(ctx, name, local, t, alpha) {
 }
 
 // タイトルの下敷き。描けたら true
+let titleT = -9; // タイトルを最後に描いた時刻
 export function drawTitleArt(ctx, t) {
+  titleT = t;
   return one(ctx, "title", t, t, 1);
+}
+
+// 映っていない動画は止める（流しっぱなしにしない）
+function rest(t) {
+  for (const name of Object.keys(VIDEO)) {
+    const used =
+      (cur && cur.name === name) || (prev && prev.name === name) || (name === "title" && t - titleT < 0.5);
+    if (!used && !VIDEO[name].paused) VIDEO[name].pause();
+  }
 }
 
 let cur = null; // { name, t0 }
@@ -206,6 +217,7 @@ let prev = null;
 // 導入の一枚絵。name が null なら、前の絵を消しながら場面へ戻す。
 // 画面をおおっているあいだ true
 export function drawMovie(ctx, name, t) {
+  rest(t);
   if ((cur ? cur.name : null) !== name) {
     prev = cur;
     cur = name ? { name, t0: t } : null;
