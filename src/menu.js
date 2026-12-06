@@ -19,6 +19,7 @@ import {
   buy,
   owned,
   HERO_BASE,
+  HERO_PROFILE,
   MAX_LV,
 } from "./data/rpg.js";
 
@@ -183,6 +184,9 @@ export function createBag(s) {
     ctx.fillStyle = "#fff";
     ctx.font = "bold 28px sans-serif";
     ctx.fillText(v.name + "　Lv " + st.lv, 36, 190);
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillStyle = "#e8c56a";
+    ctx.fillText((HERO_PROFILE[sel] || {}).job || "", 300, 168);
     ctx.font = "20px sans-serif";
     ctx.fillStyle = "#cfd8e3";
     ctx.fillText(
@@ -244,7 +248,7 @@ export function createBag(s) {
       ctx.fillText(tc.name + "（力" + tc.tp + "）", 36, 606 + i * 24);
       ctx.fillStyle = "#9fb4c8";
       ctx.font = "15px sans-serif";
-      ctx.fillText(tc.note, 190, 606 + i * 24);
+      ctx.fillText(tc.note, 190, 606 + i * 24, 430);
     });
     ctx.fillStyle = "#e8c56a";
     ctx.font = "20px sans-serif";
@@ -266,7 +270,7 @@ export function createBag(s) {
       );
       ctx.fillStyle = "#9fb4c8";
       ctx.font = "12px sans-serif";
-      ctx.fillText(it.note, r.x + 10, r.y + 39);
+      ctx.fillText(it.note, r.x + 10, r.y + 39, r.w - 20);
     }
     ctx.fillStyle = "#cfd8e3";
     ctx.font = "18px sans-serif";

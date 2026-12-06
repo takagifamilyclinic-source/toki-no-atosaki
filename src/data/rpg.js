@@ -59,7 +59,7 @@ export const TECHS = {
       lv: 1,
       name: "引き波",
       tp: 4,
-      note: "敵ぜんぶを寄せて斬り、相手の手を遅らせる",
+      note: "敵全体｜波ごと引き寄せて斬る。敵の出足が遅れる",
       eff: { all: 0.6, type: "hiki", slow: 40 },
     },
     {
@@ -67,7 +67,7 @@ export const TECHS = {
       lv: 3,
       name: "一閃",
       tp: 5,
-      note: "1体を引き寄せ、すれ違いざまに斬る",
+      note: "敵1体｜すれ違いざまの鋭い一太刀",
       eff: { one: 1.9, type: "hiki" },
     },
     {
@@ -75,7 +75,7 @@ export const TECHS = {
       lv: 4,
       name: "通し突き",
       tp: 6,
-      note: "ねらった相手と、その後ろに並ぶ敵をつらぬく",
+      note: "貫通｜ねらった敵から、後ろの列まで突き通す",
       eff: { line: 1.5, type: "hiki" },
     },
     {
@@ -83,7 +83,7 @@ export const TECHS = {
       lv: 5,
       name: "底引き",
       tp: 7,
-      note: "敵ぜんぶを斬り、力を引いて弱らせる",
+      note: "敵全体｜斬って力を奪う。敵の攻めが下がる",
       eff: { all: 0.8, type: "hiki", atkDown: 0.75 },
     },
     {
@@ -91,7 +91,7 @@ export const TECHS = {
       lv: 8,
       name: "渦巻き",
       tp: 10,
-      note: "敵ぜんぶを巻きこみ、相手の手を振り出しに戻す",
+      note: "敵全体｜渦に巻きこみ、敵のゲージを空にする",
       eff: { all: 1.2, type: "hiki", reset: true },
     },
     {
@@ -99,7 +99,7 @@ export const TECHS = {
       lv: 12,
       name: "凪払い",
       tp: 14,
-      note: "1体に深く斬りこむ。守りを無いものとして通す",
+      note: "敵1体｜守りを無視する、とどめの一太刀",
       eff: { one: 3.0, type: "hiki", pierce: true },
     },
   ],
@@ -109,7 +109,7 @@ export const TECHS = {
       lv: 1,
       name: "満ち笛",
       tp: 8,
-      note: "合図の笛で、味方みんなを立て直す",
+      note: "味方全体｜笛の音で体力を回復",
       eff: { heal: 0.35 },
     },
     {
@@ -117,7 +117,7 @@ export const TECHS = {
       lv: 2,
       name: "火矢",
       tp: 3,
-      note: "1体を射る。まぶしくて次の一手を外させる",
+      note: "敵1体｜目をくらませ、次の攻撃を外させる",
       eff: { one: 1.5, type: "michi", blind: true },
     },
     {
@@ -125,7 +125,7 @@ export const TECHS = {
       lv: 3,
       name: "散らし矢",
       tp: 5,
-      note: "ねらった相手と、そのそばの敵に当たる",
+      note: "範囲｜ねらった敵と、そのまわりを射る",
       eff: { area: 1.1, type: "michi" },
     },
     {
@@ -133,7 +133,7 @@ export const TECHS = {
       lv: 4,
       name: "追い潮",
       tp: 7,
-      note: "味方みんなのゲージを半分満たす",
+      note: "味方全体｜追い風。ゲージが半分たまる",
       eff: { haste: 50 },
     },
     {
@@ -141,7 +141,7 @@ export const TECHS = {
       lv: 7,
       name: "大満ち",
       tp: 16,
-      note: "味方みんなを大きく立て直し、倒れた者も起こす",
+      note: "味方全体｜体力を大回復。倒れた仲間も立ち上がる",
       eff: { heal: 0.7, revive: true },
     },
     {
@@ -149,7 +149,7 @@ export const TECHS = {
       lv: 11,
       name: "矢の雨",
       tp: 11,
-      note: "敵ぜんぶに矢を降らせる",
+      note: "敵全体｜空から矢の雨を降らせる",
       eff: { all: 1.5, type: "michi" },
     },
   ],
@@ -159,7 +159,7 @@ export const TECHS = {
       lv: 1,
       name: "しぶき打ち",
       tp: 4,
-      note: "敵ぜんぶを叩く。人に強く、ハミに弱い",
+      note: "敵全体｜なぎ払う。人に効き、ハミには効きにくい",
       eff: { all: 0.9, type: "shibuki" },
     },
     {
@@ -167,7 +167,7 @@ export const TECHS = {
       lv: 3,
       name: "杭打ち",
       tp: 5,
-      note: "1体を真上から打ちこむ",
+      note: "敵1体｜真上から打ちこむ重い一撃",
       eff: { one: 2.2, type: "plain" },
     },
     {
@@ -175,7 +175,7 @@ export const TECHS = {
       lv: 5,
       name: "かばう",
       tp: 5,
-      note: "しばらく敵の攻めを一人で受け、受ける傷を半分にする",
+      note: "守り｜敵の攻撃を一身に引き受け、ダメージ半減",
       eff: { guard: 3 },
     },
     {
@@ -183,7 +183,7 @@ export const TECHS = {
       lv: 8,
       name: "地ならし",
       tp: 9,
-      note: "敵ぜんぶを叩き、守りを崩す",
+      note: "敵全体｜地面ごと叩いて、敵の守りを崩す",
       eff: { all: 1.1, type: "shibuki", defDown: 1.3 },
     },
     {
@@ -191,7 +191,7 @@ export const TECHS = {
       lv: 12,
       name: "岩砕き",
       tp: 13,
-      note: "1体に全力の一撃",
+      note: "敵1体｜岩をも砕く、渾身の一撃",
       eff: { one: 3.4, type: "plain" },
     },
   ],
@@ -201,7 +201,7 @@ export const TECHS = {
       lv: 1,
       name: "石垣",
       tp: 5,
-      note: "しばらく、味方みんなの受ける傷を3割減らす",
+      note: "守り｜石垣を組む。味方全体のダメージを3割減",
       eff: { wall: 6 },
     },
     {
@@ -209,7 +209,7 @@ export const TECHS = {
       lv: 3,
       name: "身代わり",
       tp: 5,
-      note: "しばらく敵の攻めを一人で受け、受ける傷を半分にする",
+      note: "守り｜敵の攻撃を一身に引き受け、ダメージ半減",
       eff: { guard: 3 },
     },
     {
@@ -217,7 +217,7 @@ export const TECHS = {
       lv: 6,
       name: "返し石",
       tp: 6,
-      note: "1体を打つ。自分が傷ついているほど重くなる",
+      note: "敵1体｜耐えた分だけ重くなる反撃",
       eff: { one: 1.5, type: "plain", revenge: 2.2 },
     },
     {
@@ -225,7 +225,7 @@ export const TECHS = {
       lv: 9,
       name: "礎",
       tp: 8,
-      note: "いちばん傷ついた味方が、次に倒れる傷を受けても体力1で踏みとどまる",
+      note: "守り｜いちばん弱った仲間が、倒れる一撃を体力1で耐える",
       eff: { endure: 1 },
     },
   ],
@@ -437,35 +437,35 @@ export const ITEMS = {
   hoshiuo: {
     rank: 1,
     name: "干し魚",
-    note: "1人の体力を60戻す",
+    note: "1人の体力を60回復",
     price: 20,
     eff: { hp: 60 },
   },
   yakiuo: {
     rank: 2,
     name: "焼き魚の包み",
-    note: "1人の体力を160戻す",
+    note: "1人の体力を160回復",
     price: 70,
     eff: { hp: 160 },
   },
   tairyo: {
     rank: 3,
     name: "大漁めし",
-    note: "1人の体力をすっかり戻す",
+    note: "1人の体力を全回復",
     price: 220,
     eff: { hp: 9999 },
   },
   hamanabe: {
     rank: 2,
     name: "浜鍋",
-    note: "みんなの体力を100戻す",
+    note: "全員の体力を100回復",
     price: 180,
     eff: { allHp: 100 },
   },
   iwainabe: {
     rank: 3,
     name: "祝い鍋",
-    note: "みんなの体力を300戻す",
+    note: "全員の体力を300回復",
     price: 500,
     eff: { allHp: 300 },
   },
@@ -473,21 +473,21 @@ export const ITEMS = {
   shioame: {
     rank: 1,
     name: "潮飴",
-    note: "1人のわざの力を15戻す",
+    note: "1人のわざの力を15回復",
     price: 45,
     eff: { tp: 15 },
   },
   mitsuame: {
     rank: 2,
     name: "蜜飴",
-    note: "1人のわざの力を40戻す",
+    note: "1人のわざの力を40回復",
     price: 140,
     eff: { tp: 40 },
   },
   tsukishizuku: {
     rank: 3,
     name: "月の雫",
-    note: "1人のわざの力をすっかり戻す",
+    note: "1人のわざの力を全回復",
     price: 400,
     eff: { tp: 9999 },
   },
@@ -495,14 +495,14 @@ export const ITEMS = {
   kitsuke: {
     rank: 1,
     name: "気つけ草",
-    note: "倒れた者を、体力4割で起こす",
+    note: "倒れた仲間を復活（体力4割）",
     price: 100,
     eff: { revive: 0.4 },
   },
   kitsukezake: {
     rank: 2,
     name: "気つけ酒",
-    note: "倒れた者を、体力すっかりで起こす",
+    note: "倒れた仲間を全快で復活",
     price: 380,
     eff: { revive: 1 },
   },
@@ -510,7 +510,7 @@ export const ITEMS = {
   kayaku: {
     rank: 1,
     name: "火薬玉",
-    note: "敵ぜんぶに50の傷（戦いでだけ）",
+    note: "戦闘用｜敵全体に50ダメージ",
     price: 50,
     battleOnly: true,
     eff: { bomb: 50 },
@@ -518,7 +518,7 @@ export const ITEMS = {
   okayaku: {
     rank: 2,
     name: "大火薬玉",
-    note: "敵ぜんぶに140の傷（戦いでだけ）",
+    note: "戦闘用｜敵全体に140ダメージ",
     price: 170,
     battleOnly: true,
     eff: { bomb: 140 },
@@ -526,7 +526,7 @@ export const ITEMS = {
   kemuri: {
     rank: 1,
     name: "煙玉",
-    note: "敵ぜんぶの次の一手を外させる（戦いでだけ）",
+    note: "戦闘用｜敵全体の次の攻撃を外す",
     price: 55,
     battleOnly: true,
     eff: { smoke: true },
@@ -534,7 +534,7 @@ export const ITEMS = {
   chikaramizu: {
     rank: 2,
     name: "力水",
-    note: "みんなの攻めを3割上げる（戦いでだけ）",
+    note: "戦闘用｜全員の攻めが3割アップ",
     price: 120,
     battleOnly: true,
     eff: { power: 1.3 },
@@ -542,16 +542,16 @@ export const ITEMS = {
   hayashio: {
     rank: 2,
     name: "早潮の薬",
-    note: "みんなの素早さを3割上げる（戦いでだけ）",
+    note: "戦闘用｜全員の素早さが3割アップ",
     price: 130,
     battleOnly: true,
     eff: { haste: 1.3 },
   },
   // 実（み）。食べた人の強さが、ずっと上がる。店では売らない
-  mi_inochi: { rank: 4, name: "命の実", note: "体力の上限が、ずっと+15", price: 0, fieldOnly: true, eff: { plus: { hp: 15 } } },
-  mi_chikara: { rank: 4, name: "力の実", note: "攻めが、ずっと+2", price: 0, fieldOnly: true, eff: { plus: { atk: 2 } } },
-  mi_mamori: { rank: 4, name: "守りの実", note: "守りが、ずっと+2", price: 0, fieldOnly: true, eff: { plus: { def: 2 } } },
-  mi_hayate: { rank: 4, name: "疾風の実", note: "素早さが、ずっと+1", price: 0, fieldOnly: true, eff: { plus: { spd: 0.1 } } },
+  mi_inochi: { rank: 4, name: "命の実", note: "食べると、体力の上限が+15（永続）", price: 0, fieldOnly: true, eff: { plus: { hp: 15 } } },
+  mi_chikara: { rank: 4, name: "力の実", note: "食べると、攻めが+2（永続）", price: 0, fieldOnly: true, eff: { plus: { atk: 2 } } },
+  mi_mamori: { rank: 4, name: "守りの実", note: "食べると、守りが+2（永続）", price: 0, fieldOnly: true, eff: { plus: { def: 2 } } },
+  mi_hayate: { rank: 4, name: "疾風の実", note: "食べると、素早さが+1（永続）", price: 0, fieldOnly: true, eff: { plus: { spd: 0.1 } } },
 };
 
 export const RANK_NAME = { 1: "並", 2: "上", 3: "特", 4: "極", 5: "秘" };
@@ -798,3 +798,28 @@ export function useItem(s, key, id) {
   s.items[key] -= 1;
   return true;
 }
+
+// 仲間の紹介（「なかま」「もちもの」の画面に出す）。pips は 攻め・守り・速さ・支援 の目安（1〜5）
+export const HERO_PROFILE = {
+  nagi: {
+    job: "万能の剣士",
+    line: ["攻めて、崩して、足も速い。", "何でもこなすが、一芸は無い。"],
+    pips: [3, 3, 4, 2],
+  },
+  sayo: {
+    job: "回復と支援の弓手",
+    line: ["笛で仲間を立て直し、矢で目をくらます。", "打たれると、もろい。"],
+    pips: [2, 1, 5, 5],
+  },
+  hayase: {
+    job: "重戦士",
+    line: ["一撃が重く、敵の守りを叩き割る。", "人の敵にめっぽう強い。足は遅い。"],
+    pips: [5, 3, 2, 1],
+  },
+  ganji: {
+    job: "守りの要",
+    line: ["仲間の前に石垣を組む、鉄壁の盾。", "攻めは控えめ。倒れにくい。"],
+    pips: [2, 5, 2, 4],
+  },
+};
+export const PIP_NAME = ["攻め", "守り", "速さ", "支援"];

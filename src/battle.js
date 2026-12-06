@@ -338,18 +338,18 @@ export const BATTLES = {
 const RESIST = { hami: { shibuki: 0.5 }, human: { shibuki: 1.5 } };
 
 const DUO = {
-  "hiki+michi": { name: "大潮", note: "敵ぜんぶを叩き、味方も少し立て直す" },
+  "hiki+michi": { name: "大潮", note: "敵全体を叩き、味方の体力も少し回復" },
   "hiki+shibuki": {
     name: "返し波",
-    note: "敵ぜんぶを強く叩き、相手の手を振り出しに戻す",
+    note: "敵全体に大ダメージ。敵のゲージを空にする",
   },
   "michi+shibuki": {
     name: "潮けむり",
-    note: "敵ぜんぶを叩き、次の一手を外させる",
+    note: "敵全体を叩き、次の攻撃を外させる",
   },
 };
 export const TRIO_NAME = "海鳴り";
-export const TRIO_NOTE = "3人の潮を合わせる大技。敵ぜんぶを強く打つ";
+export const TRIO_NOTE = "奥義｜3人の潮を合わせ、敵全体に特大ダメージ";
 
 const FILL_MS = 3000; // 速さ1の人のゲージが満ちるまで
 const TIDE = { attack: 15, tech: 22, duo: 35 };

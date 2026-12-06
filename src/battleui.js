@@ -693,7 +693,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.font = "20px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
-        b.result ? "" : me ? "" : "ゲージが満ちるのを待っている",
+        b.result ? "" : me ? "" : "ゲージをためている…",
         CMD.x + CMD.w / 2,
         CMD.y + 88,
       );
@@ -761,7 +761,7 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.fillText("潮位", STAT.x + 668, STAT.y + 34);
     ctx.font = "14px sans-serif";
     ctx.fillText(
-      b.tide >= 100 ? "満ちた！" : "満ちると3人技",
+      b.tide >= 100 ? "満ちた！" : "満タンで奥義",
       STAT.x + 668,
       STAT.y + 128,
     );
@@ -818,7 +818,7 @@ export function createSession(s, battleId, canLeave = false) {
         if (k.note) {
           ctx.fillStyle = k.off ? "#c98a8a" : "#9fb4c8";
           ctx.font = "14px sans-serif";
-          ctx.fillText(k.note, k.x + 14, k.y + 44);
+          ctx.fillText(k.note, k.x + 14, k.y + 44, k.w - 28);
         }
       }
     }
@@ -872,7 +872,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fillText("たおれた……", W / 2, 272);
       ctx.font = "22px sans-serif";
       ctx.fillText(
-        canLeave ? "失うものはありません。相手は場に残ります" : "画面を押すと、もう一度（失うものはありません）",
+        canLeave ? "何も失わない。相手はその場で待っている" : "画面を押すと再挑戦（何も失わない）",
         W / 2,
         316,
       );

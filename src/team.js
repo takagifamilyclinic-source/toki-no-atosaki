@@ -2,7 +2,7 @@
 // 持ち物の画面と同じ形（tap / draw / closed）で、main.js からは同じように扱う。
 import { W, H } from "./data/world.js";
 import { TEAM_MAX } from "./state.js";
-import { HERO_BASE, statsOf } from "./data/rpg.js";
+import { HERO_BASE, HERO_PROFILE, PIP_NAME, statsOf } from "./data/rpg.js";
 import { drawArt } from "./art.js";
 import { CHARA } from "./render.js";
 
@@ -10,14 +10,6 @@ export const TEAM_BTN = { x: 24, y: 136, w: 150, h: 50 };
 const CLOSE = { x: W - 190, y: 24, w: 166, h: 54 };
 const inRect = (r, px, py) =>
   px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
-
-// ひとことで言うと、どんな役か
-const ROLE = {
-  nagi: "斬りこみ役。敵の手を遅らせる",
-  sayo: "弓と笛。傷を治し、敵の手を外させる",
-  hayase: "戦槌。まとめて叩き、守りを崩す",
-  ganji: "盾役。みんなの受ける傷を減らす",
-};
 
 // ひかえがいるときだけ、ボタンを出す
 export function hasReserve(s) {
@@ -42,7 +34,7 @@ export function drawTeamBtn(ctx, s) {
 }
 
 const CARD_W = 300;
-const CARD_H = 250;
+const CARD_H = 262;
 const row = (n, i, y) => {
   const gap = 28;
   const total = n * CARD_W + (n - 1) * gap;
@@ -55,10 +47,10 @@ export function createTeam(s) {
   let note = "";
   const reserve = () => s.party.filter((id) => !s.team.includes(id));
   const teamRects = () =>
-    s.team.map((id, i) => ({ id, ...row(TEAM_MAX, i, 128) }));
+    s.team.map((id, i) => ({ id, ...row(TEAM_MAX, i, 124) }));
   const resRects = () => {
     const r = reserve();
-    return r.map((id, i) => ({ id, ...row(Math.max(1, r.length), i, 436) }));
+    return r.map((id, i) => ({ id, ...row(Math.max(1, r.length), i, 432) }));
   };
 
   m.tap = (px, py) => {
@@ -78,13 +70,13 @@ export function createTeam(s) {
         note = "";
       } else {
         pick = r.id;
-        note = "だれと替える？　上の3人から押す";
+        note = "だれと交代する？　上の仲間を押そう";
       }
       return;
     }
     if (t) {
       if (t.id === "nagi") {
-        note = "ナギは外せない";
+        note = "ナギは主人公。外せない";
         return;
       }
       const i = s.team.indexOf(t.id);
@@ -126,27 +118,40 @@ export function createTeam(s) {
     ctx.roundRect(r.x, r.y, 10, r.h, [14, 0, 0, 14]);
     ctx.fill();
     drawArt(ctx, "hero_" + id, r.x + 70, r.y + 150, 124, false);
+    const pf = HERO_PROFILE[id] || { job: "", line: ["", ""], pips: [] };
     ctx.textAlign = "left";
     ctx.fillStyle = "#fff";
     ctx.font = "bold 26px sans-serif";
-    ctx.fillText(HERO_BASE[id].name, r.x + 132, r.y + 54);
-    ctx.font = "20px sans-serif";
+    ctx.fillText(HERO_BASE[id].name, r.x + 132, r.y + 46);
+    ctx.font = "bold 17px sans-serif";
     ctx.fillStyle = "#e8c56a";
-    ctx.fillText("Lv " + st.lv, r.x + 132, r.y + 86);
+    ctx.fillText(pf.job, r.x + 132, r.y + 72);
+    ctx.font = "16px sans-serif";
     ctx.fillStyle = "#cfd6e2";
-    ctx.fillText("体力 " + st.hp + "/" + v.maxHp, r.x + 132, r.y + 116);
-    ctx.fillText("力 " + st.tp + "/" + v.maxTp, r.x + 132, r.y + 144);
-    ctx.font = "17px sans-serif";
-    ctx.fillStyle = "#aeb8c8";
-    const role = ROLE[id] || "";
-    const cut = role.indexOf("。") + 1;
-    ctx.fillText(role.slice(0, cut), r.x + 24, r.y + 190);
-    ctx.fillText(role.slice(cut), r.x + 24, r.y + 214);
+    ctx.fillText("Lv " + st.lv + "　体力 " + st.hp + "/" + v.maxHp, r.x + 132, r.y + 98);
+    // 得意の目安（攻め・守り・速さ・支援）
+    pf.pips.forEach((n, i) => {
+      const py = r.y + 118 + i * 17;
+      ctx.fillStyle = "#8fa0b8";
+      ctx.font = "13px sans-serif";
+      ctx.fillText(PIP_NAME[i], r.x + 132, py + 9);
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = k < n ? "#e8c56a" : "rgba(255,255,255,0.16)";
+        ctx.beginPath();
+        ctx.roundRect(r.x + 174 + k * 22, py, 18, 9, 3);
+        ctx.fill();
+      }
+    });
+    ctx.font = "15px sans-serif";
+    ctx.fillStyle = "#cfd6e2";
+    ctx.fillText(pf.line[0], r.x + 22, r.y + 214, r.w - 40);
+    ctx.fillStyle = "#9aa6b8";
+    ctx.fillText(pf.line[1], r.x + 22, r.y + 236, r.w - 40);
     if (id === "nagi") {
       ctx.fillStyle = "#8fa0b8";
-      ctx.font = "15px sans-serif";
+      ctx.font = "13px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("いつも先頭", r.x + r.w - 14, r.y + 238);
+      ctx.fillText("主人公・外せない", r.x + r.w - 12, r.y + 254);
     }
   }
 
@@ -174,11 +179,11 @@ export function createTeam(s) {
     ctx.font = "22px sans-serif";
     ctx.fillStyle = "#8fd3ee";
     ctx.fillText(
-      "連れていく（" +
+      "たたかう仲間　" +
         s.team.length +
         "／" +
         TEAM_MAX +
-        "人）　戦うのは、この3人",
+        "",
       60,
       112,
     );
@@ -186,7 +191,7 @@ export function createTeam(s) {
     for (const r of tr) card(ctx, r, r.id, t, pick ? "swap" : "");
     // 空いている席
     for (let i = s.team.length; i < TEAM_MAX; i++) {
-      const r = row(TEAM_MAX, i, 128);
+      const r = row(TEAM_MAX, i, 124);
       ctx.strokeStyle = "rgba(255,255,255,0.3)";
       ctx.setLineDash([10, 8]);
       ctx.lineWidth = 2;
@@ -202,7 +207,7 @@ export function createTeam(s) {
     ctx.textAlign = "left";
     ctx.font = "22px sans-serif";
     ctx.fillStyle = "#8fd3ee";
-    ctx.fillText("ひかえ　（戦わないが、経験は同じだけ入る）", 60, 420);
+    ctx.fillText("ひかえ　（戦いには出ないが、経験値は同じだけもらえる）", 60, 420);
     const rr = resRects();
     for (const r of rr) card(ctx, r, r.id, t, "");
     if (!rr.length) {
@@ -216,7 +221,7 @@ export function createTeam(s) {
     ctx.fillStyle = note ? "#f3e2ad" : "#aeb8c8";
     ctx.fillText(
       note ||
-        "ひかえの人を押すと、入れ替えられる。上の人を押すと、ひかえに回る",
+        "ひかえの仲間を押して、入れ替える相手をえらぼう",
       W / 2,
       708,
     );
