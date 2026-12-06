@@ -434,8 +434,14 @@ function prop(ctx, pr, p, cam, era, t) {
   }
 }
 
+// 進む向きの先を広く見せるための、画面のずらし（main が毎コマ決める）
+let lead = 0;
+export function setLead(v) {
+  lead = v;
+}
+
 export function sceneCam(scene, x) {
-  return Math.max(0, Math.min(scene.width - W, x - W / 2));
+  return Math.max(0, Math.min(scene.width - W, x - W / 2 + lead));
 }
 
 export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roamers = []) {

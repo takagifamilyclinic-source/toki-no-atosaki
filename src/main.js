@@ -16,7 +16,7 @@ import {
   visibleObjs,
   visibleExits,
 } from "./scene.js";
-import { drawMap, drawScene, sceneCam, CHARA } from "./render.js";
+import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
@@ -77,6 +77,7 @@ let downX = 0;
 let downY = 0;
 let dragged = false;
 let steerT = 0;
+let lead = 0; // 画面のずらし。歩いている向きの先を広く見せる
 let holding = false;
 let time = 0;
 let trail = [];
@@ -171,6 +172,10 @@ function enterScene(id, x) {
   s.era = sc.era;
   s.x = x ?? sc.entryX ?? 200;
   s.y = 600;
+  lead = 0;
+  setLead(0);
+  holding = false;
+  holdId = null;
   roamKey = "";
   afterArrive();
 }
@@ -288,7 +293,7 @@ function onDown(ev) {
   const sc = SCENES[s.sceneId];
   const wx = px + sceneCam(sc, s.x);
   const obj = py > 330 ? nearObj(sc, s.flags, wx, 70) : null;
-  const exit = !obj && py > 400 ? nearExit(sc, s.flags, wx, 60) : null;
+  const exit = !obj && py > 300 ? nearExit(sc, s.flags, wx, 110) : null;
   if (obj) {
     const side = s.x < obj.x ? -70 : 70;
     target = clampToBand(sc, obj.x + (obj.kind === "person" ? side : 0), 600);
@@ -451,6 +456,27 @@ function update(dt) {
     } else {
       s.x += (dx / d) * speed;
       s.y += (dy / d) * speed;
+    }
+  }
+  if (s.mode === "scene" && !runner.busy) {
+    const sc = SCENES[s.sceneId];
+    // 歩いている向きの先を広く見せる（止まっているあいだは動かさない）
+    const goal = face * 230;
+    const step = 300 * dt;
+    lead += Math.max(-step, Math.min(step, goal - lead));
+    setLead(lead);
+    // 押しっぱなしで端の出口まで歩いたら、そのまま出る（札を押し直さなくてよい）
+    if (holding && !pending && target) {
+      const e = nearExit(sc, s.flags, s.x, 22);
+      const edge = e && (e.x < 320 ? -1 : e.x > sc.width - 320 ? 1 : 0);
+      if (edge && face === edge && (target.x - s.x) * edge >= 0) {
+        target = null;
+        moving = false;
+        holding = false;
+        holdId = null;
+        exitTo(e);
+        return;
+      }
     }
   }
   trail.unshift({ x: s.x, y: s.y });
