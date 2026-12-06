@@ -110,13 +110,13 @@ export const FOES = {
   // 暮れ残りの、折れた灯台の主。青白い灯に寄ってきて太った
   kuregui: {
     name: "クレグイ",
-    hp: 1500,
-    atk: 50,
+    hp: 1300,
+    atk: 47,
     def: 22,
     spd: 0.95,
     kind: "hami",
     color: "#6a3a5a",
-    exp: 400,
+    exp: 260,
     gold: 320,
     big: true,
     all: "泥の波",
@@ -308,7 +308,7 @@ export const BATTLES = {
   kogashira: { rec: 5, foes: ["scout", "kogashira", "scout"] },
   nushi: { rec: 7, foes: ["yuhami", "shinhami", "yuhami"] },
   // 序章の最後。暮れ残りの折れた灯台
-  kure: { rec: 7, foes: ["yuhami", "kuregui", "yuhami"] },
+  kure: { rec: 5, foes: ["sunahami", "kuregui", "sunahami"] },
 };
 
 // 型の相性：しぶきは人に強く、ハミに弱い
