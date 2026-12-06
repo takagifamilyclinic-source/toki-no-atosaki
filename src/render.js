@@ -21,6 +21,9 @@ const NPC_ART = {
 };
 import { FIELD_H } from "./roam.js";
 
+// 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
+const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard"]);
+
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
   const text = r.label + (r.rec ? "　推奨Lv" + r.rec : "");
@@ -513,8 +516,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : 132;
-      const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") ? playerX < o.x : playerX > o.x);
+      const big = o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
     const near = Math.abs(o.x - playerX) < 240;

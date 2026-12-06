@@ -319,7 +319,7 @@ export const SCENES = {
       {
         id: "acorn",
         kind: "thing",
-        x: 1000,
+        x: 1380,
         label: "落ちている実",
         when: { not: "acorn" },
         event: "acorn",
@@ -333,7 +333,7 @@ export const SCENES = {
     place: "port",
     era: "dusk",
     outdoor: true,
-    width: 2400,
+    width: 2900,
     band: BAND,
     entryX: 200,
     title: "干上がった港",
@@ -351,7 +351,7 @@ export const SCENES = {
     place: "hill",
     era: "dusk",
     outdoor: true,
-    width: 1800,
+    width: 1600,
     band: BAND,
     entryX: 200,
     title: "折れた灯台",
@@ -384,8 +384,8 @@ SCENES.port_past.roam = [
 ];
 SCENES.port_past.objs.push({ id: "boat", kind: "thing", x: 1830, label: "小舟", when: "hayase", event: "boat_past" });
 SCENES.port_dusk.roam = [
-  { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 900, range: 260, speed: 40 },
-  { id: "r2", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1800, range: 260, speed: 40, y: 640 },
+  { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1050, range: 260, speed: 40 },
+  { id: "r2", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 2150, range: 260, speed: 40, y: 640 },
 ];
 SCENES.hill_dusk.roam = [
   { id: "r1", foe: "kagehami", battle: "dusk_yodomi", label: "カゲハミ", x: 800, range: 300, speed: 90 },
@@ -504,7 +504,7 @@ SCENES.hillcellar_now.objs.push(
   },
 );
 SCENES.hill_past.objs.push({ id: "chest_fort", kind: "thing", x: 900, label: "木箱", when: { not: "c_fort" }, event: "chest_fort" });
-SCENES.shrine_now.objs.push({ id: "chest_shrine", kind: "thing", x: 760, label: "供えの包み", when: { not: "c_shrine" }, event: "chest_shrine" });
+SCENES.shrine_now.objs.push({ id: "chest_shrine", kind: "thing", x: 545, label: "供えの包み", when: { not: "c_shrine" }, event: "chest_shrine" });
 SCENES.port_past.objs.push({
   id: "foe_kogashira",
   kind: "person",
