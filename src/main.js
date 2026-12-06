@@ -82,6 +82,7 @@ let roamKey = "";
 let fighting = null; // 触れて戦っている相手
 let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
 let face = 1; // 向き
+let leftFight = false; // 負けて引き返した
 
 function syncRoam() {
   const key = s.mode + "/" + s.sceneId + "/" + s.era;
@@ -324,9 +325,10 @@ function update(dt) {
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   runner.tick(dt * 1000);
   if (runner.view && runner.view.kind === "battle") {
-    if (!battle) battle = createSession(s, runner.view.id);
+    if (!battle) battle = createSession(s, runner.view.id, !!fighting);
     battle.update(dt * 1000);
-    if (battle.done === "win") {
+    if (battle.done === "win" || battle.done === "leave") {
+      leftFight = battle.done === "leave";
       battle = null;
       runner.resolve("win");
     }
@@ -341,9 +343,10 @@ function update(dt) {
   if (wasBusy && !runner.busy) {
     wasBusy = false;
     if (fighting) {
-      fighting.dead = true;
+      if (!leftFight) fighting.dead = true;
       fighting = null;
-      safeT = 1.5;
+      safeT = leftFight ? 3.5 : 1.5;
+      leftFight = false;
     }
     const key = s.mode + "/" + s.sceneId + "/" + s.era;
     afterArrive(key === busyKey);

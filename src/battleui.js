@@ -75,7 +75,7 @@ function win(ctx, r) {
 }
 
 // s: 記録。勝ったときだけ、体力・経験・お金・持ち物を書き戻す
-export function createSession(s, battleId) {
+export function createSession(s, battleId, canLeave = false) {
   const fresh = () =>
     createBattle(s.team, battleId, Math.random, s.heroes, s.items);
   let b = fresh();
@@ -301,6 +301,10 @@ export function createSession(s, battleId) {
       return;
     }
     if (b.result === "lose") {
+      if (endT > 700 && canLeave && px > W / 2 && py > 300 && py < 400) {
+        ses.done = "leave";
+        return;
+      }
       if (endT > 700) {
         b = fresh();
         pops = [];
@@ -831,13 +835,24 @@ export function createSession(s, battleId) {
     }
     ctx.globalAlpha = 1;
     if (b.result === "lose") {
-      win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: 120 });
+      win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: canLeave ? 190 : 120 });
+      if (canLeave) {
+        ctx.fillStyle = "#2a3a5c";
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - 290, 336, 270, 56, 10);
+        ctx.roundRect(W / 2 + 20, 336, 270, 56, 10);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "24px sans-serif";
+        ctx.fillText("もう一度", W / 2 - 155, 373);
+        ctx.fillText("引き返す", W / 2 + 155, 373);
+      }
       ctx.fillStyle = "#fff";
       ctx.font = "bold 40px serif";
       ctx.fillText("たおれた……", W / 2, 272);
       ctx.font = "22px sans-serif";
       ctx.fillText(
-        "画面を押すと、もう一度（失うものはありません）",
+        canLeave ? "失うものはありません。相手は場に残ります" : "画面を押すと、もう一度（失うものはありません）",
         W / 2,
         316,
       );

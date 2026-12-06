@@ -606,7 +606,10 @@ t("出来事: 店は閉じると先へ進み、休むと全快する", () => {
 });
 
 t("戦闘: くり返しの相手も、Lv1 の3人で勝てる", () => {
-  for (const id of ["hami_small", "hami_pack", "shachi_beach"]) {
+  // hami_pack と shachi_beach は組み合わせを強くして推奨Lv4・3に戻したので、Lv1 で勝てる相手からは外した
+  assert.equal(BATTLES.hami_pack.rec, 4);
+  assert.equal(BATTLES.shachi_beach.rec, 3);
+  for (const id of ["hami_small"]) {
     const b = createBattle(["nagi", "sayo", "hayase"], id, seeded(11));
     for (let i = 0; i < 30000 && !b.result; i++) {
       btick(b, 50);
@@ -826,7 +829,7 @@ t("コボレビ: 傷は1ずつ。3回動くと逃げ、逃げたら経験は入�
 });
 
 // ---- 敵のくせ（docs/2026-12-06-敵と遭遇-設計.md） ----
-import { brute, roles, fight } from "../tools/balance.mjs";
+import { brute, roles, fight, rate, entryRate, makeParty, KIND } from "../tools/balance.mjs";
 
 const P3 = ["nagi", "sayo", "hayase"];
 const mid = () => 0.5; // ゆらぎなし。ねらいは真ん中（サヨ）
@@ -892,12 +895,13 @@ t("くせ: フジハミとイソガニは硬い。軽い手は弾かれ、守り
 });
 
 t("くせ: ユウハミは3手に1度、仲間の攻めを下げる。2手で戻る", () => {
+  // hami_pack の並びが「ユウハミ・カゲハミ×2」になったので、先頭のユウハミを動かす
   const b = createBattle(P3, "hami_pack", mid);
-  assert.equal(b.foes[1].key, "yuhami");
-  foeAct(b, 1);
-  foeAct(b, 1);
+  assert.equal(b.foes[0].key, "yuhami");
+  foeAct(b, 0);
+  foeAct(b, 0);
   assert.equal(b.heroes[1].atkDown, 0);
-  foeAct(b, 1);
+  foeAct(b, 0);
   assert.deepEqual(said(b), ["力を吸う"]);
   assert.equal(b.heroes[1].atkDown, 2);
   const hit = () => {
@@ -946,7 +950,8 @@ t("くせ: ツボハミは溜めてから特大の一撃。目くらましで外
   assert.equal(a.foes[0].charging, false);
   const big = Math.round(FOES.tsubohami.atk * FOES.tsubohami.chargeMul - a.heroes[1].def / 2);
   assert.equal(hpA - a.heroes[1].hp, Math.min(hpA, big));
-  assert.ok(big > (FOES.tsubohami.atk - a.heroes[1].def / 2) * 2.5);
+  // 一撃の重さをふつうに戻したので、溜めの倍率は3→1.8。ふつうの手の1.5倍より重いことだけ確かめる
+  assert.ok(big > (FOES.tsubohami.atk - a.heroes[1].def / 2) * 1.5);
   // 煙玉で外れる
   const m = start(null, { kemuri: 1 });
   m.active = "nagi";
@@ -1013,7 +1018,8 @@ t("くせ: 鼓手は動くたびに味方の敵の攻めと速さを上げる。
   // 速さが上がった分、ゲージが速く満ちる
   b.foes[2].gauge = 0;
   btick(b, 300);
-  assert.ok(Math.abs(b.foes[2].gauge - FOES.scout.spd * d.maxSpd * 10) < 1e-6);
+  // raid_drum の3人目は斥候→弓持ちに替えた。誰でも同じ式になる
+  assert.ok(Math.abs(b.foes[2].gauge - FOES[b.foes[2].key].spd * d.maxSpd * 10) < 1e-6);
   // 味方の敵がいなくなれば、自分で打つ
   b.foes[1].hp = 0;
   b.foes[2].hp = 0;
@@ -1113,13 +1119,68 @@ t("くせ: 頭目の全体攻撃は残る。シンハミはそのうえ溜める
   assert.equal(n.foes[1].charging, false);
 });
 
-t("難しさ: 代表の3戦は、力押し@推奨Lv−2 で負け、役割を組めば推奨Lv−2 で勝ち、力押しでも推奨Lvなら勝つ", () => {
+// 数字を変えるたびに特定の種の勝ち負けが入れ替わるので、設計書1章と同じく割合で確かめる
+t("難しさ: 代表の3戦は、力押し@推奨Lv−2 で3割以下、役割を組めば推奨Lv−2 で7割以上、力押しでも推奨Lvなら7割以上", () => {
   for (const id of ["cellar_jar", "raid_drum", "nushi"]) {
     const rec = BATTLES[id].rec;
-    for (const seed of [1, 2, 3]) {
-      assert.equal(fight(id, rec - 2, brute, seed), "lose", `${id} 力押し Lv${rec - 2} 種${seed}`);
-      assert.equal(fight(id, rec - 2, roles, seed), "win", `${id} 役割 Lv${rec - 2} 種${seed}`);
-      assert.equal(fight(id, rec, brute, seed), "win", `${id} 力押し Lv${rec} 種${seed}`);
+    assert.ok(rate(id, rec - 2, brute, 20) <= 0.3, `${id} 力押し Lv${rec - 2}`);
+    assert.ok(rate(id, rec - 2, roles, 20) >= 0.7, `${id} 役割 Lv${rec - 2}`);
+    assert.ok(rate(id, rec, brute, 20) >= 0.7, `${id} 力押し Lv${rec}`);
+  }
+});
+
+t("難しさ: 筋の最初の2戦は、Lv1・初期装備・持ち物なしの力押しでも7割以上勝てる", () => {
+  for (const id of ["cellar", "scouts"]) assert.ok(entryRate(id, 20) >= 0.7, id);
+});
+
+t("一撃の重さ: 推奨Lvの仲間に、雑魚の通常の一撃は2割強まで、強めと頭目は3割強まで、溜めと全体は5割強まで", () => {
+  for (const id of Object.keys(KIND)) {
+    const rec = BATTLES[id].rec;
+    const heroes = makeParty(rec, rec);
+    for (const key of BATTLES[id].foes) {
+      const f = FOES[key];
+      // 相手の種類ごとの上限。頭目（big）と溜める相手は「強め」の幅
+      const strong = f.big || (f.pattern && f.pattern.includes("charge"));
+      const worst = (mul) => Math.max(...P3.map((p) => {
+        const m = statsOf(p, heroes[p]);
+        return Math.max(1, Math.round(f.atk * mul - m.def / 2)) / m.maxHp;
+      }));
+      assert.ok(worst(1) <= (strong ? 0.32 : 0.22), `${id} ${key} 通常 ${worst(1).toFixed(2)}`);
+      if (f.pattern && f.pattern.includes("all")) assert.ok(worst(f.allMul || 0.75) <= 0.52, `${id} ${key} 全体`);
+      if (f.pattern && f.pattern.includes("charge")) assert.ok(worst(f.chargeMul || 3) <= 0.52, `${id} ${key} 溜め`);
     }
   }
+});
+
+t("回復わざ: 覚えた頃のわざの力の最大で、2〜3回しか使えない", () => {
+  let seen = 0;
+  for (const [who, list] of Object.entries(TECHS))
+    for (const tech of list) {
+      if (!tech.eff.heal) continue;
+      seen++;
+      const st = newHero(who);
+      st.lv = tech.lv;
+      const uses = Math.floor(statsOf(who, st).maxTp / tech.tp);
+      assert.ok(uses >= 2 && uses <= 3, `${tech.name} Lv${tech.lv} で${uses}回`);
+    }
+  assert.ok(seen >= 2);
+});
+
+t("回復の道具: その時期の雑魚1戦のお金で、店のいちばん安い回復が1個買えるかどうか", () => {
+  const heals = (k) => ITEMS[k] && (ITEMS[k].eff.hp || ITEMS[k].eff.allHp);
+  // 今の店＝推奨Lv1〜2 の雑魚、過去の店＝推奨Lv3〜5 の雑魚
+  const era = { yorozu_now: (rec) => rec <= 2, monouri_past: (rec) => rec >= 3 && rec <= 5 };
+  for (const [shop, inEra] of Object.entries(era)) {
+    const cheapest = Math.min(...SHOPS[shop].goods.filter(heals).map((k) => ITEMS[k].price));
+    const golds = Object.keys(KIND)
+      .filter((id) => KIND[id] === "雑魚" && inEra(BATTLES[id].rec))
+      .map((id) => BATTLES[id].foes.reduce((n, k) => n + FOES[k].gold, 0));
+    assert.ok(golds.length >= 2, shop);
+    const avg = golds.reduce((a, b) => a + b, 0) / golds.length;
+    assert.ok(Math.max(...golds) >= cheapest, `${shop} いちばん稼げる雑魚でも買えない ${cheapest}`);
+    assert.ok(avg < cheapest * 2, `${shop} 1戦で2個買える ${avg} / ${cheapest}`);
+  }
+  // 起こす物・わざの力を戻す物は、同じ段の体力の道具より高い
+  assert.ok(ITEMS.kitsuke.price > ITEMS.shioame.price && ITEMS.shioame.price > ITEMS.hoshiuo.price);
+  assert.ok(ITEMS.kitsukezake.price > ITEMS.mitsuame.price && ITEMS.mitsuame.price > ITEMS.yakiuo.price);
 });

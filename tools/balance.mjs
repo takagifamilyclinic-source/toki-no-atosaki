@@ -1,6 +1,8 @@
 // 戦いの難しさの試算。 node tools/balance.mjs で表を出す（ node tools/balance.mjs 50 で各50回 ）。
 // 決まりは docs/2026-12-06-敵と遭遇-設計.md の1章：
-//   力押し@推奨Lv 7割以上 ／ 力押し@推奨Lv−2 3割以下（雑魚・筋は5割以下） ／ 役割@推奨Lv−2 7割以上
+//   力押し@推奨Lv 7割以上 ／ 力押し@推奨Lv−2 3割以下（雑魚は5割以下） ／ 役割@推奨Lv−2 7割以上
+//   筋の戦い（cellar / scouts）は物語の入口。下のLvで負けることは求めず、
+//   逆に「Lv1・初期装備・持ち物なし・力押し」で7割以上勝てることを確かめる
 import { pathToFileURL } from "node:url";
 import {
   createBattle,
@@ -13,7 +15,13 @@ import {
 import { newHero, statsOf, equipBest } from "../src/data/rpg.js";
 
 export const PARTY = ["nagi", "sayo", "hayase"];
-export const BAG = { hoshiuo: 5, shioame: 3, kitsuke: 1, kayaku: 2, kemuri: 1 };
+// 持ち物の前提。回復の道具を高くしたので少なめ（買えば 干し魚20×2＋潮飴45＋気つけ草100＋火薬玉50＋煙玉55＝290銭）
+export const BAG = { hoshiuo: 2, shioame: 1, kitsuke: 1, kayaku: 1, kemuri: 1 };
+// 筋の戦いに入るときの顔ぶれ（物語のとおり）
+export const STORY = {
+  cellar: ["nagi", "sayo"],
+  scouts: ["nagi", "sayo", "hayase"],
+};
 
 // 戦いの種類（目安の厳しさを決める）。設計書3章の表と同じ
 export const KIND = {
@@ -253,12 +261,29 @@ export function rate(id, lv, policy, n = 20) {
   return win / n;
 }
 
+// 物語の入口：Lv1・初期装備・持ち物なし・力押しで勝てる割合
+export function entryRate(id, n = 20) {
+  let win = 0;
+  for (let k = 1; k <= n; k++) {
+    const b = createBattle(STORY[id], id, seeded(k * 7919 + 13), null, {});
+    for (let i = 0; i < 40000 && !b.result; i++) {
+      tick(b, 50);
+      if (!b.active) continue;
+      if (!act(b, brute(b)))
+        act(b, { type: "attack", target: b.foes.findIndex((f) => f.hp > 0) });
+      b.events.length = 0;
+    }
+    if (b.result === "win") win++;
+  }
+  return win / n;
+}
+
 function table(n) {
   const pct = (x) =>
     x === null ? "  —" : String(Math.round(x * 100)).padStart(3) + "%";
   const lines = [];
   lines.push(
-    `各${n}回。装備＝その時点で店で買える物。道具＝干し魚5・潮飴3・気つけ草1・火薬玉2・煙玉1`,
+    `各${n}回。装備＝その時点で店で買える物。道具＝干し魚2・潮飴1・気つけ草1・火薬玉1・煙玉1`,
   );
   lines.push(
     "id             種類     推奨  力押し@推奨  力押し@−2  役割@−2   判定",
@@ -271,14 +296,19 @@ function table(n) {
     const a = rate(id, rec, brute, n);
     const bLow = same ? null : rate(id, lo, brute, n);
     const r = rate(id, lo, roles, n);
-    const cap = KIND[id] === "雑魚" || KIND[id] === "筋" ? 0.5 : 0.3;
-    const ok = a >= 0.7 && r >= 0.7 && (same || bLow <= cap);
+    const story = KIND[id] === "筋";
+    const cap = KIND[id] === "雑魚" ? 0.5 : 0.3;
+    const entry = story ? entryRate(id, n) : null;
+    const ok =
+      a >= 0.7 && r >= 0.7 && (story ? entry >= 0.7 : same || bLow <= cap);
     if (!ok) bad++;
-    const note = same
-      ? "（下のLvなし）"
-      : rec - lo < 2
-        ? `（Lv${lo}で試算）`
-        : "";
+    const note = story
+      ? `（入口：Lv1・持ち物なし・${STORY[id].length}人の力押し ${pct(entry).trim()}）`
+      : same
+        ? "（下のLvなし）"
+        : rec - lo < 2
+          ? `（Lv${lo}で試算）`
+          : "";
     lines.push(
       `${id.padEnd(14)} ${KIND[id].padEnd(4, "　")} ${String(rec).padStart(3)}   ${pct(a)}        ${pct(bLow)}       ${pct(r)}     ${ok ? "○" : "×"}${note}`,
     );
