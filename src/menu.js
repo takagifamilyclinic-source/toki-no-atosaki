@@ -1,6 +1,5 @@
 // もちもの（つよさ・そうび・どうぐ）と、店の画面。
 import { W, H } from "./data/world.js";
-import { toggleTeam } from "./state.js";
 import { CHARA, person } from "./render.js";
 import {
   GEAR,
@@ -146,15 +145,7 @@ export function createBag(s) {
       }
     }
     if (inRect(TEAM, px, py)) {
-      const res = toggleTeam(s, sel);
-      note =
-        res === "lead"
-          ? "ナギは外せない"
-          : res === "full"
-            ? "連れて歩けるのは3人まで。先に誰かをひかえに"
-            : res === "in"
-              ? HERO_BASE[sel].name + "を連れて行く"
-              : HERO_BASE[sel].name + "をひかえにした";
+      note = "入れ替えは、画面左上の「なかま」から";
       return;
     }
     if (inRect(BEST, px, py)) {
@@ -242,7 +233,7 @@ export function createBag(s) {
     box(ctx, TEAM, inTeam);
     ctx.font = "16px sans-serif";
     ctx.fillStyle = sel === "nagi" ? "#7c8794" : "#fff";
-    ctx.fillText(inTeam ? "連れている（押すとひかえ）" : "ひかえ（押すと連れて行く）", TEAM.x + TEAM.w / 2, TEAM.y + 29);
+    ctx.fillText(inTeam ? "連れている" : "ひかえ", TEAM.x + TEAM.w / 2, TEAM.y + 29);
     ctx.textAlign = "left";
     ctx.fillStyle = "#e8c56a";
     ctx.font = "20px sans-serif";

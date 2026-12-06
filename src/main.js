@@ -23,6 +23,7 @@ import { createSession } from "./battleui.js";
 import { loadArt } from "./art.js";
 import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
+import { createTeam, hitTeamBtn, drawTeamBtn } from "./team.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
@@ -302,6 +303,13 @@ function onDown(ev) {
   if (inBtn(SND_PLAY, px, py)) {
     toggleMute();
     sfx("ok");
+    return;
+  }
+  if (hitTeamBtn(s, px, py)) {
+    sfx("ok");
+    bag = createTeam(s);
+    target = null;
+    pending = null;
     return;
   }
   if (hitBagBtn(px, py)) {
@@ -637,6 +645,7 @@ function draw() {
   if (menuOpen) ui.drawMenu(ctx, s);
   if (!runner.busy && !menuOpen) {
     drawBagBtn(ctx);
+    drawTeamBtn(ctx, s);
     drawSndBtn(ctx, SND_PLAY);
   }
   if (battle) battle.draw(ctx, time);
