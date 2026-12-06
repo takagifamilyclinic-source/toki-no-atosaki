@@ -1454,3 +1454,22 @@ t("セリフ: 1字ずつ出る。途中で押すと全文、もう一度押す�
   r.tap();
   assert.equal(r.busy, false);
 });
+
+t("店の品ぞろえは、話が進むと増える", async () => {
+  const { SHOPS, SHOP_STOCK, stockOf } = await import("../src/data/rpg.js");
+  for (const [id, tiers] of Object.entries(SHOP_STOCK)) {
+    const all = tiers.flatMap((t) => t.goods);
+    assert.deepEqual([...all].sort(), [...SHOPS[id].goods].sort(), id);
+  }
+  const s = newState();
+  const first = stockOf("yorozu_now", s);
+  assert.ok(first.length <= 4, "最初は4品まで");
+  assert.ok(first.includes("hoshiuo"));
+  s.flags.sayo = s.flags.watch = s.flags.hayase = s.flags.sawbridge = true;
+  s.party = ["nagi", "sayo", "hayase"];
+  assert.equal(stockOf("yorozu_now", s).length, SHOPS.yorozu_now.goods.length);
+  // 仲間にいない人の武器は並ばない
+  s.party = ["nagi"];
+  assert.ok(!stockOf("yorozu_now", s).includes("yumi1"));
+});
+

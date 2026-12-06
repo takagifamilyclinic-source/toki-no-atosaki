@@ -862,6 +862,7 @@ export const SHOP_TALK = {
   yorozu_now: {
     who: "よろず屋",
     hi: "ゆっくり見ていきな。",
+    fresh: "新しい品が入ったよ。見ていきな。",
     ok: "まいど。大事に使いな。",
     have: "それは、もう持ってるだろう。",
     poor: "銭が足りないよ。出直しておいで。",
@@ -869,6 +870,7 @@ export const SHOP_TALK = {
   monouri_past: {
     who: "砦の物売り",
     hi: "値は張らないよ。見ていきな。",
+    fresh: "荷が届いたよ。早い者勝ちだ。",
     ok: "まいど。生きて帰ってきな。",
     have: "同じ物を2つ持って、どうするんだい。",
     poor: "つけは利かないよ。うちも明日が分からないんだ。",
@@ -876,9 +878,43 @@ export const SHOP_TALK = {
   mio: {
     who: "澪標の物売り",
     hi: "王都の品だよ。谷の物とは、物が違うよ。",
+    fresh: "沖の船が入りましてね。いい品がありますよ。",
     ok: "お目が高い。またどうぞ。",
     have: "そいつは、もうお持ちでしょう。",
     poor: "お足が足りませんな。まけられませんよ。",
   },
 };
+
+// 店の品ぞろえは、話が進むにつれて増える（上から順に、条件を満たした段までが並ぶ）
+// when は旗の名前。null は最初から。仲間専用の武器は、その仲間がいるときだけ並ぶ
+export const SHOP_STOCK = {
+  yorozu_now: [
+    { when: null, goods: ["hoshiuo", "shioame", "yoroi1"] },
+    { when: "sayo", goods: ["kitsuke", "yumi1"] },
+    { when: "watch", goods: ["hakuto1", "kayaku"] },
+    { when: "hayase", goods: ["tsuchi1"] },
+    // 橋が架かって、対岸から荷が入るようになった
+    { when: "sawbridge", goods: ["yakiuo", "yoroi2", "kemuri", "kazari_kai"] },
+  ],
+  monouri_past: [
+    { when: null, goods: ["yakiuo", "mitsuame", "hakuto2", "yumi2", "yoroi3"] },
+    { when: "hayase", goods: ["tsuchi2"] },
+    { when: "pile", goods: ["hamanabe", "kitsukezake", "okayaku", "kazari_ude"] },
+    { when: "well", goods: ["chikaramizu", "hayashio", "kazari_ashi"] },
+  ],
+  mio: [
+    { when: null, goods: ["yakiuo", "hamanabe", "mitsuame", "kitsukezake", "okayaku", "tsuru1", "yoroi3", "kazari_shio"] },
+    // 水路が開いて、沖の船が入るようになった
+    { when: "m_chart", goods: ["tairyo", "kemuri", "chikaramizu", "hakuto3", "tsuchi3", "tsuru2", "yoroi4", "kazari_kaze"] },
+  ],
+};
+
+export function stockOf(shopId, s) {
+  const shop = SHOPS[shopId];
+  const tiers = SHOP_STOCK[shopId];
+  if (!tiers) return shop.goods.slice();
+  const open = new Set();
+  for (const t of tiers) if (!t.when || s.flags[t.when]) for (const k of t.goods) open.add(k);
+  return shop.goods.filter((k) => open.has(k) && (!GEAR[k] || !GEAR[k].who || s.party.includes(GEAR[k].who)));
+}
 

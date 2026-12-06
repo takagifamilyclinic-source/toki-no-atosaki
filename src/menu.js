@@ -23,6 +23,7 @@ import {
   HERO_PROFILE,
   GEAR_LORE,
   SHOP_TALK,
+  stockOf,
   MAX_LV,
 } from "./data/rpg.js";
 
@@ -294,12 +295,18 @@ export function createBag(s) {
 export function createShop(s, shopId) {
   const shop = SHOPS[shopId] || SHOPS.yorozu_now;
   const talk = SHOP_TALK[shopId] || SHOP_TALK.yorozu_now;
-  let note = talk.hi;
+  // いま並んでいる品。前に来たときより増えていたら、店の人が知らせる
+  const goods = stockOf(shopId, s);
+  if (!s.shopSeen) s.shopSeen = {};
+  const before = s.shopSeen[shopId] || [];
+  const fresh = new Set(before.length ? goods.filter((k) => !before.includes(k)) : []);
+  s.shopSeen[shopId] = goods.slice();
+  let note = fresh.size ? talk.fresh || talk.hi : talk.hi;
   const m = { closed: false };
   // 品数が多い店でも、下の口上の上に収まる高さにする
-  const PITCH = Math.min(92, Math.floor((H - 156) / Math.ceil(shop.goods.length / 2)));
+  const PITCH = Math.min(92, Math.floor((H - 156) / Math.max(4, Math.ceil(goods.length / 2))));
   const rows = () =>
-    shop.goods.map((k, i) => ({
+    goods.map((k, i) => ({
       key: k,
       x: 36 + (i % 2) * 608,
       y: 92 + Math.floor(i / 2) * PITCH,
@@ -334,6 +341,16 @@ export function createShop(s, shopId) {
       ctx.fillStyle = have ? "#7c8794" : "#fff";
       ctx.font = (PITCH < 80 ? 21 : 24) + "px sans-serif";
       ctx.fillText(rankMark(g) + g.name, r.x + 16, r.y + r.h * 0.44);
+      if (fresh.has(r.key)) {
+        const nx = r.x + 24 + ctx.measureText(rankMark(g) + g.name).width;
+        ctx.fillStyle = "#e0603a";
+        ctx.beginPath();
+        ctx.roundRect(nx, r.y + r.h * 0.44 - 20, 62, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText("新入荷", nx + 10, r.y + r.h * 0.44 - 3);
+      }
       ctx.fillStyle = "#9fb4c8";
       ctx.font = "17px sans-serif";
       // 左下：ひとこと。右下：だれ用か・強さ（武器は、いまの装備との差も）
