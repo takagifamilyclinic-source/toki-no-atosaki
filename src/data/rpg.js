@@ -145,7 +145,7 @@ export const TECHS = {
     {
       id: "niodachi",
       lv: 5,
-      name: "仁王立ち",
+      name: "かばう",
       tp: 5,
       note: "しばらく敵の攻めを一人で受け、受ける傷を半分にする",
       eff: { guard: 3 },

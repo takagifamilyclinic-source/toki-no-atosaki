@@ -427,7 +427,7 @@ Object.assign(SCENES, {
     ],
     roam: [
       { id: "r1", foe: "kagehami", battle: "cellar_shadow", label: "カゲハミ", x: 560, range: 240, speed: 95 },
-      { id: "r2", foe: "tsubohami", battle: "cellar_jar", label: "ツボハミ（強め）", x: 1250, range: 140, speed: 36, y: 630 },
+      { id: "r2", foe: "tsubohami", battle: "cellar_jar", label: "ツボハミ", x: 1250, range: 140, speed: 36, y: 630 },
     ],
     exits: [{ x: 60, label: "上へ", to: "cellar2_now", tx: 2240 }],
   },
@@ -466,8 +466,8 @@ Object.assign(SCENES, {
       { id: "chest_do", kind: "thing", x: 2000, label: "鯱党の隠し荷", when: { not: "c_do" }, event: "chest_do" },
     ],
     roam: [
-      { id: "r1", foe: "yobihami", battle: "hami_call", label: "ヨビハミ（強め）", x: 650, range: 220, speed: 50 },
-      { id: "r2", foe: "kosyu", battle: "raid_drum", label: "鯱党の鼓手（強め）", x: 1500, range: 200, speed: 50, y: 640 },
+      { id: "r1", foe: "yobihami", battle: "hami_call", label: "ヨビハミ", x: 650, range: 220, speed: 50 },
+      { id: "r2", foe: "kosyu", battle: "raid_drum", label: "鯱党の鼓手", x: 1500, range: 200, speed: 50, y: 640 },
     ],
     exits: [{ x: 60, label: "磯へ", to: "iso_past", tx: 2600 }],
   },
@@ -495,7 +495,7 @@ SCENES.hillcellar_now.objs.push(
     kind: "person",
     color: "#c0473f",
     x: 360,
-    label: "大きな影（強い）",
+    label: "大きな影",
     when: { all: ["sawbridge", { not: "_k_nushi" }] },
     event: "foe_nushi",
   },

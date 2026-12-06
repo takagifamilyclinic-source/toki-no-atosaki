@@ -869,7 +869,7 @@ t("くせ: カゲハミは体力のいちばん低い仲間を、弓持ちは守
   foeAct(r, 1);
   assert.ok(r.heroes[1].hp < r.heroes[1].maxHp); // 守りの低いサヨ
   assert.equal(r.heroes[0].hp, r.heroes[0].maxHp);
-  // 仁王立ちの人がいれば、そちらへ
+  // かばうの人がいれば、そちらへ
   r.heroes[2].guard = 1;
   foeAct(r, 1);
   assert.ok(r.heroes[2].hp < r.heroes[2].maxHp);
@@ -926,7 +926,7 @@ t("くせ: ヨビハミは傷ついた味方の敵を癒やす。傷ついた者
   assert.ok(b.events.some((e) => e.kind === "hit" && e.side === "hero"));
 });
 
-t("くせ: ツボハミは溜めてから特大の一撃。目くらましで外れ、仁王立ちで半分、遅らせで先延ばし", () => {
+t("くせ: ツボハミは溜めてから特大の一撃。目くらましで外れ、かばうで半分、遅らせで先延ばし", () => {
   const start = (roster, bag) => {
     const b = createBattle(P3, "cellar_jar", mid, roster, bag);
     assert.equal(b.foes[0].key, "tsubohami");
@@ -956,7 +956,7 @@ t("くせ: ツボハミは溜めてから特大の一撃。目くらましで外
   assert.ok(m.events.some((e) => e.kind === "miss" && e.side === "hero"));
   assert.deepEqual(m.heroes.map((h) => h.hp), hpM);
   assert.equal(m.foes[0].charging, false);
-  // 仁王立ちでかばえば半分
+  // かばうでかばえば半分
   const g = start({ nagi: grown("nagi", 5), sayo: grown("sayo", 5), hayase: grown("hayase", 5) });
   g.active = "hayase";
   assert.equal(act(g, { type: "tech", id: "niodachi" }), true);

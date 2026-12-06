@@ -39,7 +39,7 @@ const FX = {
   杭打ち: "smash",
   地ならし: "quake",
   岩砕き: "smash2",
-  仁王立ち: "guard",
+  かばう: "guard",
   大潮: "wave",
   返し波: "wave",
   潮けむり: "smoke",

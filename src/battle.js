@@ -251,7 +251,7 @@ function strikeHero(b, f, h, mul, half) {
   b.events.push({ kind: "hit", side: "hero", index, amount, by: b.foes.indexOf(f) });
 }
 
-// 誰を狙うか。仁王立ちの人がいればその人。くせのある相手は弱いところを突く
+// 誰を狙うか。かばうの人がいればその人。くせのある相手は弱いところを突く
 function aimAt(b, f, targets) {
   const least = (key) => targets.reduce((a, h) => (h[key] < a[key] ? h : a), targets[0]);
   if (f.aim === "lowHp") return least("hp");
@@ -300,7 +300,7 @@ function foeTurn(b, f) {
   const wall = targets.find((h) => h.guard > 0);
   const h = wall || aimAt(b, f, targets);
   const index = b.heroes.indexOf(h);
-  // 溜めた次の手：特大の一撃。目くらましで外れ、仁王立ちで半分
+  // 溜めた次の手：特大の一撃。目くらましで外れ、かばうで半分
   if (f.charging) {
     f.charging = false;
     if (wall) wall.guard -= 1;

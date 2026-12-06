@@ -126,7 +126,7 @@ export function roles(b) {
   if (ratio(v.worst) < 0.35 && v.has("hoshiuo"))
     return { type: "item", key: "hoshiuo", target: v.at(v.worst) };
 
-  // 溜めには、目くらまし・仁王立ち・遅らせ
+  // 溜めには、目くらまし・かばう・遅らせ
   const charger = foes.find((x) => x.f.charging && !x.f.miss);
   const guarded = live.some((h) => h.guard > 0);
   if (charger && !guarded) {
