@@ -439,7 +439,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
-  const painted = drawBg(ctx, "bg_" + scene.id, cam, scene.width);
+  const alt = (scene.bgAlt || []).find((v) => test(v.when, s.flags));
+  const painted = drawBg(ctx, "bg_" + (alt ? alt.name : scene.id), cam, scene.width);
   if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;
@@ -454,7 +455,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
   }
   // 背景の絵があるときは、旗で出たり消えたりする物（杭・橋など）だけを上に描く
-  const props = (scene.props || []).filter((pr) => test(pr.when, s.flags) && (!painted || pr.when || pr.t === "deck"));
+  const props = (scene.props || []).filter((pr) => test(pr.when, s.flags) && (!painted || (pr.when && !scene.bgAlt) || pr.t === "deck"));
   for (const pr of props)
     if ((pr.par ?? 1) < 1 || pr.t === "room" || pr.t === "cellar")
       prop(ctx, pr, p, cam, scene.era, t);
@@ -509,14 +510,15 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
     const o = d.o;
     const x = o.x - cam;
+    const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
       const big = o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") ? playerX < o.x : playerX > o.x);
-      if (!art || !drawArt(ctx, art, x, 568, big, flip)) person(ctx, x, 560, o.color, t, false);
+      if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
     const near = Math.abs(o.x - playerX) < 240;
-    const top = o.kind === "person" ? 400 : 430;
+    const top = o.kind === "person" ? foot - 168 : 430;
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
     const bounce = near ? Math.sin(t * 5) * 5 : 0;
     poly(ctx, [

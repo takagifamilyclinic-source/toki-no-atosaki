@@ -26,7 +26,7 @@ export function newState() {
     mode: "scene",
     sceneId: "home_now",
     x: 300,
-    y: 600,
+    y: 660,
     flags: {},
     visited: ["now"],
     party: ["nagi"], // 仲間になった全員

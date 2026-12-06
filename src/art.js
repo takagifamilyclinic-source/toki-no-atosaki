@@ -9,6 +9,7 @@ export const HAVE = [
   "bg_isodo_past",
   "bg_port_dusk",
   "bg_port_now",
+  "bg_port_now_pile",
   "bg_port_past",
   "bg_shrine_now",
   "foe_arashidori",

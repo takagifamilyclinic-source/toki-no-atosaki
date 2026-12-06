@@ -176,7 +176,8 @@ t("時代: 場面から場面へ／場面が無ければ全体図へ", () => {
   Object.assign(s, { sceneId: "hill_now", x: 900, y: 600 });
   switchEra(s, "past");
   assert.equal(s.sceneId, "hill_past");
-  assert.ok(Math.abs(s.x - 900) <= 1);
+  // 幅のちがう場面へは、同じ割合の位置へ移る
+  assert.ok(Math.abs(s.x - (900 * SCENES.hill_past.width) / SCENES.hill_now.width) <= 1);
   const p = newState();
   Object.assign(p, {
     sceneId: "shrine_now",
@@ -293,11 +294,11 @@ t("台本: 最初から社の実まで通る", () => {
   assert.equal(has("home_now", "father"), false);
   run("sayo");
   assert.equal(s.flags.sayo, undefined); // 紐が無いと仲間にならない
-  assert.equal(nearExit(SCENES.hill_now, s.flags, 1420), null);
+  assert.equal(nearExit(SCENES.hill_now, s.flags, 1856), null);
   run("cord");
   run("sayo");
   assert.deepEqual(s.party, ["nagi", "sayo"]);
-  assert.equal(nearExit(SCENES.hill_now, s.flags, 1420).to, "hillcellar_now");
+  assert.equal(nearExit(SCENES.hill_now, s.flags, 1856).to, "hillcellar_now");
   assert.equal(has("hillcellar_now", "gate"), false);
   run("watch");
   run("gate");
@@ -321,14 +322,14 @@ t("台本: 最初から社の実まで通る", () => {
 
 t("場面の小物", () => {
   const sc = SCENES.home_now;
-  assert.equal(nearObj(sc, {}, 1120), null); // 紐は gone まで出ない
-  assert.equal(nearObj(sc, { gone: true }, 1120).id, "hook");
+  assert.equal(nearObj(sc, {}, 1076), null); // 紐は gone まで出ない
+  assert.equal(nearObj(sc, { gone: true }, 1076).id, "hook");
   assert.deepEqual(clampToBand(sc, -100, 0), { x: 40, y: sc.band[0] });
   assert.deepEqual(clampToBand(sc, 99999, 9999), {
     x: sc.width - 40,
     y: sc.band[1],
   });
-  assert.equal(nearExit(sc, {}, 1210).to, "map");
+  assert.equal(nearExit(sc, {}, 1290).to, "map");
 });
 
 t('全体図: 道を探して歩く（橋を回る）', () => {
@@ -737,10 +738,10 @@ t("隠し武器: 最初の武器を過去に預けると手もとから消え、
   assert.equal(s.heroes.nagi.weapon, "hakuto0");
   run("keep_sword");
   assert.equal(s.heroes.nagi.weapon, "hakuto3"); // 代わりに、持っている中でいちばん強い物
-  assert.equal(nearObj(SCENES.port_now, s.flags, 330, 1).id, "claim_sword");
+  assert.equal(nearObj(SCENES.port_now, s.flags, 120, 1).id, "claim_sword");
   run("claim_sword");
   assert.equal(s.items.hakuto4, 1);
-  assert.equal(nearObj(SCENES.port_now, s.flags, 330, 1), null);
+  assert.equal(nearObj(SCENES.port_now, s.flags, 120, 1), null);
   equipBest(s);
   assert.equal(s.heroes.nagi.weapon, "hakuto4");
   // 条件がそろうまで、棚は出ない
