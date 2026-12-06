@@ -143,6 +143,53 @@ export const FOES = {
     burst: "錠おろし",
     allMul: 1.4,
   },
+  // ---- 5章：磐座の峰 ----
+  // 飛ぶ石くれの群れ。当たると、こちらのゲージが戻される
+  tsubute: {
+    name: "ツブテ",
+    hp: 1600,
+    atk: 66,
+    def: 18,
+    spd: 1.6,
+    kind: "hami",
+    color: "#9a9488",
+    exp: 210,
+    gold: 120,
+    pattern: ["hit", "hit", "ebb"],
+  },
+  // 塔の根石をかじる獣。固く、溜めて噛む
+  nekui: {
+    name: "ネクイ",
+    hp: 2100,
+    atk: 76,
+    def: 55,
+    spd: 0.85,
+    kind: "hami",
+    color: "#5a5248",
+    exp: 260,
+    gold: 150,
+    pattern: ["hit", "charge"],
+    chargeMul: 1.5,
+    burst: "根石かじり",
+  },
+  // 5章の主。火を抱いていた芯の石に、崩れた塔の石が寄り集まった
+  kuzurenushi: {
+    name: "クズレヌシ",
+    hp: 7600,
+    atk: 98,
+    def: 44,
+    spd: 1.0,
+    kind: "hami",
+    color: "#7a7468",
+    exp: 2800,
+    gold: 1600,
+    big: true,
+    all: "石ふらし",
+    pattern: ["hit", "all", "hit", "pin", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "塔だおし",
+    allMul: 1.3,
+  },
   // ---- 4章：逆潮諸島 ----
   // 湯気のかたまり。刀と槌の「たたかう」が半分すり抜ける
   yugehami: {
@@ -455,6 +502,11 @@ export const BATTLES = {
   chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
   chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
+  // 5章：磐座の峰
+  tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
+  tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
+  iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },
+  kuzurenushi: { rec: 19, foes: ["kuzurenushi"] },
   // 4章：逆潮諸島
   kako_steam: { rec: 14, foes: ["yugehami", "yugehami", "yugehami"] },
   kako_rock: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },

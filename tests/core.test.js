@@ -1760,3 +1760,91 @@ t("4章: 逆潮の浜→長に止められる→300年前で石垣→現在が�
   assert.equal(sea.here, "saka");
   assert.ok(sea.go("iwa"));
 });
+
+t("5章: 磐座の里→頭は口をきかない→150年前で印を彫る→現在が変わる→塔のいただき→20年前の夜→三の輪と紐→頭の一言まで通る", async () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  const exits = (sceneId) => (SCENES[sceneId].exits || []).filter((e) => test(e.when, s.flags)).map((e) => e.to);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "t_end", "k_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi"]) join(s, id);
+  s.visited = ["now", "oya", "sail", "past", "dusk"];
+  // 内海の図から磐座へ着ける
+  const { createSea } = await import("../src/sea.js");
+  s.mode = "scene";
+  s.sceneId = "saka_now";
+  s.era = "now";
+  const sea0 = createSea(s);
+  assert.ok(sea0.go("iwa"));
+  s.sceneId = "iwa_now";
+  assert.equal(enterEvent(SCENES.iwa_now, s.flags), "i_arrive");
+  run("i_arrive");
+  assert.equal(enterEvent(SCENES.iwa_now, s.flags), null);
+  assert.equal(see("iwa_now", "hakari"), true);
+  run("i_kashira");
+  run("i_tagane");
+  run("i_hakari");
+  run("i_hakari");
+  assert.ok(s.flags.i_kashira && s.flags.i_tagane && s.flags.i_hakari);
+  assert.deepEqual(exits("iwa_now"), []); // 道は石で埋まっている
+  // 里からは150年前へ渡れる。300年前と20年前へは渡れない
+  assert.deepEqual(canSwitch(s, "sail"), { ok: true });
+  assert.equal(canSwitch(s, "past").ok, false);
+  assert.equal(canSwitch(s, "oya").ok, false);
+  switchEra(s, "sail");
+  assert.equal(s.sceneId, "iwa_sail");
+  assert.equal(enterEvent(SCENES.iwa_sail, s.flags), "i_sail");
+  run("i_sail");
+  run("i_touryou"); // スミに聞く前は、棟梁は相手にしない
+  assert.ok(!s.flags.i_touryou);
+  run("i_sumi");
+  run("i_sumi"); // 棟梁が折れる前は、彫れない
+  assert.ok(!s.flags.i_shirushi);
+  run("i_touryou");
+  assert.ok(s.flags.i_root);
+  run("i_touryou");
+  run("i_sumi");
+  assert.ok(s.flags.i_shirushi);
+  run("i_sumi");
+  run("i_touryou");
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "iwa_now");
+  assert.deepEqual(exits("iwa_now"), ["tou_now"]);
+  run("i_kashira");
+  assert.ok(s.flags.i_kashira2);
+  run("i_kashira");
+  run("i_tagane");
+  s.sceneId = "tou_now";
+  run("i_tou");
+  assert.ok(s.flags.i_tou);
+  assert.deepEqual(canSwitch(s, "oya"), { ok: true });
+  switchEra(s, "oya");
+  assert.equal(s.sceneId, "tou_oya");
+  const cords = s.items.cord || 0;
+  run("i_night");
+  assert.ok(s.flags.i_night && s.flags.i_ring && s.flags.i_end);
+  assert.equal((s.items.cord || 0) - cords, 1); // ガンジの予備の紐
+  assert.equal(s.sceneId, "iwa_now");
+  assert.equal(s.era, "now");
+  run("i_night");
+  run("i_kashira");
+  run("i_tagane");
+  run("i_hakari");
+  s.sceneId = "tou_now";
+  run("i_tou");
+  // 内海の図：磐座に着ける。涸れ海は見えるが着けない
+  s.sceneId = "iwa_now";
+  const sea = createSea(s);
+  assert.equal(sea.here, "iwa");
+  assert.ok(sea.go("kare"));
+});

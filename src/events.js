@@ -6,9 +6,10 @@ import { restAll, equipBest, gainExp, expNeed } from "./data/rpg.js";
 import { SEA_DEST as DEST2, SEA_PORTS as PORTS2 } from "./data/ch2.js";
 import { CH3_SEA_DEST, CH3_SEA_PORTS } from "./data/ch3.js";
 import { CH4_SEA_DEST, CH4_SEA_PORTS } from "./data/ch4.js";
+import { CH5_SEA_DEST, CH5_SEA_PORTS } from "./data/ch5.js";
 
-const SEA_DEST = { ...DEST2, ...CH3_SEA_DEST, ...CH4_SEA_DEST };
-const NO_LAND = PORTS2.concat(CH3_SEA_PORTS, CH4_SEA_PORTS).filter((p) => p.land === false).map((p) => p.id);
+const SEA_DEST = { ...DEST2, ...CH3_SEA_DEST, ...CH4_SEA_DEST, ...CH5_SEA_DEST };
+const NO_LAND = PORTS2.concat(CH3_SEA_PORTS, CH4_SEA_PORTS, CH5_SEA_PORTS).filter((p) => p.land === false).map((p) => p.id);
 
 // セリフを1字ずつ出す。句読点で息をつぐ
 const CHAR_MS = 42;

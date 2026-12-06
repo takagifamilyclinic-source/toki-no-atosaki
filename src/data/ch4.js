@@ -218,21 +218,10 @@ export const CH4_PLACES = [
 
 export const CH4_SEA_AT = { saka_now: "saka" };
 export const CH4_SEA_PORTS = [
-  { id: "iwa", name: "磐座の峰", x: 900, y: 120, when: "k_end", land: false },
+  { id: "iwa", name: "磐座の峰", x: 900, y: 120, when: "k_end" },
 ];
 export const CH4_SEA_DEST = {
   saka: [["goto", "saka_now", 330]],
-  iwa: [
-    [
-      "say",
-      "",
-      "東北の水平線に、段々に削られた山が見えてきた。岩肌が、朝日に白く光っている。",
-    ],
-    ["say", G, "……磐座だ。20年、帰っていない。"],
-    ["say", "てびき", "5章は準備中。磐座の峰には、まだ上がれない。"],
-    ["sea"],
-    ["seago"],
-  ],
 };
 
 // ---- 島の長 ----

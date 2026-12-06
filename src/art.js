@@ -1,6 +1,9 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 export const HAVE = [
+  "bg_iwa_now",
+  "bg_iwa_now_ok",
+  "bg_iwa_sail",
   "bg_saka_now",
   "bg_saka_now_dan",
   "bg_saka_past",
