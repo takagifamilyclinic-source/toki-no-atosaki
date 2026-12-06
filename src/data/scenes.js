@@ -16,6 +16,8 @@ export const SCENES = {
     footY: 644,
     entryX: 1080,
     title: "ナギの家",
+    // 紐と父の刀を持ち出したあとは、掛け釘だけの壁の絵にする
+    bgAlt: [{ when: "cord", name: "home_now_taken" }],
     props: [
       { t: "room" },
       { t: "table", x: 520 },

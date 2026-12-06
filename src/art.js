@@ -92,6 +92,7 @@ export const HAVE = [
   "walk_hayase",
   "walk_ganji",
   "walk_migiwa",
+  "bg_home_now_taken",
 ];
 
 export const ART = {};
