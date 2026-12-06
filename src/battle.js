@@ -12,65 +12,36 @@ import {
 export const HEROES = HERO_BASE;
 
 export const FOES = {
-  sunahami: {
-    name: "スナハミ",
-    hp: 60,
-    atk: 12,
-    def: 2,
-    spd: 0.9,
-    kind: "hami",
-    color: "#6a4c8c",
-    exp: 8,
-    gold: 10,
-  },
-  yuhami: {
-    name: "ユウハミ",
-    hp: 130,
-    atk: 19,
-    def: 5,
-    spd: 0.85,
-    kind: "hami",
-    color: "#a2567a",
-    exp: 22,
-    gold: 24,
-  },
-  shinhami: {
-    name: "シンハミ",
-    hp: 1500,
-    atk: 60,
-    def: 20,
-    spd: 0.95,
-    kind: "hami",
-    color: "#c0473f",
-    exp: 260,
-    gold: 300,
-    big: true,
-    all: "大口",
-  },
-  scout: {
-    name: "鯱党の斥候",
-    hp: 110,
-    atk: 16,
-    def: 4,
-    spd: 1.0,
-    kind: "human",
-    color: "#8a3b34",
-    exp: 16,
-    gold: 20,
-  },
-  kogashira: {
-    name: "鯱党の小頭",
-    hp: 760,
-    atk: 48,
-    def: 16,
-    spd: 1.0,
-    kind: "human",
-    color: "#5a2b4a",
-    exp: 120,
-    gold: 150,
-    big: true,
-    all: "なぎ払い",
-  },
+  // ---- ハミ（しぶき半減） ----
+  sunahami: { name: "スナハミ", hp: 60, atk: 16, def: 2, spd: 0.9, kind: "hami", color: "#6a4c8c", exp: 8, gold: 10 },
+  // 速い。体力のいちばん低い仲間を狙う
+  kagehami: { name: "カゲハミ", hp: 95, atk: 38, def: 1, spd: 1.5, kind: "hami", color: "#2c2a3a", exp: 18, gold: 16, aim: "lowHp" },
+  // 殻が硬い。軽い手は弾かれる。重い一撃・2人技・火薬玉・守りを通す技が効く
+  fujihami: { name: "フジハミ", hp: 130, atk: 40, def: 44, spd: 0.7, kind: "hami", color: "#7d8a86", exp: 22, gold: 20 },
+  // 3手に1度、仲間1人の攻めを下げる
+  yuhami: { name: "ユウハミ", hp: 160, atk: 30, def: 5, spd: 0.85, kind: "hami", color: "#a2567a", exp: 22, gold: 24, pattern: ["hit", "hit", "weaken"] },
+  // 呼び手。傷ついた味方の敵を癒やす
+  yobihami: { name: "ヨビハミ", hp: 80, atk: 10, def: 3, spd: 1.2, kind: "hami", color: "#d9d4e6", exp: 24, gold: 26, heals: 100 },
+  // 溜める。「大口を開けた」の次の手が特大の一撃
+  tsubohami: { name: "ツボハミ", hp: 140, atk: 28, def: 8, spd: 0.7, kind: "hami", color: "#5d4a6e", exp: 40, gold: 44, pattern: ["hit", "charge"], chargeMul: 3, burst: "丸呑み" },
+  shinhami: { name: "シンハミ", hp: 1500, atk: 70, def: 20, spd: 0.95, kind: "hami", color: "#c0473f", exp: 260, gold: 300, big: true, all: "大口", pattern: ["hit", "hit", "all", "hit", "charge"], chargeMul: 2.5, burst: "ひと呑み" },
+  // ---- 鯱党（しぶき1.5倍） ----
+  scout: { name: "鯱党の斥候", hp: 160, atk: 42, def: 4, spd: 1.0, kind: "human", color: "#8a3b34", exp: 16, gold: 20 },
+  // 守りのいちばん低い仲間を狙う
+  yumimochi: { name: "鯱党の弓持ち", hp: 80, atk: 38, def: 3, spd: 1.1, kind: "human", color: "#9a5a3c", exp: 22, gold: 24, aim: "lowDef" },
+  // 立っているあいだ、味方の敵への単体攻撃を代わりに受ける
+  tatemochi: { name: "鯱党の盾持ち", hp: 240, atk: 22, def: 38, spd: 0.75, kind: "human", color: "#6e5a3a", exp: 34, gold: 32, cover: true },
+  // 動くたびに、味方の敵の攻めと速さを上げる
+  kosyu: { name: "鯱党の鼓手", hp: 120, atk: 12, def: 14, spd: 1.2, kind: "human", color: "#b0503a", exp: 30, gold: 34, drum: { atk: 0.2, spd: 0.1, maxAtk: 2.2, maxSpd: 1.8 } },
+  kogashira: { name: "鯱党の小頭", hp: 800, atk: 60, def: 20, spd: 1.0, kind: "human", color: "#5a2b4a", exp: 120, gold: 150, big: true, all: "なぎ払い", pattern: ["hit", "hit", "all"] },
+  // ---- 獣（相性なし） ----
+  isogani: { name: "イソガニ", hp: 180, atk: 46, def: 42, spd: 0.8, kind: "beast", color: "#7a6f66", exp: 30, gold: 24 },
+  // 飛ぶ。刀と槌の「たたかう」は半分外れる
+  arashidori: { name: "アラシドリ", hp: 170, atk: 36, def: 3, spd: 1.4, kind: "beast", color: "#8d95a3", exp: 28, gold: 24, fly: 0.5 },
+  // とげ。刀と槌の「たたかう」で打つと、打った人が傷を負う
+  togeuo: { name: "トゲウオ", hp: 180, atk: 44, def: 26, spd: 0.9, kind: "beast", color: "#c9a04e", exp: 30, gold: 26, thorn: 16 },
+  // よどみ。2手に1度、仲間のゲージの進みを遅らせる
+  yodomi: { name: "ヨドミ", hp: 300, atk: 44, def: 26, spd: 1.0, kind: "hami", color: "#8b8f98", exp: 46, gold: 36, pattern: ["hit", "mist"] },
 };
 
 // コボレビ：常火からこぼれた火のかけら。硬く、すばしこく、すぐ逃げる。倒せば経験が多い
@@ -88,17 +59,37 @@ FOES.koborebi = {
   flee: 3, // 3回動いたら、次に逃げる
 };
 
+// くせの強さ
+const WEAK_MUL = 0.6; // 攻めを下げられた仲間の攻めの倍率
+const WEAK_TURNS = 2; // 何手で戻るか
+const MIST_MS = 4000; // よどみが続く長さ
+const MIST_RATE = 0.5; // よどみの中のゲージの進み
+export const CHARGE_TEXT = "大口を開けた";
+
+// rec＝推奨Lv（画面で相手の札と戦闘開始時に見せる）
 export const BATTLES = {
-  cellar: { foes: ["sunahami", "sunahami"] },
-  scouts: { foes: ["scout", "scout", "scout"] },
+  cellar: { rec: 1, foes: ["sunahami", "sunahami"] },
+  scouts: { rec: 2, foes: ["scout", "scout", "scout"] },
   // くり返し戦える相手（場面に見えている敵）
-  hami_small: { foes: ["sunahami", "sunahami"], rare: { key: "koborebi", rate: 0.12 } },
-  hami_pack: { foes: ["sunahami", "yuhami", "sunahami"], rare: { key: "koborebi", rate: 0.15 } },
-  kobore: { foes: ["koborebi"] },
-  shachi_beach: { foes: ["scout", "scout"] },
+  hami_small: { rec: 1, foes: ["sunahami", "sunahami"], rare: { key: "koborebi", rate: 0.12 } },
+  cellar_shell: { rec: 2, foes: ["fujihami", "sunahami", "sunahami"], rare: { key: "koborebi", rate: 0.12 } },
+  cellar_shadow: { rec: 3, foes: ["kagehami", "kagehami", "sunahami"], rare: { key: "koborebi", rate: 0.12 } },
+  cellar_jar: { rec: 4, foes: ["tsubohami", "kagehami", "kagehami"] },
+  hami_pack: { rec: 1, foes: ["sunahami", "yuhami", "sunahami"], rare: { key: "koborebi", rate: 0.15 } },
+  // 呼び手は真ん中（先頭から殴るだけだと、癒やされ続ける）
+  hami_call: { rec: 5, foes: ["yuhami", "yobihami", "yuhami"] },
+  kobore: { rec: 1, foes: ["koborebi"] },
+  shachi_beach: { rec: 1, foes: ["scout", "scout"] },
+  raid_shield: { rec: 4, foes: ["tatemochi", "yumimochi", "scout"] },
+  raid_drum: { rec: 5, foes: ["kosyu", "tatemochi", "scout"] },
+  iso_crab: { rec: 3, foes: ["isogani", "isogani"] },
+  iso_bird: { rec: 4, foes: ["arashidori", "arashidori", "isogani"] },
+  sea_toge: { rec: 4, foes: ["togeuo", "togeuo", "togeuo"] },
+  sea_mix: { rec: 4, foes: ["togeuo", "arashidori", "arashidori"] },
+  dusk_yodomi: { rec: 6, foes: ["yodomi", "yodomi", "kagehami"] },
   // 腕だめし（強い相手。勝つと良い物が手に入る）
-  kogashira: { foes: ["scout", "kogashira", "scout"] },
-  nushi: { foes: ["yuhami", "shinhami", "yuhami"] },
+  kogashira: { rec: 5, foes: ["scout", "kogashira", "scout"] },
+  nushi: { rec: 7, foes: ["yuhami", "shinhami", "yuhami"] },
 };
 
 // 型の相性：しぶきは人に強く、ハミに弱い
@@ -157,6 +148,8 @@ export function createBattle(
         techs: techsOf(id, st.lv),
         gauge: 0,
         guard: 0,
+        atkDown: 0, // 攻めを下げられている残りの手数
+        slowT: 0, // よどみでゲージが遅い残りの時間（ミリ秒）
       };
     });
   // まれに、経験の多い相手が混じる（3体のときは最後の1体と入れ替わる）
@@ -173,7 +166,10 @@ export function createBattle(
     gauge: 0,
     miss: false,
     atkMul: 1,
+    spdMul: 1,
     hurtMul: 1,
+    charging: false,
+    cover: !!FOES[key].cover,
   }));
   return {
     id: battleId,
@@ -206,7 +202,7 @@ function vary(b) {
   return 0.9 + 0.2 * b.rng();
 }
 
-function hitFoe(b, index, power, type, pierce = false) {
+function hitFoe(b, index, power, type, pierce = false, covered = false) {
   const f = b.foes[index];
   if (!f || f.hp <= 0) return;
   const res = (RESIST[f.kind] && RESIST[f.kind][type]) || 1;
@@ -224,6 +220,7 @@ function hitFoe(b, index, power, type, pierce = false) {
     amount,
     weak: res > 1,
     dull: res < 1,
+    covered,
   });
 }
 
@@ -239,6 +236,27 @@ function healAll(b, rate, revive = false) {
     h.hp += amount;
     b.events.push({ kind: "heal", side: "hero", index: i, amount });
   });
+}
+
+// 仲間ひとりを打つ
+function strikeHero(b, f, h, mul, half) {
+  const index = b.heroes.indexOf(h);
+  let amount = Math.max(1, Math.round(f.atk * mul * f.atkMul * vary(b) - h.def / 2));
+  if (half) amount = Math.max(1, Math.round(amount / 2));
+  h.hp = Math.max(0, h.hp - amount);
+  if (h.hp === 0) {
+    h.gauge = 0;
+    h.guard = 0;
+  }
+  b.events.push({ kind: "hit", side: "hero", index, amount, by: b.foes.indexOf(f) });
+}
+
+// 誰を狙うか。仁王立ちの人がいればその人。くせのある相手は弱いところを突く
+function aimAt(b, f, targets) {
+  const least = (key) => targets.reduce((a, h) => (h[key] < a[key] ? h : a), targets[0]);
+  if (f.aim === "lowHp") return least("hp");
+  if (f.aim === "lowDef") return least("def");
+  return targets[Math.min(targets.length - 1, Math.floor(b.rng() * targets.length))];
 }
 
 function foeTurn(b, f) {
@@ -257,26 +275,60 @@ function foeTurn(b, f) {
   }
   const targets = alive(b.heroes);
   if (!targets.length) return;
-  const wall = targets.find((h) => h.guard > 0);
-  const h =
-    wall ||
-    targets[Math.min(targets.length - 1, Math.floor(b.rng() * targets.length))];
-  const index = b.heroes.indexOf(h);
-  // 大きな相手は、3手に1度、味方ぜんぶを打つ
   f.turns = (f.turns || 0) + 1;
-  if (f.all && f.turns % 3 === 0 && !f.miss) {
-    b.events.push({ kind: "name", text: f.all });
-    for (const t of targets) {
-      const i = b.heroes.indexOf(t);
-      let dmg = Math.max(1, Math.round(f.atk * 0.75 * f.atkMul * vary(b) - t.def / 2));
-      if (t.guard > 0) dmg = Math.max(1, Math.round(dmg / 2));
-      t.hp = Math.max(0, t.hp - dmg);
-      if (t.hp === 0) {
-        t.gauge = 0;
-        t.guard = 0;
-      }
-      b.events.push({ kind: "hit", side: "hero", index: i, amount: dmg, by: b.foes.indexOf(f) });
+  const mates = b.foes.filter((x) => x !== f && x.hp > 0);
+  // 鼓手：味方の敵がいるあいだは太鼓だけ叩く。攻めと速さを少しずつ上げる
+  if (f.drum && mates.length) {
+    b.events.push({ kind: "name", text: "攻め太鼓" });
+    for (const x of mates) {
+      x.atkMul = Math.max(x.atkMul, Math.min(f.drum.maxAtk, x.atkMul + f.drum.atk));
+      x.spdMul = Math.max(x.spdMul, Math.min(f.drum.maxSpd, x.spdMul + f.drum.spd));
     }
+    return;
+  }
+  // 呼び手：いちばん傷の深い味方の敵を癒やす
+  if (f.heals) {
+    const worst = mates.reduce((a, x) => (x.maxHp - x.hp > (a ? a.maxHp - a.hp : 0) ? x : a), null);
+    if (worst) {
+      const amount = Math.min(worst.maxHp - worst.hp, f.heals);
+      worst.hp += amount;
+      b.events.push({ kind: "name", text: "呼び灯" });
+      b.events.push({ kind: "heal", side: "foe", index: b.foes.indexOf(worst), amount });
+      return;
+    }
+  }
+  const wall = targets.find((h) => h.guard > 0);
+  const h = wall || aimAt(b, f, targets);
+  const index = b.heroes.indexOf(h);
+  // 溜めた次の手：特大の一撃。目くらましで外れ、仁王立ちで半分
+  if (f.charging) {
+    f.charging = false;
+    if (wall) wall.guard -= 1;
+    if (f.miss) {
+      f.miss = false;
+      b.events.push({ kind: "miss", side: "hero", index });
+      return;
+    }
+    b.events.push({ kind: "name", text: f.burst || "特大の一撃" });
+    strikeHero(b, f, h, f.chargeMul || 3, !!wall);
+    return;
+  }
+  // 決まった順で手を変える（大きな相手は、3手に1度、味方ぜんぶを打つ）
+  f.step = (f.step || 0) + 1;
+  const step = f.pattern ? f.pattern[(f.step - 1) % f.pattern.length] : "hit";
+  if (step === "all" && !f.miss) {
+    b.events.push({ kind: "name", text: f.all || "なぎ払い" });
+    for (const t of targets) strikeHero(b, f, t, 0.75, t.guard > 0);
+    return;
+  }
+  if (step === "charge") {
+    f.charging = true;
+    b.events.push({ kind: "name", text: CHARGE_TEXT });
+    return;
+  }
+  if (step === "mist") {
+    b.events.push({ kind: "name", text: "よどみ" });
+    for (const t of targets) t.slowT = MIST_MS;
     return;
   }
   if (wall) wall.guard -= 1;
@@ -285,29 +337,25 @@ function foeTurn(b, f) {
     b.events.push({ kind: "miss", side: "hero", index });
     return;
   }
-  let amount = Math.max(1, Math.round(f.atk * f.atkMul * vary(b) - h.def / 2));
-  if (wall) amount = Math.max(1, Math.round(amount / 2));
-  h.hp = Math.max(0, h.hp - amount);
-  if (h.hp === 0) {
-    h.gauge = 0;
-    h.guard = 0;
+  if (step === "weaken") {
+    b.events.push({ kind: "name", text: "力を吸う" });
+    strikeHero(b, f, h, 0.6, !!wall);
+    if (h.hp > 0) h.atkDown = WEAK_TURNS;
+    return;
   }
-  b.events.push({
-    kind: "hit",
-    side: "hero",
-    index,
-    amount,
-    by: b.foes.indexOf(f),
-  });
+  strikeHero(b, f, h, 1, !!wall);
 }
 
 export function tick(b, dtMs) {
   if (b.result) return;
   if (!b.active) {
-    for (const u of alive(b.heroes))
-      u.gauge = Math.min(100, u.gauge + (u.spd * b.haste * dtMs * 100) / FILL_MS);
+    for (const u of alive(b.heroes)) {
+      const rate = u.slowT > 0 ? MIST_RATE : 1;
+      u.gauge = Math.min(100, u.gauge + (u.spd * b.haste * rate * dtMs * 100) / FILL_MS);
+      if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dtMs);
+    }
     for (const f of alive(b.foes)) {
-      f.gauge = Math.min(100, f.gauge + (f.spd * dtMs * 100) / FILL_MS);
+      f.gauge = Math.min(100, f.gauge + (f.spd * f.spdMul * dtMs * 100) / FILL_MS);
       if (f.gauge >= 100) {
         foeTurn(b, f);
         judge(b);
@@ -379,17 +427,30 @@ export function commands(b) {
   };
 }
 
+// いまの攻め（攻めを下げられているあいだは弱い）
+function pow(h) {
+  return h.atk * (h.atkDown > 0 ? WEAK_MUL : 1);
+}
+
+// 盾持ちが立っているあいだ、ほかの敵への単体攻撃は盾持ちが受ける
+function coverOf(b, index) {
+  const f = b.foes[index];
+  if (!f || f.cover) return { index, covered: false };
+  const c = b.foes.findIndex((x) => x.hp > 0 && x.cover);
+  return c >= 0 ? { index: c, covered: true } : { index, covered: false };
+}
+
 function useTech(b, me, t, target) {
   const e = t.eff;
   me.tp -= t.tp;
   b.events.push({ kind: "name", text: t.name });
   const firstFoe = b.foes.findIndex((f) => f.hp > 0);
   if (e.one) {
-    const j = b.foes[target] && b.foes[target].hp > 0 ? target : firstFoe;
-    hitFoe(b, j, me.atk * e.one, e.type, !!e.pierce);
-    if (e.blind && b.foes[j]) b.foes[j].miss = true;
+    const j = coverOf(b, b.foes[target] && b.foes[target].hp > 0 ? target : firstFoe);
+    hitFoe(b, j.index, pow(me) * e.one, e.type, !!e.pierce, j.covered);
+    if (e.blind && b.foes[j.index]) b.foes[j.index].miss = true;
   }
-  if (e.all) hitAllFoes(b, me.atk * e.all, e.type);
+  if (e.all) hitAllFoes(b, pow(me) * e.all, e.type);
   if (e.slow) for (const f of b.foes) f.gauge = Math.max(0, f.gauge - e.slow);
   if (e.reset) for (const f of b.foes) f.gauge = 0;
   if (e.atkDown)
@@ -465,11 +526,12 @@ export function act(b, cmd) {
   }
   for (const h of b.heroes) h.hold = false;
   if (cmd.type === "trio" && c.trio) {
-    const power = b.heroes.reduce((n, h) => n + h.atk, 0) * 1.5;
+    const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5;
     b.events.push({ kind: "name", text: TRIO_NAME });
     hitAllFoes(b, power, "all");
     for (const f of b.foes) f.gauge = 0;
     for (const h of b.heroes) h.gauge = 0;
+    for (const h of b.heroes) if (h !== me && h.atkDown > 0) h.atkDown -= 1;
     b.tide = 0;
   } else if (
     cmd.type === "duo" &&
@@ -477,7 +539,7 @@ export function act(b, cmd) {
   ) {
     const mate = b.heroes.find((h) => h.id === cmd.partner);
     const key = duoKey(me.id, mate.id);
-    const sum = me.atk + mate.atk;
+    const sum = pow(me) + pow(mate);
     b.events.push({ kind: "name", text: DUO[key].name });
     if (key === "hiki+michi") {
       hitAllFoes(b, sum * 0.9, "all");
@@ -490,6 +552,7 @@ export function act(b, cmd) {
       for (const f of b.foes) f.miss = true;
     }
     mate.gauge = 0;
+    if (mate.atkDown > 0) mate.atkDown -= 1;
     b.tide = Math.min(100, b.tide + TIDE.duo);
   } else if (cmd.type === "tech") {
     const t = me.techs.find((x) => x.id === cmd.id) || me.techs[0];
@@ -499,11 +562,25 @@ export function act(b, cmd) {
   } else if (cmd.type === "item") {
     if (!useItemInBattle(b, cmd.key, cmd.target)) return false;
   } else {
-    const t =
-      b.foes[cmd.target] && b.foes[cmd.target].hp > 0 ? cmd.target : firstFoe;
-    hitFoe(b, t, me.atk, "plain");
+    const j = coverOf(b, b.foes[cmd.target] && b.foes[cmd.target].hp > 0 ? cmd.target : firstFoe);
+    const f = b.foes[j.index];
+    // 弓は飛ぶ相手にも届き、とげにも触れない。刀と槌は、そうはいかない
+    const near = HEROES[me.id].arm !== "弓";
+    if (f && f.fly && near && b.rng() < f.fly) {
+      b.events.push({ kind: "miss", side: "foe", index: j.index });
+    } else {
+      hitFoe(b, j.index, pow(me), "plain", false, j.covered);
+      if (f && f.thorn && near) {
+        const amount = Math.min(me.hp - 1, f.thorn); // とげでは倒れない
+        if (amount > 0) {
+          me.hp -= amount;
+          b.events.push({ kind: "hit", side: "hero", index: b.heroes.indexOf(me), amount, by: j.index, thorn: true });
+        }
+      }
+    }
     b.tide = Math.min(100, b.tide + TIDE.attack);
   }
+  if (me.atkDown > 0) me.atkDown -= 1;
   me.gauge = 0;
   b.active = null;
   judge(b);

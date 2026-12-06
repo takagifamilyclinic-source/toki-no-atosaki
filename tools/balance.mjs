@@ -1,0 +1,302 @@
+// 戦いの難しさの試算。 node tools/balance.mjs で表を出す（ node tools/balance.mjs 50 で各50回 ）。
+// 決まりは docs/2026-12-06-敵と遭遇-設計.md の1章：
+//   力押し@推奨Lv 7割以上 ／ 力押し@推奨Lv−2 3割以下（雑魚・筋は5割以下） ／ 役割@推奨Lv−2 7割以上
+import { pathToFileURL } from "node:url";
+import {
+  createBattle,
+  tick,
+  commands,
+  act,
+  BATTLES,
+  FOES,
+} from "../src/battle.js";
+import { newHero, statsOf, equipBest } from "../src/data/rpg.js";
+
+export const PARTY = ["nagi", "sayo", "hayase"];
+export const BAG = { hoshiuo: 5, shioame: 3, kitsuke: 1, kayaku: 2, kemuri: 1 };
+
+// 戦いの種類（目安の厳しさを決める）。設計書3章の表と同じ
+export const KIND = {
+  cellar: "筋",
+  hami_small: "雑魚",
+  cellar_shell: "雑魚",
+  cellar_shadow: "雑魚",
+  cellar_jar: "強め",
+  nushi: "腕だめし",
+  scouts: "筋",
+  shachi_beach: "雑魚",
+  raid_shield: "雑魚",
+  raid_drum: "強め",
+  kogashira: "腕だめし",
+  iso_crab: "雑魚",
+  iso_bird: "雑魚",
+  hami_pack: "雑魚",
+  hami_call: "強め",
+  sea_toge: "雑魚",
+  sea_mix: "雑魚",
+  dusk_yodomi: "雑魚",
+};
+
+export const seeded =
+  (seed = 1) =>
+  () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+// その時点で店で買える装備
+export function gearFor(rec) {
+  if (rec >= 5) return ["hakuto2", "yumi2", "tsuchi2", "yoroi2", "yoroi3"];
+  if (rec >= 3) return ["hakuto1", "yumi1", "tsuchi1", "yoroi1"];
+  return [];
+}
+
+// Lv と装備をそろえた3人（全快）
+export function makeParty(lv, rec) {
+  const s = { party: PARTY.slice(), heroes: {}, items: {}, flags: {} };
+  for (const id of PARTY) {
+    s.heroes[id] = newHero(id);
+    s.heroes[id].lv = Math.max(1, lv);
+  }
+  for (const k of gearFor(rec)) s.items[k] = 1;
+  equipBest(s);
+  for (const id of PARTY) {
+    const m = statsOf(id, s.heroes[id]);
+    s.heroes[id].hp = m.maxHp;
+    s.heroes[id].tp = m.maxTp;
+  }
+  return s.heroes;
+}
+
+const ratio = (h) => h.hp / h.maxHp;
+
+function view(b) {
+  const c = commands(b);
+  const me = b.heroes.find((h) => h.id === b.active);
+  const live = b.heroes.filter((h) => h.hp > 0);
+  return {
+    c,
+    me,
+    live,
+    down: b.heroes.find((h) => h.hp <= 0),
+    worst: live.reduce((a, h) => (ratio(h) < ratio(a) ? h : a), live[0]),
+    foes: b.foes.map((f, i) => ({ f, i })).filter((x) => x.f.hp > 0),
+    tech: (id) => c.techs.find((t) => t.id === id && t.ok),
+    has: (k) => (b.bag[k] || 0) > 0,
+    at: (h) => b.heroes.indexOf(h),
+  };
+}
+
+// 力押し：たたかう連打（生きている先頭の敵）。体力が減ったら回復の道具か満ち笛だけ
+export function brute(b) {
+  const v = view(b);
+  if (v.down && v.has("kitsuke"))
+    return { type: "item", key: "kitsuke", target: v.at(v.down) };
+  if (ratio(v.worst) < 0.5) {
+    if (v.me.id === "sayo" && v.tech("michibue"))
+      return { type: "tech", id: "michibue" };
+    if (ratio(v.worst) < 0.45 && v.has("hoshiuo"))
+      return { type: "item", key: "hoshiuo", target: v.at(v.worst) };
+  }
+  return { type: "attack", target: v.foes[0].i };
+}
+
+// 役割を組む：くせに合わせて動く
+export function roles(b) {
+  const v = view(b);
+  const { c, me, live, foes } = v;
+  const n = foes.length;
+  const T = (id, target) => ({ type: "tech", id, target });
+  const coverUp = foes.some((x) => x.f.cover);
+  const big = foes.some((x) => x.f.big);
+
+  // 起こす・立て直す
+  if (v.down) {
+    if (me.id === "sayo" && v.tech("omichi")) return T("omichi");
+    if (v.has("kitsuke"))
+      return { type: "item", key: "kitsuke", target: v.at(v.down) };
+  }
+  const low = live.filter((h) => ratio(h) < 0.5).length;
+  if (me.id === "sayo" && low) {
+    if (low >= 2 && v.tech("omichi")) return T("omichi");
+    if (v.tech("michibue")) return T("michibue");
+    if (v.has("shioame"))
+      return { type: "item", key: "shioame", target: v.at(me) };
+  }
+  if (ratio(v.worst) < 0.35 && v.has("hoshiuo"))
+    return { type: "item", key: "hoshiuo", target: v.at(v.worst) };
+
+  // 溜めには、目くらまし・仁王立ち・遅らせ
+  const charger = foes.find((x) => x.f.charging && !x.f.miss);
+  const guarded = live.some((h) => h.guard > 0);
+  if (charger && !guarded) {
+    if (me.id === "sayo" && v.tech("hiya") && !coverUp)
+      return T("hiya", charger.i);
+    if (me.id === "hayase" && v.tech("niodachi")) return T("niodachi");
+    const smoke = c.duo.find((d) => d.name === "潮けむり");
+    if (smoke) return { type: "duo", partner: smoke.partner };
+    if (v.has("kemuri")) return { type: "item", key: "kemuri" };
+    if (me.id === "nagi" && v.tech("hikinami") && charger.f.gauge >= 40)
+      return T("hikinami");
+  }
+
+  if (c.trio) return { type: "trio" };
+
+  // 弱らせてから重い一撃
+  if (
+    me.id === "nagi" &&
+    v.tech("sokobiki") &&
+    (n >= 2 || big) &&
+    foes.some((x) => x.f.atkMul > 0.75)
+  )
+    return T("sokobiki");
+  if (
+    me.id === "hayase" &&
+    v.tech("jinarashi") &&
+    (n >= 2 || big) &&
+    foes.some((x) => x.f.hurtMul < 1.3)
+  )
+    return T("jinarashi");
+  // 火薬玉は守りを無視する。数がいるうちに投げる
+  if (
+    n >= 2 &&
+    v.has("kayaku") &&
+    foes.filter((x) => x.f.hp > 30 && !x.f.hard).length >= 2
+  )
+    return { type: "item", key: "kayaku" };
+
+  // まつ→2人技（敵ぜんぶに届く。盾持ちにも、鳥にも、硬い殻にも効く）
+  if (c.duo.length) {
+    const hurt = live.some((h) => ratio(h) < 0.7);
+    const order = hurt
+      ? ["返し波", "大潮", "潮けむり"]
+      : ["返し波", "潮けむり", "大潮"];
+    const pick = order
+      .map((name) => c.duo.find((d) => d.name === name))
+      .find(Boolean);
+    return { type: "duo", partner: pick.partner };
+  }
+  if (c.wait && live.some((h) => h !== me && h.gauge >= 45 && h.gauge < 100))
+    return { type: "wait" };
+
+  // ひとりで動くとき。先に倒す相手：呼び手 → 鼓手 → 盾持ち → 溜め → 狙い撃ち → 体力の低い順
+  const rank = (f) =>
+    f.heals
+      ? 0
+      : f.drum
+        ? 1
+        : f.cover
+          ? 2
+          : f.pattern && f.pattern.includes("charge")
+            ? 3
+            : f.aim
+              ? 4
+              : 5;
+  const sorted = foes
+    .slice()
+    .sort((a, b2) => rank(a.f) - rank(b2.f) || a.f.hp - b2.f.hp);
+  const tgt = sorted[0];
+  const near = me.id !== "sayo";
+  const unsafe = (x) => near && (x.f.fly || x.f.thorn);
+  const hard = tgt.f.def >= 14;
+  const human = foes.every((x) => x.f.kind !== "hami");
+  if (me.id === "nagi") {
+    if (hard && v.tech("nagibarai")) return T("nagibarai", tgt.i);
+    if (n >= 3 && v.tech("uzumaki")) return T("uzumaki");
+    if ((hard || unsafe(tgt) || tgt.f.hp > me.atk) && v.tech("issen"))
+      return T("issen", tgt.i);
+    if (n >= 2 && v.tech("hikinami") && (unsafe(tgt) || coverUp))
+      return T("hikinami");
+  }
+  if (me.id === "hayase") {
+    if (
+      n >= 2 &&
+      human &&
+      v.tech("shibukiuchi") &&
+      (coverUp || n >= 3 || unsafe(tgt))
+    )
+      return T("shibukiuchi");
+    if ((hard || tgt.f.hp > me.atk * 2) && v.tech("iwakudaki"))
+      return T("iwakudaki", tgt.i);
+    if ((hard || unsafe(tgt) || tgt.f.hp > me.atk) && v.tech("kuiuchi"))
+      return T("kuiuchi", tgt.i);
+  }
+  if (me.id === "sayo") {
+    if (n >= 2 && me.tp >= 21 && v.tech("yanoame")) return T("yanoame");
+    if (me.tp >= 13 && v.tech("hiya") && !coverUp) return T("hiya", tgt.i);
+  }
+  // わざの力が尽きたら潮飴（サヨの分を1つ残す）
+  if (near && me.tp < 5 && (b.bag.shioame || 0) > 1 && (hard || unsafe(tgt)))
+    return { type: "item", key: "shioame", target: v.at(me) };
+  const safe = sorted.find((x) => !unsafe(x));
+  return { type: "attack", target: (unsafe(tgt) && safe ? safe : tgt).i };
+}
+
+// 1戦。勝てば "win"。長引いたら負けに数える
+export function fight(id, lv, policy, seed) {
+  const rec = BATTLES[id].rec;
+  const b = createBattle(PARTY, id, seeded(seed), makeParty(lv, rec), BAG);
+  for (let i = 0; i < 40000 && !b.result; i++) {
+    tick(b, 50);
+    if (!b.active) continue;
+    if (!act(b, policy(b)))
+      act(b, { type: "attack", target: b.foes.findIndex((f) => f.hp > 0) });
+    b.events.length = 0;
+  }
+  return b.result || "lose";
+}
+
+export function rate(id, lv, policy, n = 20) {
+  let win = 0;
+  for (let k = 1; k <= n; k++)
+    if (fight(id, lv, policy, k * 7919 + 13) === "win") win++;
+  return win / n;
+}
+
+function table(n) {
+  const pct = (x) =>
+    x === null ? "  —" : String(Math.round(x * 100)).padStart(3) + "%";
+  const lines = [];
+  lines.push(
+    `各${n}回。装備＝その時点で店で買える物。道具＝干し魚5・潮飴3・気つけ草1・火薬玉2・煙玉1`,
+  );
+  lines.push(
+    "id             種類     推奨  力押し@推奨  力押し@−2  役割@−2   判定",
+  );
+  let bad = 0;
+  for (const id of Object.keys(KIND)) {
+    const rec = BATTLES[id].rec;
+    const lo = Math.max(1, rec - 2);
+    const same = lo === rec; // 推奨Lv1 は、これより下が無い
+    const a = rate(id, rec, brute, n);
+    const bLow = same ? null : rate(id, lo, brute, n);
+    const r = rate(id, lo, roles, n);
+    const cap = KIND[id] === "雑魚" || KIND[id] === "筋" ? 0.5 : 0.3;
+    const ok = a >= 0.7 && r >= 0.7 && (same || bLow <= cap);
+    if (!ok) bad++;
+    const note = same
+      ? "（下のLvなし）"
+      : rec - lo < 2
+        ? `（Lv${lo}で試算）`
+        : "";
+    lines.push(
+      `${id.padEnd(14)} ${KIND[id].padEnd(4, "　")} ${String(rec).padStart(3)}   ${pct(a)}        ${pct(bLow)}       ${pct(r)}     ${ok ? "○" : "×"}${note}`,
+    );
+  }
+  lines.push(bad ? `目安の外：${bad}戦` : "ぜんぶ目安の内");
+  lines.push("");
+  lines.push("敵の数字");
+  lines.push("key          名前            体力  攻め  守り  速さ  経験  お金");
+  for (const [k, f] of Object.entries(FOES))
+    lines.push(
+      `${k.padEnd(12)} ${f.name.padEnd(8, "　")} ${String(f.hp).padStart(5)} ${String(f.atk).padStart(5)} ${String(f.def).padStart(5)} ${String(f.spd).padStart(5)} ${String(f.exp).padStart(5)} ${String(f.gold).padStart(5)}`,
+    );
+  return lines.join("\n");
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  console.log(table(Number(process.argv[2]) || 20));
+}

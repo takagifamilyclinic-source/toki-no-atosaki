@@ -5,11 +5,22 @@ export const HAVE = [
   "hero_sayo",
   "hero_hayase",
   "foe_sunahami",
+  "foe_kagehami",
+  "foe_fujihami",
   "foe_yuhami",
+  "foe_yobihami",
+  "foe_tsubohami",
   "foe_shinhami",
+  "foe_yodomi",
   "foe_koborebi",
   "foe_scout",
+  "foe_yumimochi",
+  "foe_tatemochi",
+  "foe_kosyu",
   "foe_kogashira",
+  "foe_isogani",
+  "foe_arashidori",
+  "foe_togeuo",
 ];
 
 const ART = {};

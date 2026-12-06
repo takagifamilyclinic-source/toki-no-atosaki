@@ -18,6 +18,13 @@ export function walkable(era, flags, x, y) {
   return lands.some((l) => test(l.when, flags) && inPoly(l.poly, x, y));
 }
 
+// 舟の上か（陸ではなく、舟の道の上）
+export function afloat(era, flags, x, y) {
+  const lands = (LAND[era] || []).filter((l) => test(l.when, flags));
+  if (lands.some((l) => !l.sea && inPoly(l.poly, x, y))) return false;
+  return lands.some((l) => l.sea && inPoly(l.poly, x, y));
+}
+
 // 目標へ dist だけ歩く。歩けない所の手前で止まる（軸ごとにすべる）。
 export function stepToward(era, flags, pos, target, dist) {
   let { x, y } = pos;

@@ -39,11 +39,19 @@ const SEABED = [
   [520, 200],
 ];
 
-export const SHAPES = { WEST, EAST, BRIDGE, SEABED };
+// 300年前、小舟で渡る道（浜から磯へ）
+const LANE = [
+  [470, 440],
+  [850, 440],
+  [850, 520],
+  [470, 520],
+];
+
+export const SHAPES = { WEST, EAST, BRIDGE, SEABED, LANE };
 
 export const LAND = {
   now: [{ poly: WEST }, { poly: EAST }, { poly: BRIDGE, when: "pile" }],
-  past: [{ poly: WEST }, { poly: EAST }],
+  past: [{ poly: WEST }, { poly: EAST }, { poly: LANE, when: "boat", sea: true }],
   dusk: [{ poly: WEST }, { poly: EAST }, { poly: SEABED }],
 };
 
@@ -81,5 +89,22 @@ export const PLACES = [
     scene: { now: "shrine_now" },
   },
 ];
+
+PLACES.push({
+  id: "iso",
+  x: 930,
+  y: 500,
+  r: 36,
+  label: { past: "磯" },
+  scene: { past: "iso_past" },
+});
+
+// 海の上にいる敵（時代ごと）
+export const SEA_ROAM = {
+  past: [
+    { id: "sea1", foe: "togeuo", battle: "sea_toge", label: "トゲウオの群れ", x: 590, y: 482, when: "boat" },
+    { id: "sea2", foe: "arashidori", battle: "sea_mix", label: "アラシドリ", x: 730, y: 476, when: "boat" },
+  ],
+};
 
 export const HOME = { x: 160, y: 560 };

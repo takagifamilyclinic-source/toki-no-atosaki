@@ -1,9 +1,11 @@
 import { newState, ERA_NAME } from "./state.js";
 import { saveTo, loadFrom, hasSave } from "./save.js";
 import { SCENES } from "./data/scenes.js";
-import { PLACES, W, H } from "./data/world.js";
+import { PLACES, SEA_ROAM, W, H } from "./data/world.js";
 import { EVENTS } from "./data/script.js";
-import { placeAt, nearestWalkable, findPath } from "./overworld.js";
+import { placeAt, nearestWalkable, findPath, afloat } from "./overworld.js";
+import { spawn, alive, stepScene, stepMap } from "./roam.js";
+import { BATTLES } from "./battle.js";
 import { canSwitch, switchEra, WHY_TEXT } from "./era.js";
 import { createRunner } from "./events.js";
 import {
@@ -75,6 +77,29 @@ let dpr = 1;
 let battle = null; // 戦闘中だけある
 let bag = null; // 「もちもの」を開いているあいだ
 let shop = null; // 店を開いているあいだ
+let roamers = []; // いまの場面を歩いている敵
+let roamKey = "";
+let fighting = null; // 触れて戦っている相手
+let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
+let face = 1; // 向き
+
+function syncRoam() {
+  const key = s.mode + "/" + s.sceneId + "/" + s.era;
+  if (key === roamKey) return;
+  roamKey = key;
+  roamers = spawn(s.mode === "scene" ? SCENES[s.sceneId].roam : SEA_ROAM[s.era]);
+  fighting = null;
+  safeT = 1.2;
+}
+const isAfloat = () => s.mode === "map" && afloat(s.era, s.flags, s.x, s.y);
+const partyLv = () => Math.max(1, ...s.team.map((id) => (s.heroes[id] ? s.heroes[id].lv : 1)));
+function roamView() {
+  const lv = partyLv();
+  return alive(roamers, s.flags).map((r) => {
+    const rec = (BATTLES[r.battle] && BATTLES[r.battle].rec) || 0;
+    return { ...r, rec, hard: rec > lv + 1 };
+  });
+}
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -138,6 +163,7 @@ function enterScene(id, x) {
   s.era = sc.era;
   s.x = x ?? sc.entryX ?? 200;
   s.y = 600;
+  roamKey = "";
   afterArrive();
 }
 
@@ -314,6 +340,11 @@ function update(dt) {
   } else shop = null;
   if (wasBusy && !runner.busy) {
     wasBusy = false;
+    if (fighting) {
+      fighting.dead = true;
+      fighting = null;
+      safeT = 1.5;
+    }
     const key = s.mode + "/" + s.sceneId + "/" + s.era;
     afterArrive(key === busyKey);
   }
@@ -323,11 +354,27 @@ function update(dt) {
     moving = false;
     return;
   }
+  syncRoam();
+  safeT = Math.max(0, safeT - dt);
+  const hit =
+    s.mode === "map"
+      ? stepMap(roamers, s.flags, s.x, s.y, dt, safeT > 0, isAfloat())
+      : stepScene(roamers, s.flags, s.x, s.y, dt, safeT > 0);
+  if (hit && BATTLES[hit.battle]) {
+    fighting = hit;
+    target = null;
+    pending = null;
+    moving = false;
+    holding = false;
+    runner.start([["battle", hit.battle]]);
+    return;
+  }
   if (!target) {
     moving = false;
     return;
   }
   moving = true;
+  if (Math.abs(target.x - s.x) > 2) face = target.x > s.x ? 1 : -1;
   if (s.mode === "map") {
     let left = (holding ? 300 : 210) * dt;
     while (target && left > 0) {
@@ -368,6 +415,7 @@ function actors() {
   const gap = s.mode === "map" ? 10 : 20;
   const list = [];
   if (battle) return list; // 戦闘中は battleui が描く
+  if (isAfloat()) return [{ x: s.x, y: s.y, boat: true, dir: face, moving }];
   s.team.forEach((id, i) => {
     const p =
       i === 0
@@ -376,7 +424,7 @@ function actors() {
             x: s.x - i * (s.mode === "map" ? 14 : 60),
             y: s.y,
           };
-    list.push({ x: p.x, y: p.y, color: CHARA[id] || "#888", moving });
+    list.push({ x: p.x, y: p.y, color: CHARA[id] || "#888", moving, id, dir: face });
   });
   return list.reverse();
 }
@@ -393,11 +441,15 @@ function drawWorld(era) {
         return other.title;
       }
     }
-    drawMap(ctx, s, era, time, era === s.era ? actors() : []);
+    if (battle && s.mode === "map") {
+      drawScene(ctx, s, SCENES.sea_past, time, [], 400, true);
+      return SCENES.sea_past.title;
+    }
+    drawMap(ctx, s, era, time, era === s.era ? actors() : [], era === s.era ? roamView() : []);
     return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
-  drawScene(ctx, s, sc, time, actors(), s.x, !!battle);
+  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView());
   return sc.title;
 }
 
@@ -483,6 +535,9 @@ window.__toki = {
   },
   get menuOpen() {
     return menuOpen;
+  },
+  get roamers() {
+    return roamers;
   },
   objs: () =>
     s.mode === "scene"

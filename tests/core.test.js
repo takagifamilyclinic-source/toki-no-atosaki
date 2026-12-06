@@ -457,7 +457,8 @@ t("戦闘: ふつうに戦えば勝て、何もしなければ負ける", () => 
         const target = b.foes.findIndex((f) => f.hp > 0);
         if (c.trio) act(b, { type: "trio" });
         else if (b.active === "sayo" && hurt) act(b, { type: "tech" });
-        else if (b.active === "hayase") act(b, { type: "tech" });
+        // わざの力が尽きたら「たたかう」（鯱党の斥候を強くしたので、3回のしぶき打ちでは終わらなくなった）
+        else if (b.active === "hayase" && c.techs[0].ok) act(b, { type: "tech" });
         else act(b, { type: "attack", target });
       }
     }
@@ -822,4 +823,303 @@ t("コボレビ: 傷は1ずつ。3回動くと逃げ、逃げたら経験は入�
   const r = seeded(7);
   for (let n = 1; n <= 200; n++) if (createBattle(s.team, "hami_pack", r, s.heroes, s.items).foes.some((f) => f.key === "koborebi")) seen++;
   assert.ok(seen > 5 && seen < 80, "seen " + seen);
+});
+
+// ---- 敵のくせ（docs/2026-12-06-敵と遭遇-設計.md） ----
+import { brute, roles, fight } from "../tools/balance.mjs";
+
+const P3 = ["nagi", "sayo", "hayase"];
+const mid = () => 0.5; // ゆらぎなし。ねらいは真ん中（サヨ）
+// 敵 i に、いますぐ1手打たせる
+const foeAct = (b, i) => {
+  b.events.length = 0;
+  b.foes[i].gauge = 100;
+  btick(b, 0);
+};
+const said = (b) => b.events.filter((e) => e.kind === "name").map((e) => e.text);
+const grown = (id, lv) => {
+  const st = newHero(id);
+  st.lv = lv;
+  st.hp = 9999;
+  st.tp = 9999;
+  return st;
+};
+
+t("戦いの表: どの戦いにも推奨Lvがあり、設計書の id がそろっている", () => {
+  const ids = ["cellar", "hami_small", "cellar_shell", "cellar_shadow", "cellar_jar", "nushi", "scouts", "shachi_beach", "raid_shield", "raid_drum", "kogashira", "iso_crab", "iso_bird", "hami_pack", "hami_call", "sea_toge", "sea_mix", "dusk_yodomi", "kobore"];
+  for (const id of ids) assert.ok(BATTLES[id], id);
+  for (const [id, def] of Object.entries(BATTLES)) {
+    assert.ok(Number.isInteger(def.rec) && def.rec >= 1, id);
+    assert.ok(def.foes.every((k) => FOES[k]), id);
+    if (def.rare) assert.ok(FOES[def.rare.key], id);
+  }
+  for (const id of ["hami_small", "hami_pack", "cellar_shell", "cellar_shadow"]) assert.equal(BATTLES[id].rare.key, "koborebi", id);
+  for (const k of ["sunahami", "kagehami", "fujihami", "yuhami", "yobihami", "tsubohami", "shinhami", "koborebi", "scout", "yumimochi", "tatemochi", "kosyu", "kogashira", "isogani", "arashidori", "togeuo", "yodomi"]) assert.ok(FOES[k], k);
+});
+
+t("くせ: カゲハミは体力のいちばん低い仲間を、弓持ちは守りのいちばん低い仲間を狙う", () => {
+  const b = createBattle(P3, "cellar_shadow", () => 0);
+  b.heroes[2].hp = 5; // ハヤセがいちばん低い
+  foeAct(b, 0);
+  assert.equal(b.heroes[2].hp, 0);
+  assert.equal(b.heroes[0].hp, b.heroes[0].maxHp);
+  assert.equal(b.heroes[1].hp, b.heroes[1].maxHp);
+  const r = createBattle(P3, "raid_shield", () => 0);
+  assert.equal(r.foes[1].key, "yumimochi");
+  foeAct(r, 1);
+  assert.ok(r.heroes[1].hp < r.heroes[1].maxHp); // 守りの低いサヨ
+  assert.equal(r.heroes[0].hp, r.heroes[0].maxHp);
+  // 仁王立ちの人がいれば、そちらへ
+  r.heroes[2].guard = 1;
+  foeAct(r, 1);
+  assert.ok(r.heroes[2].hp < r.heroes[2].maxHp);
+});
+
+t("くせ: フジハミとイソガニは硬い。軽い手は弾かれ、守りを通す技は通る", () => {
+  const b = createBattle(P3, "cellar_shell", mid);
+  assert.equal(b.foes[0].key, "fujihami");
+  b.active = "sayo";
+  act(b, { type: "attack", target: 0 });
+  assert.equal(b.foes[0].maxHp - b.foes[0].hp, 1);
+  const c = createBattle(["nagi"], "iso_crab", mid, { nagi: grown("nagi", 12) });
+  const atk = c.heroes[0].atk;
+  c.active = "nagi";
+  act(c, { type: "tech", id: "issen", target: 0 });
+  assert.equal(c.foes[0].maxHp - c.foes[0].hp, Math.round(atk * 1.9 - FOES.isogani.def / 2));
+  c.active = "nagi";
+  act(c, { type: "tech", id: "nagibarai", target: 1 });
+  assert.equal(c.foes[1].maxHp - c.foes[1].hp, Math.min(FOES.isogani.hp, atk * 3)); // 守りの分を引かれない
+});
+
+t("くせ: ユウハミは3手に1度、仲間の攻めを下げる。2手で戻る", () => {
+  const b = createBattle(P3, "hami_pack", mid);
+  assert.equal(b.foes[1].key, "yuhami");
+  foeAct(b, 1);
+  foeAct(b, 1);
+  assert.equal(b.heroes[1].atkDown, 0);
+  foeAct(b, 1);
+  assert.deepEqual(said(b), ["力を吸う"]);
+  assert.equal(b.heroes[1].atkDown, 2);
+  const hit = () => {
+    b.foes[0].hp = b.foes[0].maxHp;
+    b.active = "sayo";
+    act(b, { type: "attack", target: 0 });
+    return b.foes[0].maxHp - b.foes[0].hp;
+  };
+  const weak1 = hit();
+  const weak2 = hit();
+  assert.equal(b.heroes[1].atkDown, 0);
+  const normal = hit();
+  assert.ok(weak1 < normal && weak2 < normal, `${weak1} ${weak2} ${normal}`);
+});
+
+t("くせ: ヨビハミは傷ついた味方の敵を癒やす。傷ついた者がいなければ打ってくる", () => {
+  const b = createBattle(P3, "hami_call", mid);
+  assert.equal(b.foes[1].key, "yobihami");
+  b.foes[2].hp -= 120;
+  foeAct(b, 1);
+  assert.equal(b.foes[2].hp, b.foes[2].maxHp - 120 + FOES.yobihami.heals);
+  assert.ok(b.events.some((e) => e.kind === "heal" && e.side === "foe" && e.index === 2 && e.amount === FOES.yobihami.heals));
+  assert.ok(b.heroes.every((h) => h.hp === h.maxHp));
+  b.foes[2].hp = b.foes[2].maxHp;
+  foeAct(b, 1);
+  assert.ok(b.events.some((e) => e.kind === "hit" && e.side === "hero"));
+});
+
+t("くせ: ツボハミは溜めてから特大の一撃。目くらましで外れ、仁王立ちで半分、遅らせで先延ばし", () => {
+  const start = (roster, bag) => {
+    const b = createBattle(P3, "cellar_jar", mid, roster, bag);
+    assert.equal(b.foes[0].key, "tsubohami");
+    foeAct(b, 0); // ふつうの手
+    assert.equal(b.foes[0].charging, false);
+    const hp = b.heroes.map((h) => h.hp);
+    foeAct(b, 0); // 溜め
+    assert.equal(b.foes[0].charging, true);
+    assert.deepEqual(said(b), ["大口を開けた"]);
+    assert.deepEqual(b.heroes.map((h) => h.hp), hp); // 溜めた手では打たない
+    return b;
+  };
+  // そのまま受ける
+  const a = start();
+  const hpA = a.heroes[1].hp;
+  foeAct(a, 0);
+  assert.equal(a.foes[0].charging, false);
+  const big = Math.round(FOES.tsubohami.atk * FOES.tsubohami.chargeMul - a.heroes[1].def / 2);
+  assert.equal(hpA - a.heroes[1].hp, Math.min(hpA, big));
+  assert.ok(big > (FOES.tsubohami.atk - a.heroes[1].def / 2) * 2.5);
+  // 煙玉で外れる
+  const m = start(null, { kemuri: 1 });
+  m.active = "nagi";
+  assert.equal(act(m, { type: "item", key: "kemuri" }), true);
+  const hpM = m.heroes.map((h) => h.hp);
+  foeAct(m, 0);
+  assert.ok(m.events.some((e) => e.kind === "miss" && e.side === "hero"));
+  assert.deepEqual(m.heroes.map((h) => h.hp), hpM);
+  assert.equal(m.foes[0].charging, false);
+  // 仁王立ちでかばえば半分
+  const g = start({ nagi: grown("nagi", 5), sayo: grown("sayo", 5), hayase: grown("hayase", 5) });
+  g.active = "hayase";
+  assert.equal(act(g, { type: "tech", id: "niodachi" }), true);
+  const hpG = g.heroes[2].hp;
+  const sayoG = g.heroes[1].hp;
+  foeAct(g, 0);
+  const full = Math.round(FOES.tsubohami.atk * FOES.tsubohami.chargeMul - g.heroes[2].def / 2);
+  assert.equal(hpG - g.heroes[2].hp, Math.round(full / 2));
+  assert.equal(g.heroes[1].hp, sayoG);
+  // 引き波で遅らせても、溜めは解けない（先へ延びるだけ）
+  const s = start();
+  s.foes[0].gauge = 60;
+  s.active = "nagi";
+  act(s, { type: "tech", id: "hikinami" });
+  assert.equal(s.foes[0].gauge, 20);
+  assert.equal(s.foes[0].charging, true);
+});
+
+t("くせ: 盾持ちは、立っているあいだ単体攻撃を代わりに受ける。全体技は通る", () => {
+  const b = createBattle(P3, "raid_shield", mid);
+  assert.equal(b.foes[0].key, "tatemochi");
+  assert.equal(b.foes[0].cover, true);
+  assert.equal(b.foes[2].cover, false);
+  b.active = "hayase";
+  b.events.length = 0;
+  act(b, { type: "attack", target: 2 });
+  assert.equal(b.foes[2].hp, b.foes[2].maxHp);
+  assert.ok(b.foes[0].hp < b.foes[0].maxHp);
+  assert.ok(b.events.some((e) => e.kind === "hit" && e.side === "foe" && e.index === 0 && e.covered));
+  b.active = "hayase";
+  act(b, { type: "tech", id: "shibukiuchi" });
+  assert.ok(b.foes[1].hp < b.foes[1].maxHp && b.foes[2].hp < b.foes[2].maxHp);
+  // 盾持ちが倒れれば、狙った相手に届く
+  b.foes[0].hp = 0;
+  const hp = b.foes[2].hp;
+  b.active = "hayase";
+  act(b, { type: "attack", target: 2 });
+  assert.ok(b.foes[2].hp < hp);
+});
+
+t("くせ: 鼓手は動くたびに味方の敵の攻めと速さを上げる。上限がある", () => {
+  const b = createBattle(P3, "raid_drum", mid);
+  assert.equal(b.foes[0].key, "kosyu");
+  const d = FOES.kosyu.drum;
+  foeAct(b, 0);
+  assert.deepEqual(said(b), ["攻め太鼓"]);
+  assert.ok(Math.abs(b.foes[2].atkMul - (1 + d.atk)) < 1e-9);
+  assert.ok(Math.abs(b.foes[2].spdMul - (1 + d.spd)) < 1e-9);
+  assert.equal(b.foes[0].atkMul, 1); // 自分は上がらない
+  assert.ok(b.heroes.every((h) => h.hp === h.maxHp)); // 叩いているあいだは打ってこない
+  for (let i = 0; i < 20; i++) foeAct(b, 0);
+  assert.equal(b.foes[1].atkMul, d.maxAtk);
+  assert.equal(b.foes[1].spdMul, d.maxSpd);
+  // 速さが上がった分、ゲージが速く満ちる
+  b.foes[2].gauge = 0;
+  btick(b, 300);
+  assert.ok(Math.abs(b.foes[2].gauge - FOES.scout.spd * d.maxSpd * 10) < 1e-6);
+  // 味方の敵がいなくなれば、自分で打つ
+  b.foes[1].hp = 0;
+  b.foes[2].hp = 0;
+  foeAct(b, 0);
+  assert.ok(b.events.some((e) => e.kind === "hit" && e.side === "hero"));
+});
+
+t("くせ: アラシドリには刀と槌の「たたかう」が半分外れる。弓とわざは当たる", () => {
+  const low = createBattle(P3, "iso_bird", () => 0.2); // 0.5 より小さい＝外れる目
+  assert.equal(low.foes[0].key, "arashidori");
+  for (const id of ["nagi", "hayase"]) {
+    low.active = id;
+    low.events.length = 0;
+    assert.equal(act(low, { type: "attack", target: 0 }), true);
+    assert.equal(low.foes[0].hp, low.foes[0].maxHp, id);
+    assert.ok(low.events.some((e) => e.kind === "miss" && e.side === "foe" && e.index === 0));
+  }
+  low.active = "sayo";
+  act(low, { type: "attack", target: 0 });
+  const afterBow = low.foes[0].hp;
+  assert.ok(afterBow < low.foes[0].maxHp);
+  low.active = "nagi";
+  act(low, { type: "tech", id: "hikinami" });
+  assert.ok(low.foes[0].hp < afterBow);
+  // 蟹には外れない
+  low.active = "nagi";
+  low.foes[2].def = 0;
+  act(low, { type: "attack", target: 2 });
+  assert.ok(low.foes[2].hp < low.foes[2].maxHp);
+  const high = createBattle(P3, "iso_bird", () => 0.7);
+  high.active = "nagi";
+  act(high, { type: "attack", target: 0 });
+  assert.ok(high.foes[0].hp < high.foes[0].maxHp);
+});
+
+t("くせ: トゲウオを刀と槌の「たたかう」で打つと、打った人が傷を負う。弓とわざは安全", () => {
+  const b = createBattle(P3, "sea_toge", mid);
+  const [nagi, sayo, hayase] = b.heroes;
+  b.active = "nagi";
+  b.events.length = 0;
+  act(b, { type: "attack", target: 0 });
+  assert.equal(nagi.maxHp - nagi.hp, FOES.togeuo.thorn);
+  assert.ok(b.events.some((e) => e.kind === "hit" && e.side === "hero" && e.index === 0 && e.thorn));
+  b.active = "sayo";
+  act(b, { type: "attack", target: 0 });
+  assert.equal(sayo.hp, sayo.maxHp);
+  b.active = "hayase";
+  act(b, { type: "tech", id: "shibukiuchi" });
+  assert.equal(hayase.hp, hayase.maxHp);
+  // とげでは倒れない
+  nagi.hp = 5;
+  b.active = "nagi";
+  act(b, { type: "attack", target: 0 });
+  assert.equal(nagi.hp, 1);
+  assert.equal(b.result, null);
+});
+
+t("くせ: ヨドミは2手に1度、仲間のゲージの進みを少しのあいだ遅らせる", () => {
+  const b = createBattle(P3, "dusk_yodomi", mid);
+  assert.equal(b.foes[0].key, "yodomi");
+  foeAct(b, 0);
+  assert.ok(b.heroes.every((h) => h.slowT === 0));
+  const hp = b.heroes.map((h) => h.hp);
+  foeAct(b, 0);
+  assert.deepEqual(said(b), ["よどみ"]);
+  assert.deepEqual(b.heroes.map((h) => h.hp), hp);
+  assert.ok(b.heroes.every((h) => h.slowT === 4000));
+  const nagi = b.heroes[0];
+  nagi.gauge = 0;
+  btick(b, 600);
+  const slow = nagi.gauge;
+  assert.equal(nagi.slowT, 3400);
+  for (const h of b.heroes) h.slowT = 0;
+  nagi.gauge = 0;
+  btick(b, 600);
+  assert.ok(Math.abs(slow * 2 - nagi.gauge) < 1e-6, `${slow} ${nagi.gauge}`);
+});
+
+t("くせ: 頭目の全体攻撃は残る。シンハミはそのうえ溜める", () => {
+  const tough = (b) => {
+    for (const h of b.heroes) h.hp = h.maxHp = 99999;
+    return b;
+  };
+  const k = tough(createBattle(P3, "kogashira", mid));
+  foeAct(k, 1);
+  foeAct(k, 1);
+  foeAct(k, 1);
+  assert.deepEqual(said(k), ["なぎ払い"]);
+  assert.equal(k.events.filter((e) => e.kind === "hit" && e.side === "hero").length, 3);
+  const n = tough(createBattle(P3, "nushi", mid));
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    foeAct(n, 1);
+    seen.push(said(n)[0] || "-");
+  }
+  assert.deepEqual(seen, ["-", "-", "大口", "-", "大口を開けた", "ひと呑み"]);
+  assert.equal(n.foes[1].charging, false);
+});
+
+t("難しさ: 代表の3戦は、力押し@推奨Lv−2 で負け、役割を組めば推奨Lv−2 で勝ち、力押しでも推奨Lvなら勝つ", () => {
+  for (const id of ["cellar_jar", "raid_drum", "nushi"]) {
+    const rec = BATTLES[id].rec;
+    for (const seed of [1, 2, 3]) {
+      assert.equal(fight(id, rec - 2, brute, seed), "lose", `${id} 力押し Lv${rec - 2} 種${seed}`);
+      assert.equal(fight(id, rec - 2, roles, seed), "win", `${id} 役割 Lv${rec - 2} 種${seed}`);
+      assert.equal(fight(id, rec, brute, seed), "win", `${id} 力押し Lv${rec} 種${seed}`);
+    }
+  }
 });

@@ -1,0 +1,88 @@
+// 場面や海の上を歩いている敵。見えていて、触れると戦いになる。
+import { test } from "./cond.js";
+
+// 歩いているときの絵の高さ（画面の単位）
+export const FIELD_H = {
+  sunahami: 64,
+  kagehami: 84,
+  fujihami: 88,
+  yuhami: 118,
+  yobihami: 84,
+  tsubohami: 124,
+  scout: 132,
+  yumimochi: 132,
+  tatemochi: 138,
+  kosyu: 132,
+  isogani: 92,
+  arashidori: 104,
+  togeuo: 70,
+  yodomi: 112,
+};
+
+// 置き方の表から、歩く敵をつくる
+export function spawn(defs) {
+  return (defs || []).map((d, i) => ({
+    ...d,
+    home: d.x,
+    homeY: d.y ?? 610,
+    y: d.y ?? 610,
+    dir: i % 2 ? 1 : -1,
+    ang: i * 2.1,
+    dead: false,
+  }));
+}
+
+export const alive = (list, flags) =>
+  list.filter((r) => !r.dead && test(r.when, flags));
+
+// 横から見た場面。行ったり来たりし、近づくと寄ってくる。奥行きでよけられる。
+// 触れた敵を返す（safe のあいだは寄らず、触れもしない）
+export function stepScene(list, flags, px, py, dt, safe) {
+  let hit = null;
+  for (const r of alive(list, flags)) {
+    const range = r.range ?? 220;
+    const sp = r.speed ?? 60;
+    const dx = px - r.x;
+    const dy = py - r.y;
+    const chase =
+      !safe && Math.abs(dx) < 300 && Math.abs(px - r.home) < range + 220;
+    if (chase) {
+      if (Math.abs(dx) > 4) r.dir = Math.sign(dx);
+      r.x += r.dir * Math.min(Math.abs(dx), sp * 1.7 * dt);
+      r.y += Math.sign(dy) * Math.min(Math.abs(dy), sp * 0.7 * dt);
+    } else {
+      r.x += r.dir * sp * dt;
+      if (r.x > r.home + range) r.dir = -1;
+      if (r.x < r.home - range) r.dir = 1;
+      r.y +=
+        Math.sign(r.homeY - r.y) *
+        Math.min(Math.abs(r.homeY - r.y), sp * 0.4 * dt);
+    }
+    if (!safe && !hit && Math.abs(px - r.x) < 46 && Math.abs(py - r.y) < 42)
+      hit = r;
+  }
+  return hit;
+}
+
+// 上から見た全体図（海の上）。ゆっくり回り、舟が近づくと寄ってくる。
+export function stepMap(list, flags, px, py, dt, safe, afloat) {
+  let hit = null;
+  for (const r of alive(list, flags)) {
+    const sp = r.speed ?? 34;
+    const d = Math.hypot(px - r.x, py - r.y);
+    if (afloat && !safe && d < 120 && d > 0.5) {
+      r.x += ((px - r.x) / d) * sp * 1.5 * dt;
+      r.y += ((py - r.y) / d) * sp * 1.5 * dt;
+      r.dir = px > r.x ? 1 : -1;
+    } else {
+      r.ang += dt * 0.7;
+      const tx = r.home + Math.cos(r.ang) * (r.range ?? 34);
+      const ty = r.homeY + Math.sin(r.ang) * 14;
+      r.dir = tx > r.x ? 1 : -1;
+      r.x += (tx - r.x) * Math.min(1, dt * 2);
+      r.y += (ty - r.y) * Math.min(1, dt * 2);
+    }
+    if (afloat && !safe && !hit && d < 24) hit = r;
+  }
+  return hit;
+}

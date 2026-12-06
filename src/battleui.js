@@ -11,6 +11,7 @@ import {
   duoNote,
   HEROES,
 } from "./battle.js";
+import { BATTLES } from "./battle.js";
 import { MONEY } from "./data/rpg.js";
 import { person, CHARA } from "./render.js";
 import { drawArt } from "./art.js";
@@ -52,7 +53,7 @@ const FX = {
 };
 FX[TRIO_NAME] = "trio";
 // 絵の高さ（画面の単位）
-const ART_H = { sunahami: 100, yuhami: 165, shinhami: 250, koborebi: 78, scout: 178, kogashira: 215 };
+const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
 const PLAIN = { nagi: "slash", sayo: "arrow", hayase: "smash" };
 
 function win(ctx, r) {
@@ -84,6 +85,8 @@ export function createSession(s, battleId) {
   let flash = {}; // 打たれた直後の白い点滅 { "foe0": ms }
   let shake = 0;
   let banner = null; // わざの名前
+  const rec = (BATTLES[battleId] && BATTLES[battleId].rec) || 0;
+  if (rec) banner = { text: "推奨Lv " + rec, t: 1600 };
   let page = "root"; // root | tech | link | item
   let pick = null; // {side:"foe"|"hero", cmd}
   let endT = 0;
@@ -238,7 +241,7 @@ export function createSession(s, battleId) {
       const text =
         e.kind === "miss"
           ? "はずれ"
-          : (e.kind === "heal" ? "+" : "") + e.amount + (e.weak ? "！" : "");
+          : (e.covered ? "盾 " : e.thorn ? "とげ " : "") + (e.kind === "heal" ? "+" : "") + e.amount + (e.weak ? "！" : "");
       const color =
         e.kind === "heal"
           ? "#8fe3a0"
@@ -603,6 +606,18 @@ export function createSession(s, battleId) {
     ctx.font = "18px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(f.name, p.x, p.y + 44);
+    // 相手の状態（溜め・盾・太鼓で上がった分・弱らせ）
+    const marks = [];
+    if (f.charging) marks.push(["溜め！", "#ff6b5a"]);
+    if (f.cover) marks.push(["かばう", "#d8c08a"]);
+    if (f.atkMul > 1.01) marks.push(["攻↑", "#ffb04a"]);
+    if (f.spdMul > 1.01) marks.push(["速↑", "#ffb04a"]);
+    if (f.atkMul < 0.99) marks.push(["攻↓", "#8fd0ff"]);
+    ctx.font = "bold 16px sans-serif";
+    marks.forEach((m, i) => {
+      ctx.fillStyle = m[1];
+      ctx.fillText(m[0], p.x + (i - (marks.length - 1) / 2) * 52, p.y + 64);
+    });
     if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
   }
 
@@ -675,6 +690,11 @@ export function createSession(s, battleId) {
       ctx.font = "15px sans-serif";
       ctx.fillStyle = "#9fb4c8";
       ctx.fillText("Lv" + h.lv, STAT.x + 112, y);
+      if (h.atkDown > 0 || h.slowT > 0) {
+        ctx.fillStyle = "#ff9a7a";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText((h.atkDown > 0 ? "攻↓" : "") + (h.slowT > 0 ? "遅" : ""), STAT.x + 112, y - 17);
+      }
       ctx.font = "22px sans-serif";
       ctx.fillStyle =
         h.hp <= 0 ? "#ff8f8f" : h.hp < h.maxHp * 0.3 ? "#ffd27a" : "#fff";

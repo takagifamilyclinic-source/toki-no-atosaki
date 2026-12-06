@@ -2,6 +2,32 @@
 import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits } from "./scene.js";
+import { drawArt } from "./art.js";
+import { FIELD_H } from "./roam.js";
+
+// 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
+function roamTag(ctx, r, x, top) {
+  const text = r.label + (r.rec ? "　推奨Lv" + r.rec : "");
+  ctx.font = "20px sans-serif";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(text).width + 22;
+  ctx.fillStyle = r.hard ? "rgba(150,30,30,0.85)" : "rgba(0,0,0,0.55)";
+  ctx.beginPath();
+  ctx.roundRect(x - tw / 2, top - 32, tw, 30, 8);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, x, top - 11);
+}
+function blob(ctx, x, y, h, t) {
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(x, y, h * 0.4, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7a4c7c";
+  ctx.beginPath();
+  ctx.ellipse(x, y - h * 0.45 + Math.sin(t * 6) * 2, h * 0.38, h * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
 
 export const PAL = {
   now: {
@@ -85,7 +111,7 @@ export function person(ctx, x, y, color, t, moving, scale = 1) {
 }
 
 // ---- 全体図 ----
-export function drawMap(ctx, s, era, t, actors) {
+export function drawMap(ctx, s, era, t, actors, roamers = []) {
   const p = PAL[era];
   ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
   ctx.fillRect(0, 0, W, H);
@@ -132,7 +158,50 @@ export function drawMap(ctx, s, era, t, actors) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const a of actors) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+  // 舟の道（点線）
+  for (const l of LAND[era] || []) {
+    if (!l.sea || !test(l.when, s.flags)) continue;
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 10]);
+    ctx.beginPath();
+    ctx.moveTo(l.poly[0][0] + 30, (l.poly[0][1] + l.poly[2][1]) / 2);
+    ctx.lineTo(l.poly[1][0] - 30, (l.poly[0][1] + l.poly[2][1]) / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const r of roamers) {
+    const h = (FIELD_H[r.foe] || 100) * 0.42;
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, 20 + Math.sin(t * 3) * 3, 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!drawArt(ctx, "foe_" + r.foe, r.x, r.y + 4, h, r.dir > 0)) blob(ctx, r.x, r.y, h, t);
+    if (Math.hypot(r.x - s.x, r.y - s.y) < 150) roamTag(ctx, r, r.x, r.y - h - 4);
+  }
+  for (const a of actors) {
+    if (a.boat) {
+      const by = a.y + Math.sin(t * 3) * 2;
+      ctx.fillStyle = "#6b4a2c";
+      poly(ctx, [
+        [a.x - 26, by - 6],
+        [a.x + 26, by - 6],
+        [a.x + 18, by + 8],
+        [a.x - 18, by + 8],
+      ]);
+      ctx.fill();
+      ctx.fillStyle = "#efe6cf";
+      poly(ctx, [
+        [a.x, by - 40],
+        [a.x + 18 * a.dir, by - 12],
+        [a.x, by - 10],
+      ]);
+      ctx.fill();
+      ctx.fillStyle = "#3a2a1a";
+      ctx.fillRect(a.x - 1.5, by - 42, 3, 38);
+    } else person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+  }
 }
 
 // ---- 場面 ----
@@ -219,6 +288,22 @@ function prop(ctx, pr, p, cam, era, t) {
       ctx.beginPath();
       ctx.arc(x, gy - 170, 80, 0, Math.PI * 2);
       ctx.fill();
+      break;
+    case "deck":
+      ctx.fillStyle = "#6b4a2c";
+      ctx.beginPath();
+      ctx.roundRect(x - 230, gy - 16, 560, 150, 18);
+      ctx.fill();
+      ctx.fillStyle = "#8a6238";
+      ctx.fillRect(x - 214, gy - 6, 528, 122);
+      ctx.strokeStyle = "rgba(0,0,0,0.18)";
+      ctx.lineWidth = 2;
+      for (let i = 1; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x - 214, gy - 6 + i * 20);
+        ctx.lineTo(x + 314, gy - 6 + i * 20);
+        ctx.stroke();
+      }
       break;
     case "boat":
       ctx.fillStyle = p.roof;
@@ -334,7 +419,7 @@ export function sceneCam(scene, x) {
   return Math.max(0, Math.min(scene.width - W, x - W / 2));
 }
 
-export function drawScene(ctx, s, scene, t, actors, playerX, bare = false) {
+export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roamers = []) {
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
@@ -359,7 +444,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false) {
     ? scene.era === "now" && scene.id === "home_now"
       ? "#b89868"
       : "#4a4850"
-    : p.ground;
+    : scene.water
+      ? p.sea
+      : p.ground;
   ctx.fillRect(0, 520, W, 200);
   ctx.fillStyle = "rgba(0,0,0,0.08)";
   ctx.fillRect(0, 520, W, 14);
@@ -382,10 +469,22 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false) {
   // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
   for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: 560, o });
   for (const a of actors) drawables.push({ y: a.y, a });
+  for (const r of roamers) drawables.push({ y: r.y, r });
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) {
     if (d.a) {
-      person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
+      const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
+      if (!d.a.id || !drawArt(ctx, "hero_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, 132, d.a.dir < 0))
+        person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
+      continue;
+    }
+    if (d.r) {
+      const r = d.r;
+      const x = r.x - cam;
+      const h = FIELD_H[r.foe] || 100;
+      const hop = Math.abs(Math.sin(t * 7 + r.home)) * 4;
+      if (!drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0)) blob(ctx, x, r.y, h, t);
+      if (Math.abs(r.x - playerX) < 420) roamTag(ctx, r, x, r.y - h - 8);
       continue;
     }
     const o = d.o;

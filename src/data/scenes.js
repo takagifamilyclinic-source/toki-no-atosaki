@@ -361,6 +361,132 @@ export const SCENES = {
   },
 };
 
+// ---- 歩いている敵（roam）と、敵の出る場面 ----
+// roam: { id, foe(絵), battle(戦いのid), label, x, y?, range?, speed?, when? }
+for (const id of ["foe_cellar"]) {
+  const o = SCENES.hillcellar_now.objs;
+  o.splice(o.findIndex((x) => x.id === id), 1);
+}
+for (const id of ["foe_pack", "foe_beach"]) {
+  const o = SCENES.port_past.objs;
+  o.splice(o.findIndex((x) => x.id === id), 1);
+}
+SCENES.hillcellar_now.roam = [
+  { id: "r1", foe: "sunahami", battle: "hami_small", label: "スナハミ", x: 660, range: 120, when: "watch" },
+];
+SCENES.hillcellar_now.exits.push({ x: 1210, label: "下の層へ", to: "cellar2_now", tx: 160, when: "watch" });
+SCENES.port_past.roam = [
+  { id: "r1", foe: "yuhami", battle: "hami_pack", label: "ハミの群れ", x: 760, range: 200, when: "hayase" },
+  { id: "r2", foe: "scout", battle: "shachi_beach", label: "鯱党の見張り", x: 1320, range: 160, y: 640, when: "pile" },
+];
+SCENES.port_past.objs.push({ id: "boat", kind: "thing", x: 1500, label: "小舟", when: "hayase", event: "boat_past" });
+SCENES.port_dusk.roam = [
+  { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 900, range: 260, speed: 40 },
+  { id: "r2", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1800, range: 260, speed: 40, y: 640 },
+];
+SCENES.hill_dusk.roam = [
+  { id: "r1", foe: "kagehami", battle: "dusk_yodomi", label: "カゲハミ", x: 800, range: 300, speed: 90 },
+];
+
+Object.assign(SCENES, {
+  cellar2_now: {
+    id: "cellar2_now",
+    place: "hill",
+    era: "now",
+    outdoor: false,
+    width: 2400,
+    band: BAND,
+    entryX: 160,
+    title: "灯台の地下　下の層",
+    props: [{ t: "cellar" }, { t: "pillar", x: 500 }, { t: "shelf", x: 1100 }, { t: "pillar", x: 1700 }],
+    objs: [
+      { id: "chest_c2", kind: "thing", x: 1100, label: "朽ちた棚", when: { not: "c_c2" }, event: "chest_c2" },
+    ],
+    roam: [
+      { id: "r1", foe: "fujihami", battle: "cellar_shell", label: "フジハミ", x: 700, range: 180, speed: 40 },
+      { id: "r2", foe: "kagehami", battle: "cellar_shadow", label: "カゲハミ", x: 1400, range: 260, speed: 95, y: 640 },
+      { id: "r3", foe: "sunahami", battle: "cellar_shell", label: "スナハミ", x: 2000, range: 160 },
+    ],
+    exits: [
+      { x: 60, label: "上へ", to: "hillcellar_now", tx: 1120 },
+      { x: 2340, label: "底へ", to: "cellar3_now", tx: 160 },
+    ],
+  },
+  cellar3_now: {
+    id: "cellar3_now",
+    place: "hill",
+    era: "now",
+    outdoor: false,
+    width: 1900,
+    band: BAND,
+    entryX: 160,
+    title: "灯台の地下　底",
+    props: [{ t: "cellar" }, { t: "pillar", x: 640 }, { t: "wick", x: 1640 }],
+    objs: [
+      { id: "chest_c3", kind: "thing", x: 1640, label: "古い灯の台", when: { not: "c_c3" }, event: "chest_c3" },
+    ],
+    roam: [
+      { id: "r1", foe: "kagehami", battle: "cellar_shadow", label: "カゲハミ", x: 560, range: 240, speed: 95 },
+      { id: "r2", foe: "tsubohami", battle: "cellar_jar", label: "ツボハミ（強め）", x: 1250, range: 140, speed: 36, y: 630 },
+    ],
+    exits: [{ x: 60, label: "上へ", to: "cellar2_now", tx: 2240 }],
+  },
+  iso_past: {
+    id: "iso_past",
+    place: "iso",
+    era: "past",
+    outdoor: true,
+    width: 2800,
+    band: BAND,
+    entryX: 200,
+    title: "磯",
+    props: [{ t: "sea", par: 0.3 }, { t: "boat", x: 240 }, { t: "palisade", x: 2100 }],
+    objs: [],
+    roam: [
+      { id: "r1", foe: "isogani", battle: "iso_crab", label: "イソガニ", x: 700, range: 180, speed: 34 },
+      { id: "r2", foe: "arashidori", battle: "iso_bird", label: "アラシドリ", x: 1350, range: 300, speed: 100, y: 640 },
+      { id: "r3", foe: "tatemochi", battle: "raid_shield", label: "鯱党の盾持ち", x: 2050, range: 200, speed: 50 },
+    ],
+    exits: [
+      { x: 60, label: "舟へ", to: "map" },
+      { x: 2720, label: "洞へ", to: "isodo_past", tx: 160 },
+    ],
+  },
+  isodo_past: {
+    id: "isodo_past",
+    place: "iso",
+    era: "past",
+    outdoor: false,
+    width: 2200,
+    band: BAND,
+    entryX: 160,
+    title: "磯の洞",
+    props: [{ t: "cellar" }, { t: "pillar", x: 900 }, { t: "shelf", x: 2000 }],
+    objs: [
+      { id: "chest_do", kind: "thing", x: 2000, label: "鯱党の隠し荷", when: { not: "c_do" }, event: "chest_do" },
+    ],
+    roam: [
+      { id: "r1", foe: "yobihami", battle: "hami_call", label: "ヨビハミ（強め）", x: 650, range: 220, speed: 50 },
+      { id: "r2", foe: "kosyu", battle: "raid_drum", label: "鯱党の鼓手（強め）", x: 1500, range: 200, speed: 50, y: 640 },
+    ],
+    exits: [{ x: 60, label: "磯へ", to: "iso_past", tx: 2600 }],
+  },
+  // 海の上の戦いの背景（入る場面ではない）
+  sea_past: {
+    id: "sea_past",
+    place: "port",
+    era: "past",
+    outdoor: true,
+    water: true,
+    width: 1280,
+    band: BAND,
+    title: "入り江の海",
+    props: [{ t: "sea", par: 0.3 }, { t: "deck", x: 300 }],
+    objs: [],
+    exits: [],
+  },
+});
+
 // ---- 宝箱と、腕だめしの強い相手（あとから足した分） ----
 SCENES.hillcellar_now.objs.push(
   { id: "chest_cellar", kind: "thing", x: 880, label: "木箱", when: { all: ["watch", { not: "c_cellar" }] }, event: "chest_cellar" },
@@ -381,7 +507,7 @@ SCENES.port_past.objs.push({
   kind: "person",
   color: "#5a2b4a",
   x: 1700,
-  label: "鯱党の小頭（強い）",
+  label: "鯱党の小頭（火持ち）",
   when: { all: ["pile", { not: "_k_kogashira" }] },
   event: "foe_kogashira",
 });
