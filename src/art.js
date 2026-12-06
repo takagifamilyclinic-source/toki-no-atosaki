@@ -49,6 +49,16 @@ export const HAVE = [
   "bg_cellar3_now",
   "bg_hill_dusk",
   "bg_sea_past",
+  "bg_seto_now",
+  "bg_lhtop_now",
+  "npc_kashira",
+  "npc_uro",
+  "npc_tsugumi",
+  "foe_kuregui",
+  "obj_kusu",
+  "obj_nae",
+  "obj_ido",
+  "obj_fune",
 ];
 
 export const ART = {};

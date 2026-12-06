@@ -21,6 +21,7 @@ export const KNOWN = [
   "gold",
   "give",
   "pic",
+  "choice",
 ];
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
@@ -41,6 +42,14 @@ export function createRunner(s, opts = {}) {
     tap() {
       if (!r.busy || !r.view || r.view.kind !== "say") return;
       if (r.view.age < guardMs) return;
+      advance();
+    },
+    // 選択肢を選ぶ。選んだ側の出来事を、続きの前に差しこむ
+    choose(i) {
+      if (!r.busy || !r.view || r.view.kind !== "choice") return;
+      const o = r.view.opts[i];
+      if (!o) return;
+      queue = (o[1] || []).concat(queue);
       advance();
     },
     // 戦闘の結果を受け取る。勝ったら先へ。負けたら同じ戦闘のまま（絵の側がやり直す）
@@ -69,6 +78,9 @@ export function createRunner(s, opts = {}) {
       switch (c[0]) {
         case "say":
           r.view = { kind: "say", who: c[1], text: c[2], age: 0 };
+          return;
+        case "choice":
+          r.view = { kind: "choice", prompt: c[1], opts: c[2] || [] };
           return;
         case "battle":
           r.view = { kind: "battle", id: c[1] };

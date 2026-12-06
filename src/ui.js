@@ -116,6 +116,45 @@ export function drawSay(ctx, view, t) {
   }
 }
 
+// 選択肢。問いの下に、押せる札を縦に並べる
+function choiceRect(view, i) {
+  const n = view.opts.length;
+  const h = 92;
+  const gap = 26;
+  const top = 330 - ((n - 2) * (h + gap)) / 2;
+  return { x: W / 2 - 300, y: top + i * (h + gap), w: 600, h };
+}
+
+export function hitChoice(view, px, py) {
+  for (let i = 0; i < view.opts.length; i++) {
+    const r = choiceRect(view, i);
+    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return i;
+  }
+  return -1;
+}
+
+export function drawChoice(ctx, view) {
+  ctx.fillStyle = "rgba(8,12,22,0.55)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 36px sans-serif";
+  ctx.fillText(view.prompt, W / 2, 250);
+  for (let i = 0; i < view.opts.length; i++) {
+    const r = choiceRect(view, i);
+    ctx.fillStyle = "rgba(16,22,34,0.94)";
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, r.w, r.h, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#e8c56a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "34px sans-serif";
+    ctx.fillText(view.opts[i][0], W / 2, r.y + r.h / 2 + 12);
+  }
+}
+
 export function drawToast(ctx, text) {
   ctx.font = "26px sans-serif";
   ctx.textAlign = "center";

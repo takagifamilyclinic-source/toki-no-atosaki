@@ -14,7 +14,7 @@ import { createRunner, KNOWN } from "../src/events.js";
 import { EVENTS } from "../src/data/script.js";
 import { SCENES } from "../src/data/scenes.js";
 import { PLACES } from "../src/data/world.js";
-import { nearObj, nearExit, clampToBand, enterEvent } from "../src/scene.js";
+import { nearObj, nearExit, clampToBand, enterEvent, visibleObjs } from "../src/scene.js";
 
 t("cond", () => {
   assert.equal(test(undefined, {}), true);
@@ -1224,4 +1224,88 @@ t("歩く敵: 場面に置いた戦いの id は、ぜんぶ BATTLES にある",
   const all = Object.values(SCENES).flatMap((sc) => sc.roam || []).concat(Object.values(SEA_ROAM).flat());
   assert.ok(all.length >= 10);
   for (const r of all) assert.ok(B.BATTLES[r.battle], r.battle);
+});
+
+t("選択肢: 選んだ側だけが起き、続きへ進む。台本の中の選択肢も点検する", () => {
+  const s = newState();
+  const r = createRunner(s);
+  r.start([
+    ["choice", "どうする？", [["甲", [["flag", "a"]]], ["乙", [["flag", "b"]]]]],
+    ["flag", "after"],
+  ]);
+  assert.equal(r.view.kind, "choice");
+  r.tap(); // 押しただけでは進まない
+  assert.equal(r.view.kind, "choice");
+  r.choose(1);
+  assert.equal(s.flags.b, true);
+  assert.equal(s.flags.a, undefined);
+  assert.equal(s.flags.after, true);
+  assert.equal(r.busy, false);
+  const check = (cmds) => {
+    for (const c of cmds) {
+      assert.ok(KNOWN.includes(c[0]), "unknown " + c[0]);
+      if (c[0] === "goto") assert.ok(SCENES[c[1]], c[1]);
+      if (c[0] === "if") (check(c[2] || []), check(c[3] || []));
+      if (c[0] === "choice") for (const o of c[2]) check(o[1]);
+    }
+  };
+  for (const id of Object.keys(EVENTS)) check(EVENTS[id]);
+});
+
+t("台本: 楠から序章の結びまで通る", () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id, pick = 0) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 600 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(pick);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "arrived_past", "hayase", "pile", "sawbridge"]) s.flags[f] = true;
+  s.visited = ["now", "past"];
+  assert.equal(see("hill_past", "plant"), false);
+  run("acorn");
+  assert.equal(see("hill_past", "plant"), true);
+  assert.equal(see("hill_now", "kusu"), false);
+  run("plant");
+  assert.equal(see("hill_past", "plant"), false);
+  assert.equal(see("hill_past", "nae"), true);
+  assert.equal(see("hill_now", "kusu"), true);
+  run("ido"); // 帳面を読む前は、頭は取り合わない
+  assert.equal(s.flags.well, undefined);
+  run("kusu");
+  assert.equal(s.sceneId, "lhtop_now");
+  run("note");
+  // 井戸が残るまで、洞の奥へは歩けない
+  assert.equal(clampToBand(SCENES.seto_now, 1400, 600, s.flags).x, 700);
+  assert.equal(see("seto_now", "seto_door"), false);
+  run("ido");
+  assert.equal(s.flags.well, true);
+  assert.equal(clampToBand(SCENES.seto_now, 1400, 600, s.flags).x, 1400);
+  s.mode = "scene";
+  s.sceneId = "seto_now";
+  s.era = "now";
+  run("seto_door");
+  assert.equal(s.era, "dusk");
+  assert.equal(s.mode, "map");
+  assert.ok(s.visited.includes("dusk"));
+  run("foe_kure"); // 舟を見る前は戦いにならない
+  assert.equal(s.flags.kure, undefined);
+  run("fune", 1);
+  assert.equal(s.flags.boat_leave, true);
+  assert.equal(s.flags.boat_fix, undefined);
+  assert.equal(see("hill_dusk", "uro"), false);
+  run("foe_kure");
+  assert.equal(s.flags.kure, true);
+  assert.equal(see("hill_dusk", "uro"), true);
+  run("pillar"); // 渡し守の話の前は、ふつうの柱
+  assert.equal(s.flags.end, undefined);
+  run("uro");
+  run("pillar");
+  assert.equal(s.flags.end, true);
 });

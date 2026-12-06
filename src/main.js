@@ -265,7 +265,13 @@ function onDown(ev) {
   if (runner.busy) {
     if (battle) battle.tap(px, py);
     else if (shop) shop.tap(px, py);
-    else {
+    else if (runner.view && runner.view.kind === "choice") {
+      const i = ui.hitChoice(runner.view, px, py);
+      if (i >= 0) {
+        sfx("ok");
+        runner.choose(i);
+      }
+    } else {
       if (runner.view && runner.view.kind === "say") sfx("next");
       runner.tap();
     }
@@ -334,13 +340,13 @@ function onDown(ev) {
   const exit = !obj && py > 300 ? nearExit(sc, s.flags, wx, 110) : null;
   if (obj) {
     const side = s.x < obj.x ? -70 : 70;
-    target = clampToBand(sc, obj.x + (obj.kind === "person" ? side : 0), 600);
+    target = clampToBand(sc, obj.x + (obj.kind === "person" ? side : 0), 600, s.flags);
     pending = { obj };
   } else if (exit) {
-    target = clampToBand(sc, exit.x, 600);
+    target = clampToBand(sc, exit.x, 600, s.flags);
     pending = { exit };
   } else {
-    target = clampToBand(sc, wx, py);
+    target = clampToBand(sc, wx, py, s.flags);
     pending = null;
   }
 }
@@ -377,7 +383,7 @@ function steer(dt) {
   }
   const sc = SCENES[s.sceneId];
   pending = null;
-  const t = clampToBand(sc, holdX + sceneCam(sc, s.x), holdY);
+  const t = clampToBand(sc, holdX + sceneCam(sc, s.x), holdY, s.flags);
   target = Math.hypot(t.x - s.x, t.y - s.y) < 10 ? null : t;
 }
 
@@ -412,7 +418,7 @@ function update(dt) {
     pickBgm({
       title: screen === "title" || !!runner.pic,
       battleId: bid,
-      strong: !!bid && /nushi|kogashira|boss|last/.test(bid),
+      strong: !!bid && /nushi|kogashira|kure|boss|last/.test(bid),
       sceneId: s.mode === "scene" ? s.sceneId : null,
       era: s.era,
     }),
@@ -629,6 +635,7 @@ function draw() {
     if (movie) drawCaption(ctx, runner.view, time);
     else ui.drawSay(ctx, runner.view, time);
   }
+  if (runner.view && runner.view.kind === "choice") ui.drawChoice(ctx, runner.view);
   if (toast) ui.drawToast(ctx, toast.text);
 }
 

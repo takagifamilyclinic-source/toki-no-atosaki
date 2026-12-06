@@ -26,9 +26,12 @@ export function nearExit(scene, flags, x, range = 60) {
   return best;
 }
 
-export function clampToBand(scene, x, y) {
+// limits＝旗しだいで、ここより先へ歩けない所（水に沈んだ洞の奥など）
+export function clampToBand(scene, x, y, flags) {
+  let hi = scene.width - 40;
+  if (flags) for (const l of scene.limits || []) if (test(l.when, flags)) hi = Math.min(hi, l.max);
   return {
-    x: Math.max(40, Math.min(scene.width - 40, x)),
+    x: Math.max(40, Math.min(hi, x)),
     y: Math.max(scene.band[0], Math.min(scene.band[1], y)),
   };
 }

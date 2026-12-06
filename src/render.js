@@ -6,6 +6,10 @@ import { drawArt, drawBg } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
+  kashira: "npc_kashira",
+  uro: "npc_uro",
+  tsugumi: "npc_tsugumi",
+  foe_kure: "foe_kuregui",
   father: "npc_father",
   mother: "npc_mother",
   shop: "npc_shop",
@@ -22,7 +26,9 @@ const NPC_ART = {
 import { FIELD_H } from "./roam.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard"]);
+const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi"]);
+// 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
+const THING_ART = { kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -366,6 +372,25 @@ function prop(ctx, pr, p, cam, era, t) {
       ctx.fillRect(x - 96, gy - 190, 192, 18);
       ctx.fillRect(x - 80, gy - 150, 160, 12);
       break;
+    case "flood": {
+      // 水に沈んだ洞の奥。水際から右へ、だんだん暗い水に沈んでいく
+      const g = ctx.createLinearGradient(x - 60, 0, x + 300, 0);
+      g.addColorStop(0, "rgba(6,26,38,0)");
+      g.addColorStop(0.35, "rgba(6,26,38,0.62)");
+      g.addColorStop(1, "rgba(3,14,24,0.95)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 60, 0, W - x + 80, H);
+      ctx.strokeStyle = "rgba(190,230,235,0.5)";
+      ctx.lineWidth = 3;
+      for (let k = 0; k < 3; k++) {
+        const wx = x - 20 + k * 26 + Math.sin(t * 1.4 + k) * 6;
+        ctx.beginPath();
+        ctx.moveTo(wx, 600 + k * 34);
+        ctx.quadraticCurveTo(wx + 26, 592 + k * 34, wx + 60, 602 + k * 34);
+        ctx.stroke();
+      }
+      break;
+    }
     case "room":
     case "cellar":
       ctx.fillStyle = pr.t === "room" ? "#e9dcc3" : "#3b3a40";
@@ -522,10 +547,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const big = o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
+    else if (THING_ART[o.id]) drawArt(ctx, THING_ART[o.id][0], x, foot + 6, THING_ART[o.id][1]);
     const near = Math.abs(o.x - playerX) < 240;
     const top = o.kind === "person" ? foot - 168 : 430;
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";

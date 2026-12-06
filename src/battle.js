@@ -107,6 +107,24 @@ export const FOES = {
     burst: "ひと呑み",
     allMul: 1.5,
   },
+  // 暮れ残りの、折れた灯台の主。青白い灯に寄ってきて太った
+  kuregui: {
+    name: "クレグイ",
+    hp: 1500,
+    atk: 50,
+    def: 22,
+    spd: 0.95,
+    kind: "hami",
+    color: "#6a3a5a",
+    exp: 400,
+    gold: 320,
+    big: true,
+    all: "泥の波",
+    pattern: ["hit", "all", "hit", "hit", "charge"],
+    chargeMul: 1.6,
+    burst: "ひと呑み",
+    allMul: 1.4,
+  },
   // ---- 鯱党（しぶき1.5倍） ----
   scout: {
     name: "鯱党の斥候",
@@ -289,6 +307,8 @@ export const BATTLES = {
   // 腕だめし（強い相手。勝つと良い物が手に入る）
   kogashira: { rec: 5, foes: ["scout", "kogashira", "scout"] },
   nushi: { rec: 7, foes: ["yuhami", "shinhami", "yuhami"] },
+  // 序章の最後。暮れ残りの折れた灯台
+  kure: { rec: 7, foes: ["yuhami", "kuregui", "yuhami"] },
 };
 
 // 型の相性：しぶきは人に強く、ハミに弱い

@@ -1,4 +1,6 @@
 // 潮待の入り江を上から見た図（1280x720）。西岸と東岸を入り江が分ける。
+import { FINALE_PLACE } from "./finale.js";
+
 export const W = 1280;
 export const H = 720;
 
@@ -98,6 +100,8 @@ PLACES.push({
   label: { past: "磯" },
   scene: { past: "iso_past" },
 });
+
+PLACES.push(FINALE_PLACE);
 
 // 海の上にいる敵（時代ごと）
 export const SEA_ROAM = {

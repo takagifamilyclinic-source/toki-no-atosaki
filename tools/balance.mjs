@@ -31,6 +31,7 @@ export const KIND = {
   cellar_shadow: "雑魚",
   cellar_jar: "強め",
   nushi: "腕だめし",
+  kure: "腕だめし",
   scouts: "筋",
   shachi_beach: "雑魚",
   raid_shield: "雑魚",

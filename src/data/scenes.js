@@ -1,3 +1,4 @@
+import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
 // objs: 押して話す・調べる物。exits: 出入口。enter: 入ったときに起きる出来事。
 const BAND = [540, 680];
@@ -384,7 +385,7 @@ SCENES.port_past.roam = [
 ];
 SCENES.port_past.objs.push({ id: "boat", kind: "thing", x: 1830, label: "小舟", when: "hayase", event: "boat_past" });
 SCENES.port_dusk.roam = [
-  { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1050, range: 260, speed: 40 },
+  { id: "r1", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 1720, range: 260, speed: 40 },
   { id: "r2", foe: "yodomi", battle: "dusk_yodomi", label: "ヨドミ", x: 2150, range: 260, speed: 40, y: 640 },
 ];
 SCENES.hill_dusk.roam = [
@@ -550,3 +551,7 @@ SCENES.port_now.objs.push({
 });
 
 // 背景の絵は assets/bg_<場面id>.jpg（場面ごとに専用。docs の背景-注文表）。無ければ仮の形で描く
+
+// 序章の後半（finale.js）の場面と、既にある場面へ足す物
+Object.assign(SCENES, FINALE_SCENES);
+for (const [id, objs] of Object.entries(FINALE_OBJS)) SCENES[id].objs.push(...objs);

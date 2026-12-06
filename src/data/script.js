@@ -1,3 +1,4 @@
+import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
 // 呼び名と筋は docs/世界設定.md に合わせる。
 // 世界のことは説明文ではなく、人の口から少しずつ出す。町の人は、父が消える前と後で言うことが変わる。
@@ -691,3 +692,8 @@ export const EVENTS = {
     ["flag", "got_hammer"],
   ],
 };
+
+// 序章の後半（finale.js）。渡し守の話を聞いたあとは、家の柱が結びの場面になる
+const PILLAR_OLD = EVENTS.pillar;
+Object.assign(EVENTS, FINALE_EVENTS);
+EVENTS.pillar = [["if", "uro", FINALE_EVENTS.pillar_end, PILLAR_OLD]];
