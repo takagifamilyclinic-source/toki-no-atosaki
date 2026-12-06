@@ -70,7 +70,7 @@ function getStorage() {
   }
 }
 const storage = getStorage();
-const GUARD = { guardMs: 280 };
+const GUARD = { guardMs: 280, typing: true };
 
 let s = newState();
 let runner = createRunner(s, GUARD);
@@ -274,7 +274,7 @@ function onDown(ev) {
         runner.choose(i);
       }
     } else {
-      if (runner.view && runner.view.kind === "say") sfx("next");
+      if (runner.view && runner.view.kind === "say" && runner.view.full) sfx("next");
       runner.tap();
     }
     return;
@@ -430,6 +430,11 @@ function update(dt) {
   if (screen !== "play") return;
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   runner.tick(dt * 1000);
+  // 字が出るたびに小さく鳴らす（3字に1回）
+  if (runner.view && runner.view.kind === "say" && runner.view.typed) {
+    runner.view.typed = false;
+    if (runner.view.shown % 3 === 1) sfx("type");
+  }
   if (runner.view && runner.view.kind === "battle") {
     if (!battle) {
       battle = createSession(s, runner.view.id, !!fighting || LEAVE_OK.has(runner.view.id));

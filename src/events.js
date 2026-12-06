@@ -4,6 +4,22 @@ import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
 import { restAll, equipBest, gainExp, expNeed } from "./data/rpg.js";
 
+// セリフを1字ずつ出す。句読点で息をつぐ
+const CHAR_MS = 42;
+const PAUSE = { "。": 300, "、": 150, "…": 170, "！": 260, "？": 260, "—": 120 };
+// age（ミリ秒）までに出ている字数
+export function sayShown(text, age) {
+  let t = 0;
+  let n = 0;
+  for (const ch of text) {
+    t += CHAR_MS;
+    if (t > age) break;
+    n += 1;
+    t += PAUSE[ch] || 0;
+  }
+  return n;
+}
+
 export const KNOWN = [
   "say",
   "flag",
@@ -26,6 +42,8 @@ export const KNOWN = [
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
 export function createRunner(s, opts = {}) {
+  const typing = !!opts.typing; // 1字ずつ出す（試験では切っておく）
+  let lastWho = null;
   const guardMs = opts.guardMs || 0; // say が出てからこの時間は送らない（歩く連打での読み飛ばし防止）
   let queue = [];
   const r = {
@@ -42,6 +60,11 @@ export function createRunner(s, opts = {}) {
     tap() {
       if (!r.busy || !r.view || r.view.kind !== "say") return;
       if (r.view.age < guardMs) return;
+      // 出しきる前に押したら、まず全文を出す。もう一度押すと次へ
+      if (typing && !r.view.full) {
+        r.view.full = true;
+        return;
+      }
       advance();
     },
     // 出来事を途中でやめる（負けて引き返したとき）。この先の旗は立たない
@@ -71,6 +94,12 @@ export function createRunner(s, opts = {}) {
         r.view.t += dt;
       } else if (r.view && r.view.kind === "say") {
         r.view.age += dt;
+        if (typing && !r.view.full) {
+          const n = sayShown(r.view.text, r.view.age);
+          if (n > r.view.shown) r.view.typed = true; // 字が進んだコマ（音を鳴らす合図）
+          r.view.shown = n;
+          if (n >= r.view.len) r.view.full = true;
+        }
       }
       if (r.view && r.view.kind === "flash") {
         if (r.view.t >= r.view.ms) advance();
@@ -84,7 +113,8 @@ export function createRunner(s, opts = {}) {
       const c = queue.shift();
       switch (c[0]) {
         case "say":
-          r.view = { kind: "say", who: c[1], text: c[2], age: 0 };
+          r.view = { kind: "say", who: c[1], text: c[2], age: 0, shown: 0, len: [...c[2]].length, full: !typing, same: lastWho === c[1] };
+          lastWho = c[1];
           return;
         case "choice":
           r.view = { kind: "choice", prompt: c[1], opts: c[2] || [] };

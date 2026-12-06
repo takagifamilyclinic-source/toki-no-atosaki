@@ -1,6 +1,10 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 export const HAVE = [
+  "bg_map_now",
+  "bg_map_now_pile",
+  "bg_map_past",
+  "bg_map_dusk",
   "bg_hill_now",
   "bg_hill_past",
   "bg_hillcellar_now",

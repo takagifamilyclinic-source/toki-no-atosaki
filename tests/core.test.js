@@ -1429,3 +1429,28 @@ t("ガンジ: 石垣は味方の受ける傷を3割減らす。礎は、倒れ�
   assert.equal(c.heroes[0].endure, false);
   assert.equal(c.heroes[0].hp, 1);
 });
+
+t("セリフ: 1字ずつ出る。途中で押すと全文、もう一度押すと次へ", () => {
+  const s = newState();
+  const r = createRunner(s, { typing: true });
+  r.start([
+    ["say", "", "あいう。えお"],
+    ["say", "", "つぎ"],
+  ]);
+  assert.equal(r.view.full, false);
+  r.tick(100);
+  assert.equal(r.view.shown, 2);
+  r.tick(100); // 「。」のあとは息をつぐ
+  assert.equal(r.view.shown, 4);
+  r.tick(200);
+  assert.equal(r.view.shown, 4);
+  r.tap();
+  assert.equal(r.view.text, "あいう。えお");
+  assert.equal(r.view.full, true);
+  r.tap();
+  assert.equal(r.view.text, "つぎ");
+  r.tick(5000);
+  assert.equal(r.view.full, true);
+  r.tap();
+  assert.equal(r.busy, false);
+});

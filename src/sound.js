@@ -227,6 +227,7 @@ const SFX = {
     tone(master, 990, t + 0.06, 0.1, "triangle", 0.18);
   },
   next: (t) => tone(master, 520, t, 0.05, "triangle", 0.12),
+  type: (t) => tone(master, 880, t, 0.018, "sine", 0.035),
   no: (t) => tone(master, 180, t, 0.16, "square", 0.1, 0.7),
   door: (t) => {
     noise(master, t, 0.18, 0.25, 500);

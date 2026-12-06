@@ -80,40 +80,81 @@ export function drawMenu(ctx, s) {
   }
 }
 
+// 話し手の色（名札の帯）
+const WHO_COLOR = { ナギ: "#2f6fd0", サヨ: "#e0603a", ハヤセ: "#3f8a4f", ガンジ: "#7d8590", トウマ: "#3d5a80", セリ: "#a8587a" };
+
 export function drawSay(ctx, view, t) {
-  const x = 60;
-  const y = 500;
-  const w = W - 120;
-  const h = 190;
-  ctx.fillStyle = "rgba(16,22,34,0.88)";
+  const x = 70;
+  const w = W - 140;
+  const h = 178;
+  // 話し手が替わったときだけ、下からすっと出す
+  const k = view.same ? 1 : Math.min(1, (view.age || 0) / 160);
+  const ease = 1 - (1 - k) * (1 - k);
+  const y = 512 + (1 - ease) * 22;
+  ctx.save();
+  ctx.globalAlpha = ease;
+  // 窓：濃い藍の地に、内がわの細い金の線
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "rgba(22,32,52,0.94)");
+  g.addColorStop(1, "rgba(10,14,24,0.96)");
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 18);
+  ctx.roundRect(x, y, w, h, 14);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.5)";
+  ctx.strokeStyle = "rgba(232,197,106,0.85)";
   ctx.lineWidth = 2;
   ctx.stroke();
+  ctx.strokeStyle = "rgba(232,197,106,0.28)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x + 7, y + 7, w - 14, h - 14, 9);
+  ctx.stroke();
   ctx.textAlign = "left";
-  let ty = y + 50;
+  ctx.textBaseline = "alphabetic";
+  // 名札：窓の左上にのせる
   if (view.who) {
-    ctx.fillStyle = "#e8c56a";
-    ctx.font = "bold 26px sans-serif";
-    ctx.fillText(view.who, x + 30, ty);
-    ty += 42;
-  } else ty += 10;
-  ctx.fillStyle = "#fff";
-  ctx.font = "30px sans-serif";
-  for (const line of wrap(ctx, view.text, w - 70).slice(0, 3)) {
-    ctx.fillText(line, x + 30, ty);
-    ty += 42;
-  }
-  if (Math.sin(t * 6) > 0) {
-    ctx.fillStyle = "#8fd3ee";
+    ctx.font = "bold 24px sans-serif";
+    const nw = Math.max(120, ctx.measureText(view.who).width + 56);
+    ctx.fillStyle = "rgba(10,14,24,0.97)";
     ctx.beginPath();
-    ctx.moveTo(x + w - 50, y + h - 34);
-    ctx.lineTo(x + w - 26, y + h - 34);
-    ctx.lineTo(x + w - 38, y + h - 18);
+    ctx.roundRect(x + 26, y - 24, nw, 44, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(232,197,106,0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = WHO_COLOR[view.who] || "#8a7a5a";
+    ctx.beginPath();
+    ctx.roundRect(x + 36, y - 14, 8, 24, 3);
+    ctx.fill();
+    ctx.fillStyle = "#f3e2ad";
+    ctx.fillText(view.who, x + 54, y + 7);
+  }
+  // 本文。折り返しは全文で決めてから、出ている字数で切る（途中で行が動かない）
+  const said = !!view.who;
+  ctx.font = said ? "30px sans-serif" : "28px serif";
+  ctx.fillStyle = said ? "#ffffff" : "#d5dbe6";
+  const lines = wrap(ctx, view.text, w - 96).slice(0, 3);
+  let left = view.full ? Infinity : view.shown || 0;
+  const lh = 44;
+  let ty = y + (said ? 62 : 56) + ((3 - lines.length) * lh) / (said ? 3 : 2);
+  for (const line of lines) {
+    if (left <= 0) break;
+    const chars = [...line];
+    ctx.fillText(left >= chars.length ? line : chars.slice(0, left).join(""), x + 48, ty);
+    left -= chars.length;
+    ty += lh;
+  }
+  // 出しきったら、送りの印
+  if (view.full) {
+    const bob = Math.sin(t * 5) * 4;
+    ctx.fillStyle = "#e8c56a";
+    ctx.beginPath();
+    ctx.moveTo(x + w - 54, y + h - 36 + bob);
+    ctx.lineTo(x + w - 30, y + h - 36 + bob);
+    ctx.lineTo(x + w - 42, y + h - 20 + bob);
     ctx.fill();
   }
+  ctx.restore();
 }
 
 // 選択肢。問いの下に、押せる札を縦に並べる

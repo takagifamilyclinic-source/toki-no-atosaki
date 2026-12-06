@@ -139,8 +139,8 @@ export const FINALE_OBJS = {
 
 export const FINALE_PLACE = {
   id: "seto",
-  x: 1090,
-  y: 600,
+  x: 1160,
+  y: 546,
   r: 36,
   label: { now: "瀬戸の洞" },
   scene: { now: "seto_now" },

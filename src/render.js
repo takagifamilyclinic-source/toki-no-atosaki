@@ -2,7 +2,7 @@
 import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits } from "./scene.js";
-import { drawArt, drawBg } from "./art.js";
+import { drawArt, drawBg, ART } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
@@ -146,50 +146,54 @@ export function person(ctx, x, y, color, t, moving, scale = 1) {
 // ---- 全体図 ----
 export function drawMap(ctx, s, era, t, actors, roamers = []) {
   const p = PAL[era];
-  ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
-  ctx.fillRect(0, 0, W, H);
-  if (era === "dusk") {
-    ctx.fillStyle = p.sea;
-    poly(ctx, SHAPES.SEABED);
-    ctx.fill();
-  }
-  for (const key of ["WEST", "EAST"]) {
-    ctx.fillStyle = p.land;
-    poly(ctx, SHAPES[key]);
-    ctx.fill();
-    ctx.strokeStyle = p.land2;
-    ctx.lineWidth = 6;
-    ctx.stroke();
-  }
-  if (era === "now" && s.flags.pile) {
-    ctx.fillStyle = "#d8d2c4";
-    poly(ctx, SHAPES.BRIDGE);
-    ctx.fill();
-    ctx.strokeStyle = "#8c8676";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-  if (era === "past" && s.flags.pile) {
-    ctx.fillStyle = "#5b4630";
-    ctx.fillRect(540, 362, 10, 26);
-  }
-  ctx.textAlign = "center";
-  ctx.font = "22px sans-serif";
-  for (const pl of PLACES) {
-    const on = !!pl.scene[era];
-    ctx.globalAlpha = on ? 1 : 0.35;
-    ctx.fillStyle = on ? p.build : p.land2;
-    ctx.beginPath();
-    ctx.arc(pl.x, pl.y, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = p.ink;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    if (on) {
-      ctx.fillStyle = p.ink;
-      ctx.fillText(pl.label[era] || "", pl.x, pl.y - 38);
+  const im = ART[era === "now" && s.flags.pile ? "bg_map_now_pile" : "bg_map_" + era];
+  if (im) ctx.drawImage(im, 0, 0, W, H);
+  else {
+    // 絵がまだ読めていないあいだの仮の形
+    ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
+    ctx.fillRect(0, 0, W, H);
+    for (const key of ["WEST", "EAST"]) {
+      ctx.fillStyle = p.land;
+      poly(ctx, SHAPES[key]);
+      ctx.fill();
     }
-    ctx.globalAlpha = 1;
+  }
+  // 300年前：一番杭を打ったあとは、橋の西のたもとに杭が1本立っている
+  if (era === "past" && s.flags.pile) {
+    ctx.fillStyle = "#3f3122";
+    ctx.fillRect(506, 322, 7, 30);
+    ctx.fillStyle = "#6d5539";
+    ctx.fillRect(498, 330, 23, 5);
+  }
+  // 入れる土地：足もとに光の輪、上に名札
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  for (const pl of PLACES) {
+    if (pl.far || !pl.scene[era]) continue;
+    const near = Math.hypot(pl.x - s.x, pl.y - s.y) < 110;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + pl.x * 0.01);
+    ctx.strokeStyle = "rgba(255,236,170," + (0.55 + 0.35 * pulse) + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(pl.x, pl.y, 24 + pulse * 5, 10 + pulse * 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,236,170,0.16)";
+    ctx.fill();
+    const name = pl.label[era] || "";
+    if (!name) continue;
+    ctx.font = (near ? "bold 22px" : "20px") + " sans-serif";
+    const tw = ctx.measureText(name).width + 28;
+    // 画面の上のほうの土地は、ボタンに隠れないよう名札を下に出す
+    const ly = pl.y < 230 ? pl.y + 52 : pl.y - 58;
+    ctx.fillStyle = near ? "rgba(10,14,24,0.92)" : "rgba(10,14,24,0.72)";
+    ctx.beginPath();
+    ctx.roundRect(pl.x - tw / 2, ly - 24, tw, 34, 9);
+    ctx.fill();
+    ctx.strokeStyle = near ? "rgba(232,197,106,0.95)" : "rgba(232,197,106,0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = near ? "#f3e2ad" : "#e6e9ef";
+    ctx.fillText(name, pl.x, ly);
   }
   // 舟の道（点線）
   for (const l of LAND[era] || []) {
@@ -233,7 +237,15 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
       ctx.fill();
       ctx.fillStyle = "#3a2a1a";
       ctx.fillRect(a.x - 1.5, by - 42, 3, 38);
-    } else person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+    } else {
+      // 足もとの影と、小さくした仲間の絵
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y + 2, 13, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const bob = a.moving ? Math.abs(Math.sin(t * 11 + a.x * 0.05)) * 3 : 0;
+      if (!a.id || !drawArt(ctx, "hero_" + a.id, a.x, a.y + 4 - bob, 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+    }
   }
 }
 
