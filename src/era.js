@@ -8,6 +8,7 @@ export const WHY_TEXT = {
   unvisited: "まだ潮が通っていない",
   indoor: "ここでは空が見えない",
   nowatch: "月盤が無い",
+  far: "ここからは、その潮に届かない",
 };
 
 export function canSwitch(s, toEra) {
@@ -17,6 +18,10 @@ export function canSwitch(s, toEra) {
   if (toEra === s.era) return { ok: false, why: "same" };
   if (s.mode === "scene" && !SCENES[s.sceneId].outdoor)
     return { ok: false, why: "indoor" };
+  if (s.mode === "scene") {
+    const place = PLACES.find((p) => p.id === SCENES[s.sceneId].place);
+    if (place && place.far && !place.scene[toEra]) return { ok: false, why: "far" };
+  }
   return { ok: true };
 }
 

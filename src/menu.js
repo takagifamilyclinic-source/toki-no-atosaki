@@ -104,7 +104,11 @@ export function createBag(s) {
   const tabs = () =>
     s.party
       .filter((id) => s.heroes[id])
-      .map((id, i) => ({ id, x: 36 + i * 196, y: 92, w: 184, h: 56 }));
+      .map((id, i, all) => {
+        // 4人を超えたら、左の欄（幅580）に収まるように見出しを詰める
+        const w = Math.min(184, Math.floor((580 - (all.length - 1) * 12) / all.length));
+        return { id, x: 36 + i * (w + 12), y: 92, w, h: 56 };
+      });
   const gearRow = (i) => ({ x: 36, y: 300 + i * 66, w: 580, h: 58 });
   const BEST = { x: 36, y: 502, w: 340, h: 46 };
   const TEAM = { x: 390, y: 502, w: 226, h: 46 };

@@ -104,7 +104,7 @@ let shop = null; // 店を開いているあいだ
 let roamers = []; // いまの場面を歩いている敵
 let roamKey = "";
 // 負けたときに「引き返す」を選べる、調べて始まる戦い（戦いの後にしか旗が立たない出来事）
-const LEAVE_OK = new Set(["kogashira", "nushi", "kure"]);
+const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban"]);
 let fighting = null; // 触れて戦っている相手
 let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
 let face = 1; // 向き
@@ -189,7 +189,7 @@ function enterScene(id, x) {
   s.sceneId = id;
   s.era = sc.era;
   s.x = x ?? sc.entryX ?? 200;
-  s.y = 600;
+  s.y = Math.max(600, sc.band[0]);
   lead = 0;
   setLead(0);
   holding = false;
@@ -420,7 +420,7 @@ function update(dt) {
     pickBgm({
       title: screen === "title" || !!runner.pic,
       battleId: bid,
-      strong: !!bid && /nushi|kogashira|kure|boss|last/.test(bid),
+      strong: !!bid && /nushi|kogashira|kure|kagiban|boss|last/.test(bid),
       sceneId: s.mode === "scene" ? s.sceneId : null,
       era: s.era,
     }),

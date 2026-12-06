@@ -94,7 +94,8 @@ t("全体図: 歩ける所", () => {
   assert.equal(walkable("dusk", {}, 650, 375), true);
   assert.equal(walkable("now", {}, -5, 300), false);
   assert.equal(walkable("now", {}, NaN, 300), false);
-  for (const p of PLACES)
+  // 谷の外の土地（far）は全体図に無いので除く
+  for (const p of PLACES.filter((q) => !q.far))
     for (const era of Object.keys(p.scene))
       assert.equal(walkable(era, {}, p.x, p.y), true, p.id + era);
 });
@@ -1329,4 +1330,102 @@ t("引き返す: 出来事を途中でやめると、戦いの後の旗は立た
     assert.ok(at >= 0, id);
     for (const c of cmds.slice(0, at)) assert.ok(c[0] === "say" || c[0] === "if", id + " " + c[0]);
   }
+});
+
+t("1章: 谷を出てから一の輪・母の紐まで通る。遠い土地では、場面のある時代へだけ渡れる", () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id, pick = 0) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 600 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(pick);
+      if (r.view && r.view.kind === "shop") r.resolve("close");
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "arrived_past", "hayase", "pile", "sawbridge"]) s.flags[f] = true;
+  join(s, "sayo");
+  join(s, "hayase");
+  s.visited = ["now", "past", "dusk"];
+  assert.equal(see("port_now", "sayobune"), false);
+  s.flags.end = true;
+  s.flags.cord_a = true;
+  assert.equal(see("port_now", "sayobune"), true);
+  run("depart");
+  assert.ok(s.party.includes("ganji"));
+  assert.ok(s.heroes.ganji.lv >= 5);
+  assert.equal(s.team.length, 3); // 4人目はひかえに入る
+  assert.equal(s.sceneId, "mio_now");
+  assert.equal(enterEvent(SCENES.mio_now, s.flags), "m_arrive");
+  run("m_arrive");
+  // 澪標：300年前へは渡れる。暮れ残りへは届かない。王城の水門からは、どこへも届かない
+  assert.deepEqual(canSwitch(s, "past"), { ok: true });
+  assert.deepEqual(canSwitch(s, "dusk"), { ok: false, why: "far" });
+  s.sceneId = "shiro_now";
+  assert.deepEqual(canSwitch(s, "past"), { ok: false, why: "far" });
+  s.sceneId = "mio_now";
+  switchEra(s, "past");
+  assert.equal(s.sceneId, "mio_past");
+  assert.equal(s.mode, "scene");
+  run("elder");
+  run("m_clerk");
+  run("m_gate");
+  assert.equal(s.sceneId, "mio_past"); // 水路図の前は、水門をくぐれない
+  run("m_pilot");
+  assert.equal(s.flags.m_chart, undefined); // 杭抜きがいるうちは書かない
+  run("m_kui");
+  assert.equal(see("mio_past", "foe_kui"), false);
+  run("m_pilot");
+  assert.equal(s.flags.m_chart, true);
+  run("m_gate");
+  assert.equal(s.sceneId, "chika_now");
+  run("m_tower");
+  assert.equal(s.flags.m_ring, undefined); // 鍵番を越えるまで輪は取れない
+  run("m_kagiban");
+  assert.equal(see("chika_now", "kagiban"), true);
+  run("m_tower");
+  assert.equal(s.flags.m_ring, true);
+  run("elder");
+  assert.equal(s.flags.m_end, true);
+  // 母：紐が残っていれば選べる。結ばなければ、何度でも選び直せる
+  run("mother", 1);
+  assert.equal(s.flags.tie_mother, undefined);
+  run("mother", 0);
+  assert.equal(s.flags.tie_mother, true);
+  assert.equal(s.flags.used_a, true);
+  assert.equal(see("lhtop_now", "isu"), false); // 1本しか無い紐を使ったので、父には結べない
+  for (const id of ["m_kui", "m_kagiban"]) {
+    const cmds = EVENTS[id];
+    const at = cmds.findIndex((c) => c[0] === "battle");
+    for (const c of cmds.slice(0, at)) assert.equal(c[0], "say", id);
+  }
+});
+
+t("ガンジ: 石垣は味方の受ける傷を3割減らす。礎は、倒れる傷を体力1で止める", () => {
+  const PG = ["nagi", "ganji", "hayase"];
+  const roster = { nagi: grown("nagi", 5), ganji: grown("ganji", 9), hayase: grown("hayase", 5) };
+  const hurtBy = (b) => {
+    const before = b.heroes.map((h) => h.hp);
+    foeAct(b, 0);
+    return before.reduce((a, v, k) => a + v - b.heroes[k].hp, 0);
+  };
+  const plain = hurtBy(createBattle(PG, "kogashira", mid, roster, {}));
+  const b = createBattle(PG, "kogashira", mid, roster, {});
+  b.active = "ganji";
+  assert.equal(act(b, { type: "tech", id: "ishigaki" }), true);
+  const walled = hurtBy(b);
+  assert.ok(plain > 3 && walled < plain && walled >= Math.floor(plain * 0.6), plain + " -> " + walled);
+  // 礎：いちばん傷ついた味方に掛かる
+  const c = createBattle(PG, "kogashira", mid, roster, {});
+  c.heroes[0].hp = 1;
+  c.active = "ganji";
+  assert.equal(act(c, { type: "tech", id: "ishizue" }), true);
+  assert.equal(c.heroes[0].endure, true);
+  for (let i = 0; i < 12 && c.heroes[0].endure; i++) for (let k = 0; k < 3; k++) foeAct(c, k);
+  assert.equal(c.heroes[0].endure, false);
+  assert.equal(c.heroes[0].hp, 1);
 });

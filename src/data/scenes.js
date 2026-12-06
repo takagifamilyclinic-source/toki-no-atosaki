@@ -1,3 +1,4 @@
+import { CH1_SCENES, CH1_OBJS } from "./ch1.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
 // objs: 押して話す・調べる物。exits: 出入口。enter: 入ったときに起きる出来事。
@@ -555,3 +556,7 @@ SCENES.port_now.objs.push({
 // 序章の後半（finale.js）の場面と、既にある場面へ足す物
 Object.assign(SCENES, FINALE_SCENES);
 for (const [id, objs] of Object.entries(FINALE_OBJS)) SCENES[id].objs.push(...objs);
+
+// 1章（ch1.js）
+Object.assign(SCENES, CH1_SCENES);
+for (const [id, objs] of Object.entries(CH1_OBJS)) SCENES[id].objs.push(...objs);

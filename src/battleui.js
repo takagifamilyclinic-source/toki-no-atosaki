@@ -59,8 +59,8 @@ const FX = {
 };
 FX[TRIO_NAME] = "trio";
 // 絵の高さ（画面の単位）
-const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kuregui: 260, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
-const PLAIN = { nagi: "slash", sayo: "arrow", hayase: "smash" };
+const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
+const PLAIN = { nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {
   const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);

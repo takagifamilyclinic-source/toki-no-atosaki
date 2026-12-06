@@ -6,6 +6,14 @@ import { drawArt, drawBg } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
+  sakaba: "npc_sakaba",
+  mizusaki: "npc_mizusaki",
+  shoki: "npc_shoki",
+  uriko: "npc_uriko",
+  machiko: "npc_machiko",
+  kagiban: "npc_kagiban",
+  foe_kagiban: "foe_kagiban",
+  foe_kui: "foe_tatemochi",
   kashira: "npc_kashira",
   uro: "npc_uro",
   tsugumi: "npc_tsugumi",
@@ -26,7 +34,7 @@ const NPC_ART = {
 import { FIELD_H } from "./roam.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi"]);
+const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
 const THING_ART = { kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
@@ -93,7 +101,7 @@ export const PAL = {
   },
 };
 
-export const CHARA = { nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f" };
+export const CHARA = { nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
 
 function poly(ctx, pts) {
   ctx.beginPath();
@@ -372,6 +380,35 @@ function prop(ctx, pr, p, cam, era, t) {
       ctx.fillRect(x - 96, gy - 190, 192, 18);
       ctx.fillRect(x - 80, gy - 150, 160, 12);
       break;
+    case "mio": {
+      // 水門の前に並ぶ澪標（横木つきの杭）。水路図が残った歴史でだけ立っている
+      // 格子は上がっている：門の中を暗く塗り、上のはしに格子の下端だけ残す
+      ctx.fillStyle = "#0d1418";
+      ctx.beginPath();
+      ctx.moveTo(x - 86, 470);
+      ctx.lineTo(x - 86, 300);
+      ctx.quadraticCurveTo(x - 86, 222, x, 218);
+      ctx.quadraticCurveTo(x + 98, 222, x + 98, 300);
+      ctx.lineTo(x + 98, 470);
+      ctx.fill();
+      ctx.fillStyle = "#3a3f44";
+      for (let k = -3; k <= 4; k++) ctx.fillRect(x + k * 22 - 3, 226 + Math.abs(k) * 5, 6, 30 - Math.abs(k) * 4);
+      ctx.fillStyle = "rgba(60,110,100,0.5)";
+      ctx.fillRect(x - 86, 452, 184, 18);
+      for (let k = -2; k <= 2; k++) {
+        if (k === 0) continue;
+        const px = x + k * 120;
+        ctx.fillStyle = "#5b4630";
+        ctx.fillRect(px - 6, 392, 12, 126);
+        ctx.fillStyle = "#3f3122";
+        ctx.fillRect(px - 6, 392, 4, 126);
+        ctx.fillStyle = "#6d5539";
+        ctx.fillRect(px - 26, 404, 52, 9);
+        ctx.fillStyle = "rgba(210,230,220,0.35)";
+        ctx.fillRect(px - 12, 514 + Math.sin(t * 2 + k) * 1.5, 24, 3);
+      }
+      break;
+    }
     case "flood": {
       // 水に沈んだ洞の奥。水際から右へ、だんだん暗い水に沈んでいく
       const g = ctx.createLinearGradient(x - 60, 0, x + 300, 0);
@@ -547,7 +584,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const big = o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }

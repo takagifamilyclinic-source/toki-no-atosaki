@@ -59,6 +59,18 @@ export const HAVE = [
   "obj_nae",
   "obj_ido",
   "obj_fune",
+  "bg_mio_now",
+  "bg_mio_past",
+  "bg_shiro_now",
+  "bg_chika_now",
+  "hero_ganji",
+  "npc_sakaba",
+  "npc_mizusaki",
+  "npc_shoki",
+  "npc_uriko",
+  "npc_machiko",
+  "npc_kagiban",
+  "foe_kagiban",
 ];
 
 export const ART = {};

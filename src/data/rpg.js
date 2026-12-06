@@ -37,6 +37,18 @@ export const HERO_BASE = {
     spd: 0.8,
     grow: { hp: 18, tp: 2, atk: 4, def: 2, spd: 0.015 },
   },
+  // 盾役。打たれ強く、攻めは弱い
+  ganji: {
+    name: "ガンジ",
+    type: "michi",
+    arm: "戦つるはし",
+    hp: 175,
+    tp: 12,
+    atk: 18,
+    def: 12,
+    spd: 0.85,
+    grow: { hp: 20, tp: 2, atk: 2, def: 2, spd: 0.015 },
+  },
 };
 
 // わざ。lv で覚える。eff は battle.js が読む
@@ -183,6 +195,40 @@ export const TECHS = {
       eff: { one: 3.4, type: "plain" },
     },
   ],
+  ganji: [
+    {
+      id: "ishigaki",
+      lv: 1,
+      name: "石垣",
+      tp: 5,
+      note: "しばらく、味方みんなの受ける傷を3割減らす",
+      eff: { wall: 6 },
+    },
+    {
+      id: "migawari",
+      lv: 3,
+      name: "身代わり",
+      tp: 5,
+      note: "しばらく敵の攻めを一人で受け、受ける傷を半分にする",
+      eff: { guard: 3 },
+    },
+    {
+      id: "kaeshiishi",
+      lv: 6,
+      name: "返し石",
+      tp: 6,
+      note: "1体を打つ。自分が傷ついているほど重くなる",
+      eff: { one: 1.5, type: "plain", revenge: 2.2 },
+    },
+    {
+      id: "ishizue",
+      lv: 9,
+      name: "礎",
+      tp: 8,
+      note: "いちばん傷ついた味方が、次に倒れる傷を受けても体力1で踏みとどまる",
+      eff: { endure: 1 },
+    },
+  ],
 };
 
 // 武器（who が持てる人）・身につける物・かざり。rank は強さの段
@@ -269,6 +315,10 @@ export const GEAR = {
     atk: 28,
     price: 0,
   },
+  // ガンジ：戦つるはし
+  tsuru0: { kind: "weapon", who: "ganji", rank: 1, name: "橋守のつるはし", atk: 0, price: 0 },
+  tsuru1: { kind: "weapon", who: "ganji", rank: 2, name: "石切りのつるはし", atk: 8, price: 320 },
+  tsuru2: { kind: "weapon", who: "ganji", rank: 3, name: "澪標の戦つるはし", atk: 16, price: 760 },
   // ハヤセ：戦槌
   tsuchi0: {
     kind: "weapon",
@@ -372,6 +422,7 @@ export const START_WEAPON = {
   nagi: "hakuto0",
   sayo: "yumi0",
   hayase: "tsuchi0",
+  ganji: "tsuru0",
 };
 export const SLOTS = ["weapon", "armor", "charm"];
 export const SLOT_NAME = {
@@ -542,6 +593,14 @@ export const SHOPS = {
       "hayashio",
     ],
   },
+};
+
+// 1章：王都 澪標
+SHOPS.mio = {
+  name: "澪標の物売り",
+  goods: ["yakiuo", "hamanabe", "tairyo", "mitsuame", "kitsukezake", "okayaku", "kemuri", "chikaramizu", "hakuto3", "tsuchi3", "tsuru1", "tsuru2", "yoroi3", "yoroi4", "kazari_shio", "kazari_kaze"].filter(
+    (k) => !GEAR[k] || GEAR[k].price > 0,
+  ),
 };
 
 export const MONEY = "銭";

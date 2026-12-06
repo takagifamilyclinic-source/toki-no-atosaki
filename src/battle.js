@@ -125,6 +125,24 @@ export const FOES = {
     burst: "ひと呑み",
     allMul: 1.4,
   },
+  // 1章の主。こぼれ火に深く願った城の鍵番（人。倒すと火が抜けるだけ）
+  kagiban: {
+    name: "鍵番",
+    hp: 1900,
+    atk: 55,
+    def: 22,
+    spd: 1.0,
+    kind: "human",
+    color: "#5a4a7a",
+    exp: 520,
+    gold: 420,
+    big: true,
+    all: "鍵束ふり",
+    pattern: ["hit", "all", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "錠おろし",
+    allMul: 1.4,
+  },
   // ---- 鯱党（しぶき1.5倍） ----
   scout: {
     name: "鯱党の斥候",
@@ -307,6 +325,11 @@ export const BATTLES = {
   // 腕だめし（強い相手。勝つと良い物が手に入る）
   kogashira: { rec: 5, foes: ["scout", "kogashira", "scout"] },
   nushi: { rec: 7, foes: ["yuhami", "shinhami", "yuhami"] },
+  // 1章：王都 澪標
+  mio_kui: { rec: 5, foes: ["kosyu", "tatemochi", "yumimochi"] },
+  chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
+  chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
+  kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
   // 序章の最後。暮れ残りの折れた灯台
   kure: { rec: 5, foes: ["sunahami", "kuregui", "sunahami"] },
 };
@@ -529,7 +552,12 @@ function strikeHero(b, f, h, mul, half) {
     Math.round(f.atk * mul * f.atkMul * vary(b) - h.def / 2),
   );
   if (half) amount = Math.max(1, Math.round(amount / 2));
+  if (b.wallN > 0) amount = Math.max(1, Math.round(amount * 0.7)); // 石垣
   h.hp = Math.max(0, h.hp - amount);
+  if (h.hp === 0 && h.endure) {
+    h.endure = false; // 礎
+    h.hp = 1;
+  }
   if (h.hp === 0) {
     h.gauge = 0;
     h.guard = 0;
@@ -606,6 +634,7 @@ function foeTurn(b, f) {
       return;
     }
   }
+  if (b.wallN > 0) b.wallN -= 1;
   const wall = targets.find((h) => h.guard > 0);
   const h = wall || aimAt(b, f, targets);
   const index = b.heroes.indexOf(h);
@@ -765,7 +794,9 @@ function useTech(b, me, t, target) {
       b,
       b.foes[target] && b.foes[target].hp > 0 ? target : firstFoe,
     );
-    hitFoe(b, j.index, pow(me) * e.one, e.type, !!e.pierce, j.covered);
+    // 返し石：自分が傷ついているほど重い
+    const rev = e.revenge ? 1 + (1 - me.hp / me.maxHp) * e.revenge : 1;
+    hitFoe(b, j.index, pow(me) * e.one * rev, e.type, !!e.pierce, j.covered);
     if (e.blind && b.foes[j.index]) b.foes[j.index].miss = true;
   }
   if (e.line || e.area) {
@@ -789,6 +820,11 @@ function useTech(b, me, t, target) {
     for (const h of alive(b.heroes))
       if (h !== me) h.gauge = Math.min(100, h.gauge + e.haste);
   if (e.guard) me.guard = e.guard;
+  if (e.wall) b.wallN = e.wall + 1;
+  if (e.endure) {
+    const low = alive(b.heroes).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    if (low) low.endure = true;
+  }
 }
 
 function useItemInBattle(b, key, index) {

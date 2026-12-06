@@ -2,7 +2,7 @@ import { test } from "./cond.js";
 import { setFlag, visit, join, addItem } from "./state.js";
 import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
-import { restAll, equipBest } from "./data/rpg.js";
+import { restAll, equipBest, gainExp, expNeed } from "./data/rpg.js";
 
 export const KNOWN = [
   "say",
@@ -114,9 +114,14 @@ export function createRunner(s, opts = {}) {
         case "flag":
           setFlag(s, c[1]);
           break;
-        case "join":
+        case "join": {
           join(s, c[1]);
+          // c[2]＝加わるときの最低Lv。ナギより1つ下までは追いつかせる
+          const st = s.heroes[c[1]];
+          const want = c[2] ? Math.max(c[2], ((s.heroes.nagi && s.heroes.nagi.lv) || 1) - 1) : 0;
+          while (st && st.lv < want) gainExp(c[1], st, expNeed(st.lv) - st.exp);
           break;
+        }
         case "item":
           addItem(s, c[1], c[2] || 1);
           break;
@@ -130,7 +135,7 @@ export function createRunner(s, opts = {}) {
             s.sceneId = sc.id;
             s.era = sc.era;
             s.x = c[2] ?? sc.entryX ?? 200;
-            s.y = 600;
+            s.y = Math.max(600, sc.band[0]);
           }
           break;
         }

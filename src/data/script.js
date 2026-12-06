@@ -1,3 +1,4 @@
+import { CH1_EVENTS, wrapMother } from "./ch1.js";
 import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
 // 呼び名と筋は docs/世界設定.md に合わせる。
@@ -697,3 +698,7 @@ export const EVENTS = {
 const PILLAR_OLD = EVENTS.pillar;
 Object.assign(EVENTS, FINALE_EVENTS);
 EVENTS.pillar = [["if", "uro", FINALE_EVENTS.pillar_end, PILLAR_OLD]];
+
+// 1章（ch1.js）。一の輪のあと、家の母に紐を結ぶかを選べる
+Object.assign(EVENTS, CH1_EVENTS);
+EVENTS.mother = wrapMother(EVENTS.mother);
