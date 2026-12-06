@@ -3,6 +3,7 @@
 import { W, H } from "./data/world.js";
 import { SEA_PORTS as PORTS2, SEA_AT } from "./data/ch2.js";
 import { CH3_SEA_PORTS } from "./data/ch3.js";
+import { CH4_SEA_PORTS, CH4_SEA_AT } from "./data/ch4.js";
 import { test } from "./cond.js";
 import { ART, drawArt } from "./art.js";
 
@@ -24,8 +25,8 @@ function along(a, b, k) {
 
 export function createSea(s) {
   // 話が進むと港が増える。land: false の所は、着けない（図の上で話すだけ）
-  const SEA_PORTS = PORTS2.concat(CH3_SEA_PORTS).filter((p) => test(p.when, s.flags));
-  const hereId = s.seaAt || SEA_AT[s.sceneId] || "mio";
+  const SEA_PORTS = PORTS2.concat(CH3_SEA_PORTS, CH4_SEA_PORTS).filter((p) => test(p.when, s.flags));
+  const hereId = s.seaAt || SEA_AT[s.sceneId] || CH4_SEA_AT[s.sceneId] || "mio";
   const here = SEA_PORTS.find((p) => p.id === hereId) || SEA_PORTS[0];
   const canLand = here.land !== false;
   const m = { closed: false, dest: null, here: here.id };

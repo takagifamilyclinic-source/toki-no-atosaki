@@ -1,6 +1,7 @@
 import { CH1_EVENTS, wrapMother } from "./ch1.js";
 import { CH2_EVENTS, wrapMother2, wrapElder2 } from "./ch2.js";
 import { CH3_EVENTS, wrapTsugumi3, wrapMother3, wrapBoat3 } from "./ch3.js";
+import { CH4_EVENTS } from "./ch4.js";
 import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
 // 呼び名と筋は docs/世界設定.md に合わせる。
@@ -536,7 +537,7 @@ EVENTS.mother = wrapMother2(EVENTS.mother);
 EVENTS.elder = wrapElder2(EVENTS.elder);
 
 // 3章（ch3.js）。暮れ残りの鈴を持った子から始まる
-Object.assign(EVENTS, CH3_EVENTS);
+Object.assign(EVENTS, CH3_EVENTS, CH4_EVENTS);
 EVENTS.tsugumi = wrapTsugumi3(EVENTS.tsugumi);
 EVENTS.mother = wrapMother3(EVENTS.mother);
 EVENTS.depart = wrapBoat3(EVENTS.depart);

@@ -1678,3 +1678,85 @@ t("凪: 止め鈴で止まった敵はゲージが進まず、大きな相手に
   assert.equal(k.heroes[0].gauge, 10);
   assert.ok(k.heroes[1].gauge > 10);
 });
+
+t("4章: 逆潮の浜→長に止められる→300年前で石垣→現在が変わる→火口→20年前の夜→二の輪→ハカリが去るまで通る", async () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  const exits = (sceneId) => (SCENES[sceneId].exits || []).filter((e) => test(e.when, s.flags)).map((e) => e.to);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "t_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi"]) join(s, id);
+  s.visited = ["now", "sail", "past", "dusk"];
+  s.mode = "scene";
+  s.sceneId = "saka_now";
+  s.era = "now";
+  assert.equal(enterEvent(SCENES.saka_now, s.flags), "k_arrive");
+  run("k_arrive");
+  assert.equal(enterEvent(SCENES.saka_now, s.flags), null);
+  // 長に止められているあいだは、火口へ上がれない
+  run("k_osa");
+  assert.ok(s.flags.k_osa);
+  assert.deepEqual(exits("saka_now"), []);
+  assert.equal(see("saka_now", "hakari"), true);
+  // 300年前へは、この浜から渡れる。20年前へは、まだ渡れない
+  assert.deepEqual(canSwitch(s, "past"), { ok: true });
+  assert.equal(canSwitch(s, "oya").ok, false);
+  switchEra(s, "past");
+  assert.equal(s.sceneId, "saka_past");
+  assert.equal(enterEvent(SCENES.saka_past, s.flags), "k_past");
+  run("k_past");
+  run("k_toumoku"); // カジカに会う前は、頭目は口をきかない
+  assert.ok(!s.flags.k_toumoku);
+  run("k_kajika");
+  run("k_kajika"); // 頭目を止める前は、石垣の話にならない
+  assert.ok(!s.flags.k_dan);
+  run("k_toumoku");
+  assert.ok(s.flags.k_wish);
+  run("k_kajika");
+  assert.ok(s.flags.k_dan);
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "saka_now");
+  run("k_osa");
+  assert.ok(s.flags.k_osa2);
+  assert.deepEqual(exits("saka_now"), ["kako_now"]);
+  assert.equal(see("saka_now", "hakari"), false);
+  s.sceneId = "kako_now";
+  run("k_lake");
+  assert.ok(s.flags.k_lake && s.visited.includes("oya"));
+  assert.deepEqual(canSwitch(s, "oya"), { ok: true });
+  // 浜からは、20年前へ渡れない
+  s.sceneId = "saka_now";
+  assert.deepEqual(canSwitch(s, "oya"), { ok: false, why: "far" });
+  s.sceneId = "kako_now";
+  switchEra(s, "oya");
+  assert.equal(s.sceneId, "kako_oya");
+  run("k_hakari3"); // 夜を見る前は、誰もいない
+  assert.ok(!s.flags.k_end);
+  run("k_night");
+  assert.ok(s.flags.k_night && s.flags.k_ring);
+  assert.equal(see("kako_oya", "hakari"), true);
+  run("k_hakari3");
+  assert.ok(s.flags.k_end);
+  assert.equal(s.sceneId, "kako_now");
+  assert.equal(s.era, "now");
+  assert.equal(see("saka_now", "kobune"), true); // 小舟は返してある
+  s.sceneId = "saka_now";
+  run("k_kobune");
+  run("k_osa");
+  // 内海の図：逆潮の浜に着ける。磐座は見えるが着けない
+  const { createSea } = await import("../src/sea.js");
+  s.sceneId = "saka_now";
+  const sea = createSea(s);
+  assert.equal(sea.here, "saka");
+  assert.ok(sea.go("iwa"));
+});

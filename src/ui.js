@@ -81,7 +81,7 @@ export function drawMenu(ctx, s) {
 }
 
 // 話し手の色（名札の帯）
-const WHO_COLOR = { てびき: "#e8c56a", ミギワ: "#b8902a", ツグミ: "#b0707e", ハカリ: "#5a6a8a", ナギ: "#2f6fd0", サヨ: "#e0603a", ハヤセ: "#3f8a4f", ガンジ: "#7d8590", トウマ: "#3d5a80", セリ: "#a8587a" };
+const WHO_COLOR = { てびき: "#e8c56a", ミギワ: "#b8902a", ツグミ: "#b0707e", ハカリ: "#5a6a8a", 島の長: "#8a6a4a", カジカ: "#8a3b34", 鯱党の頭目: "#6a3b5a", ナギ: "#2f6fd0", サヨ: "#e0603a", ハヤセ: "#3f8a4f", ガンジ: "#7d8590", トウマ: "#3d5a80", セリ: "#a8587a" };
 
 export function drawSay(ctx, view, t) {
   const x = 70;

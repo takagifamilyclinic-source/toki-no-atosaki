@@ -3,6 +3,7 @@ import { FINALE_PLACE } from "./finale.js";
 import { CH1_PLACES } from "./ch1.js";
 import { CH2_PLACES, CH2_PLACE_SCENES } from "./ch2.js";
 import { CH3_PLACES, CH3_PLACE_SCENES, CH3_PLACE_LABELS } from "./ch3.js";
+import { CH4_PLACES } from "./ch4.js";
 
 export const W = 1280;
 export const H = 720;
@@ -121,7 +122,7 @@ PLACES.push(FINALE_PLACE);
 PLACES.push(...CH1_PLACES);
 PLACES.push(...CH2_PLACES);
 for (const [id, sc] of Object.entries(CH2_PLACE_SCENES)) Object.assign(PLACES.find((p) => p.id === id).scene, sc);
-PLACES.push(...CH3_PLACES);
+PLACES.push(...CH3_PLACES, ...CH4_PLACES);
 for (const [id, sc] of Object.entries(CH3_PLACE_SCENES)) Object.assign(PLACES.find((p) => p.id === id).scene, sc);
 for (const [id, lb] of Object.entries(CH3_PLACE_LABELS)) Object.assign(PLACES.find((p) => p.id === id).label, lb);
 

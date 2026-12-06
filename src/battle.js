@@ -143,6 +143,53 @@ export const FOES = {
     burst: "錠おろし",
     allMul: 1.4,
   },
+  // ---- 4章：逆潮諸島 ----
+  // 湯気のかたまり。刀と槌の「たたかう」が半分すり抜ける
+  yugehami: {
+    name: "ユゲハミ",
+    hp: 780,
+    atk: 56,
+    def: 14,
+    spd: 1.35,
+    kind: "hami",
+    color: "#c8d0d8",
+    exp: 150,
+    gold: 90,
+    fly: 0.5,
+  },
+  // 冷えた溶岩。固く、溜めて打つ
+  hieiwa: {
+    name: "ヒエイワ",
+    hp: 1500,
+    atk: 62,
+    def: 60,
+    spd: 0.8,
+    kind: "hami",
+    color: "#4a4448",
+    exp: 190,
+    gold: 120,
+    pattern: ["hit", "charge"],
+    chargeMul: 1.5,
+    burst: "岩なだれ",
+  },
+  // 4章の主。火を抜いた跡に集まった灰と冷えた水
+  hainushi: {
+    name: "ハイヌシ",
+    hp: 6000,
+    atk: 86,
+    def: 34,
+    spd: 1.05,
+    kind: "hami",
+    color: "#8a8a92",
+    exp: 2000,
+    gold: 1200,
+    big: true,
+    all: "灰ふらし",
+    pattern: ["hit", "mist", "hit", "all", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "冷え崩れ",
+    allMul: 1.3,
+  },
   // ---- 3章：暮れ残りの鐘の浜 ----
   // 止まった水のかたまり。こちらのゲージを引き戻してくる
   nagarezu: {
@@ -408,6 +455,11 @@ export const BATTLES = {
   chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
   chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
+  // 4章：逆潮諸島
+  kako_steam: { rec: 14, foes: ["yugehami", "yugehami", "yugehami"] },
+  kako_rock: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },
+  saka_wish: { rec: 14, foes: ["hieiwa", "yugehami", "hieiwa"] },
+  hainushi: { rec: 16, foes: ["hainushi"] },
   // 3章：暮れ残りの鐘の浜
   kane_still: { rec: 12, foes: ["nagarezu", "nagarezu", "nagarezu"] },
   kane_mist: { rec: 11, foes: ["nagarezu", "yodomi", "nagarezu"] },
