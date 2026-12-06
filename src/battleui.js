@@ -1,4 +1,5 @@
 // 戦闘の絵と操作。計算は battle.js。場面の絵の上に重ねて描く。
+import { sfx } from "./sound.js";
 // 画面の下に窓を置く：左が命令、右が仲間の体力・わざの力・ゲージ。
 import {
   createBattle,
@@ -230,8 +231,10 @@ export function createSession(s, battleId, canLeave = false) {
     for (const e of b.events) {
       if (e.kind === "name") {
         banner = { text: e.text, t: 1100 };
+        sfx("tech");
         continue;
       }
+      sfx(e.kind === "heal" ? "heal" : e.kind === "miss" ? "miss" : e.kind === "hit" ? (e.side === "hero" ? "hurt" : "hit") : "");
       const p = e.side === "foe" ? foePos(e.index) : heroPos(e.index);
       if (e.kind === "heal") spawn("heal", p.x, p.y, { dur: 700 });
       else if (e.kind === "hit") {

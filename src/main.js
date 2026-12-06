@@ -23,6 +23,22 @@ import { createSession } from "./battleui.js";
 import { loadArt } from "./art.js";
 import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
+import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
+
+// 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
+const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
+const SND_PLAY = { x: 184, y: 76, w: 84, h: 50 };
+const inBtn = (b, px, py) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+function drawSndBtn(c, b) {
+  c.fillStyle = "rgba(16,22,34,0.75)";
+  c.beginPath();
+  c.roundRect(b.x, b.y, b.w, b.h, 12);
+  c.fill();
+  c.fillStyle = isMuted() ? "#9aa3b2" : "#fff";
+  c.font = "20px sans-serif";
+  c.textAlign = "center";
+  c.fillText(isMuted() ? "音なし" : "音あり", b.x + b.w / 2, b.y + b.h / 2 + 7);
+}
 
 // 古い Safari（15 以前）には roundRect が無いので、角丸を自前で描く
 if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) {
@@ -182,6 +198,7 @@ function enterScene(id, x) {
 
 function exitTo(exit) {
   const sc = SCENES[s.sceneId];
+  sfx("door");
   if (exit.to === "map") {
     const place = PLACES.find((p) => p.id === sc.place);
     s.mode = "map";
@@ -197,6 +214,7 @@ function startSwitch(era) {
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   sctx.drawImage(canvas, 0, 0);
   switchEra(s, era);
+  sfx("era");
   fade = { t: 0, dur: 0.8 };
   menuOpen = false;
   afterArrive();
@@ -225,7 +243,14 @@ function begin(fresh) {
 function onDown(ev) {
   ev.preventDefault();
   const { x: px, y: py } = toLogical(ev);
+  unlock();
   if (screen === "title") {
+    if (inBtn(SND_TITLE, px, py)) {
+      toggleMute();
+      sfx("ok");
+      return;
+    }
+    sfx("ok");
     if (confirmFresh) {
       if (ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(true);
       else confirmFresh = false;
@@ -240,7 +265,10 @@ function onDown(ev) {
   if (runner.busy) {
     if (battle) battle.tap(px, py);
     else if (shop) shop.tap(px, py);
-    else runner.tap();
+    else {
+      if (runner.view && runner.view.kind === "say") sfx("next");
+      runner.tap();
+    }
     return;
   }
   if (bag) {
@@ -256,17 +284,27 @@ function onDown(ev) {
     if (era) {
       const c = canSwitch(s, era);
       if (c.ok) startSwitch(era);
-      else say(WHY_TEXT[c.why]);
+      else {
+        sfx("no");
+        say(WHY_TEXT[c.why]);
+      }
     } else menuOpen = false;
     return;
   }
+  if (inBtn(SND_PLAY, px, py)) {
+    toggleMute();
+    sfx("ok");
+    return;
+  }
   if (hitBagBtn(px, py)) {
+    sfx("ok");
     bag = createBag(s);
     target = null;
     pending = null;
     return;
   }
   if (s.flags.watch && ui.hitWatch(px, py)) {
+    sfx("ok");
     menuOpen = true;
     target = null;
     pending = null;
@@ -356,8 +394,10 @@ function arrive() {
   moving = false;
   if (!p) return;
   if (p.place) {
-    if (Math.hypot(p.place.x - s.x, p.place.y - s.y) <= p.place.r + 12)
+    if (Math.hypot(p.place.x - s.x, p.place.y - s.y) <= p.place.r + 12) {
+      sfx("door");
       enterScene(p.place.scene[s.era]);
+    }
   } else if (p.obj) {
     if (Math.abs(p.obj.x - s.x) <= 90) runner.start(EVENTS[p.obj.event]);
   } else if (p.exit) {
@@ -367,15 +407,30 @@ function arrive() {
 
 function update(dt) {
   time += dt;
+  const bid = battle && runner.view && runner.view.kind === "battle" ? runner.view.id : null;
+  setBgm(
+    pickBgm({
+      title: screen === "title" || !!runner.pic,
+      battleId: bid,
+      strong: !!bid && /nushi|kogashira|boss|last/.test(bid),
+      sceneId: s.mode === "scene" ? s.sceneId : null,
+      era: s.era,
+    }),
+  );
+  updateSound();
   if (toast && (toast.t -= dt) <= 0) toast = null;
   if (screen !== "play") return;
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   runner.tick(dt * 1000);
   if (runner.view && runner.view.kind === "battle") {
-    if (!battle) battle = createSession(s, runner.view.id, !!fighting);
+    if (!battle) {
+      battle = createSession(s, runner.view.id, !!fighting);
+      sfx("encounter");
+    }
     battle.update(dt * 1000);
     if (battle.done === "win" || battle.done === "leave") {
       leftFight = battle.done === "leave";
+      if (!leftFight) sfx("win");
       battle = null;
       runner.resolve("win");
     }
@@ -529,6 +584,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (screen === "title") {
     ui.drawTitle(ctx, time, savedExists, VERSION, confirmFresh, (c) => drawTitleArt(c, time));
+    drawSndBtn(ctx, SND_TITLE);
     return;
   }
   const flash =
@@ -562,7 +618,10 @@ function draw() {
   if (!movie) ui.drawLabel(ctx, `${ERA_NAME[era]}　${title}`, VERSION);
   if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time);
   if (menuOpen) ui.drawMenu(ctx, s);
-  if (!runner.busy && !menuOpen) drawBagBtn(ctx);
+  if (!runner.busy && !menuOpen) {
+    drawBagBtn(ctx);
+    drawSndBtn(ctx, SND_PLAY);
+  }
   if (battle) battle.draw(ctx, time);
   if (shop) shop.draw(ctx, time);
   if (bag) bag.draw(ctx, time);
@@ -590,6 +649,7 @@ requestAnimationFrame(frame);
 checkUpdate();
 loadArt();
 loadMovies();
+loadSound();
 
 // 確認用（自動の通し確認で使う）
 window.__toki = {
