@@ -3,6 +3,7 @@ import { setFlag, visit, join, addItem } from "./state.js";
 import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
 import { restAll, equipBest, gainExp, expNeed } from "./data/rpg.js";
+import { SEA_DEST } from "./data/ch2.js";
 
 // セリフを1字ずつ出す。句読点で息をつぐ
 const CHAR_MS = 42;
@@ -38,6 +39,8 @@ export const KNOWN = [
   "give",
   "pic",
   "choice",
+  "sea",
+  "seago",
 ];
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
@@ -53,6 +56,7 @@ export function createRunner(s, opts = {}) {
     start(cmds) {
       if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
       queue = cmds.slice();
+      s.seaAt = null; // 海の上の居場所は、1つの出来事の中だけで持つ
       r.busy = true;
       advance();
       return true;
@@ -87,7 +91,7 @@ export function createRunner(s, opts = {}) {
       if (!r.busy || !r.view) return;
       if (r.view.kind === "battle") {
         if (result === "win") advance();
-      } else if (r.view.kind === "shop") advance(); // 店は閉じたら先へ
+      } else if (r.view.kind === "shop" || r.view.kind === "sea") advance(); // 店・内海の図は閉じたら先へ
     },
     tick(dt) {
       if (r.view && r.view.kind === "flash") {
@@ -125,6 +129,16 @@ export function createRunner(s, opts = {}) {
         case "shop":
           r.view = { kind: "shop", id: c[1] };
           return;
+        case "sea": // 内海の図を開く。着いた港は s.seaDest に入る
+          r.view = { kind: "sea" };
+          return;
+        case "seago": {
+          const dest = s.seaDest;
+          s.seaAt = dest === "naka" ? "naka" : null;
+          s.seaDest = null;
+          queue = (SEA_DEST[dest] || []).concat(queue);
+          break;
+        }
         case "give": // 最初の武器を過去に預ける（手もとから無くなる）
           setFlag(s, "gave_" + c[1]);
           for (const id of s.party) if (s.heroes[id] && s.heroes[id].weapon === c[1]) equipBest(s);

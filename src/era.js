@@ -3,6 +3,8 @@ import { PLACES } from "./data/world.js";
 import { nearestWalkable } from "./overworld.js";
 import { ERAS } from "./state.js";
 
+const MAP_ERAS = ["now", "past", "dusk"]; // 谷の全体図がある時代
+
 export const WHY_TEXT = {
   same: "いまいる時代",
   unvisited: "まだ渡ったことがない",
@@ -21,7 +23,9 @@ export function canSwitch(s, toEra) {
   if (s.mode === "scene") {
     const place = PLACES.find((p) => p.id === SCENES[s.sceneId].place);
     if (place && place.far && !place.scene[toEra]) return { ok: false, why: "far" };
-  }
+    // 全体図の無い時代（帆の時代）へは、その時代の場面がある土地からだけ
+    if (!MAP_ERAS.includes(toEra) && !(place && place.scene[toEra])) return { ok: false, why: "far" };
+  } else if (!MAP_ERAS.includes(toEra)) return { ok: false, why: "far" };
   return { ok: true };
 }
 

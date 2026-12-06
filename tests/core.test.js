@@ -1473,3 +1473,111 @@ t("店の品ぞろえは、話が進むと増える", async () => {
   assert.ok(!stockOf("yorozu_now", s).includes("yumi1"));
 });
 
+t("2章: 母の紐→梁の札→150年前→ミギワ→進水→内海の図まで通る", async () => {
+  const { trioInfo } = await import("../src/battle.js");
+  const { createSea } = await import("../src/sea.js").catch(() => ({}));
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id, pick = 0, port = "mio") => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(pick);
+      if (r.view && r.view.kind === "shop") r.resolve("close");
+      if (r.view && r.view.kind === "sea") {
+        s.seaDest = port;
+        r.resolve("close");
+      }
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_depart", "m_arrive", "m_elder", "m_ring", "m_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji"]) join(s, id);
+  s.visited = ["now", "past", "dusk"];
+  s.mode = "scene";
+  s.sceneId = "mio_now";
+  // 紐をもらう前は、酒場で札の話にならない。150年前へも渡れない
+  run("elder");
+  assert.ok(!s.flags.s_tally);
+  assert.equal(canSwitch(s, "sail").ok, false);
+  run("mother");
+  assert.ok(s.flags.s_cord);
+  run("elder");
+  assert.ok(s.flags.s_tally);
+  assert.deepEqual(canSwitch(s, "sail"), { ok: true });
+  // 谷の場面や全体図からは、150年前へ渡れない
+  s.sceneId = "port_now";
+  assert.deepEqual(canSwitch(s, "sail"), { ok: false, why: "far" });
+  s.mode = "map";
+  assert.deepEqual(canSwitch(s, "sail"), { ok: false, why: "far" });
+  s.mode = "scene";
+  s.sceneId = "mio_now";
+  switchEra(s, "sail");
+  assert.equal(s.sceneId, "mio_sail");
+  run("s_sailseen");
+  run("s_aratame"); // ミギワに会う前は、条件を聞けない
+  assert.ok(!s.flags.s_terms);
+  s.sceneId = "dock_sail";
+  assert.deepEqual(canSwitch(s, "now"), { ok: false, why: "far" });
+  run("s_migiwa");
+  assert.ok(s.flags.s_migiwa && !s.flags.s_join);
+  run("s_gate"); // まだ下りられない
+  assert.equal(s.sceneId, "dock_sail");
+  run("s_aratame");
+  assert.ok(s.flags.s_terms);
+  run("s_migiwa");
+  assert.ok(s.party.includes("migiwa"));
+  assert.ok(s.heroes.migiwa.lv >= 8);
+  assert.equal(see("dock_sail", "migiwa"), false);
+  run("s_ship"); // 底を片づける前は、進水しない
+  assert.ok(!s.flags.s_launch);
+  run("s_gate");
+  assert.equal(s.sceneId, "dock_under");
+  run("s_under");
+  run("s_funakui");
+  assert.ok(s.flags.s_funakui && s.items.ono1 === 1);
+  run("s_ship");
+  assert.ok(s.flags.s_launch && s.flags.s_end);
+  assert.equal(s.sceneId, "mio_now");
+  assert.equal(s.era, "now");
+  // 小舟はアトサキ号に替わる
+  assert.equal(see("mio_now", "mio_boat"), false);
+  assert.equal(see("mio_now", "atosaki_m"), true);
+  assert.equal(see("port_now", "sayobune"), false);
+  assert.equal(see("port_now", "atosaki_p"), true);
+  // 内海の図：谷へ／まんなかへ
+  run("sea_board", 0, "shio");
+  assert.equal(s.sceneId, "port_now");
+  s.seaVisits = 0;
+  // まんなかは港が無いので、もう一度図に戻る。2度目の行き先で降りる
+  assert.ok(r.start(EVENTS.sea_board));
+  let hops = 0;
+  for (let i = 0; i < 900 && r.busy; i++) {
+    if (r.view && r.view.kind === "choice") r.choose(0);
+    if (r.view && r.view.kind === "sea") {
+      s.seaDest = hops++ === 0 ? "naka" : "mio";
+      r.resolve("close");
+    }
+    r.tap();
+    r.tick(5000);
+  }
+  assert.equal(r.busy, false);
+  assert.ok(s.flags.s_naka);
+  assert.equal(s.sceneId, "mio_now");
+  assert.equal(s.seaAt, null);
+  // 3人技の名前は顔ぶれで決まる
+  assert.equal(trioInfo(["nagi", "sayo", "migiwa"]).name, "追い風");
+  assert.equal(trioInfo(["nagi", "sayo", "hayase"]).name, "海鳴り");
+  if (createSea) {
+    s.sceneId = "mio_now";
+    const sea = createSea(s);
+    assert.equal(sea.here, "mio");
+    assert.ok(sea.go("shio"));
+    for (let i = 0; i < 100 && !sea.closed; i++) sea.update(0.1);
+    assert.equal(sea.dest, "shio");
+  }
+});
+

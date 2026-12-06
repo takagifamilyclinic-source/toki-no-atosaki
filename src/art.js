@@ -75,6 +75,18 @@ export const HAVE = [
   "npc_machiko",
   "npc_kagiban",
   "foe_kagiban",
+  "bg_mio_sail",
+  "bg_dock_sail",
+  "bg_dock_under",
+  "bg_sea_map",
+  "hero_migiwa",
+  "npc_aratame",
+  "npc_ninai",
+  "npc_urite",
+  "foe_funakui",
+  "foe_dorohami",
+  "foe_sokobi",
+  "obj_atosaki",
 ];
 
 export const ART = {};

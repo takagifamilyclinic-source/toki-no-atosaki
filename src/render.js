@@ -6,6 +6,11 @@ import { drawArt, drawBg, ART } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
+  migiwa: "hero_migiwa",
+  aratame: "npc_aratame",
+  ninai: "npc_ninai",
+  urite: "npc_urite",
+  foe_funakui: "foe_funakui",
   sakaba: "npc_sakaba",
   mizusaki: "npc_mizusaki",
   shoki: "npc_shoki",
@@ -36,7 +41,7 @@ import { FIELD_H } from "./roam.js";
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
+const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -101,7 +106,7 @@ export const PAL = {
   },
 };
 
-export const CHARA = { nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
+export const CHARA = { migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
 
 function poly(ctx, pts) {
   ctx.beginPath();
@@ -596,11 +601,22 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const big = o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("hero_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
-    else if (THING_ART[o.id]) drawArt(ctx, THING_ART[o.id][0], x, foot + 6, THING_ART[o.id][1]);
+    else if (THING_ART[o.id]) {
+      // [絵, 高さ, 足もとの高さ, ここより下は描かない（岸壁の向こうに泊まる船）]
+      const [an, ah, ay, clipY] = THING_ART[o.id];
+      if (clipY) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, 1280, clipY);
+        ctx.clip();
+      }
+      drawArt(ctx, an, x, ay || foot + 6, ah);
+      if (clipY) ctx.restore();
+    }
     const near = Math.abs(o.x - playerX) < 240;
     const top = o.kind === "person" ? foot - 168 : 430;
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
@@ -622,3 +638,5 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
   }
 }
+// 帆の時代は、現在と同じ昼の色（絵が無いときの下地）
+PAL.sail = { ...PAL.now };

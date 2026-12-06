@@ -917,4 +917,55 @@ export function stockOf(shopId, s) {
   for (const t of tiers) if (!t.when || s.flags[t.when]) for (const k of t.goods) open.add(k);
   return shop.goods.filter((k) => open.has(k) && (!GEAR[k] || !GEAR[k].who || s.party.includes(GEAR[k].who)));
 }
-
+// ---- 2章：ミギワ（速い攻め手・からめ手） ----
+HERO_BASE.migiwa = {
+  name: "ミギワ",
+  type: "hiki",
+  arm: "手斧",
+  hp: 108,
+  tp: 16,
+  atk: 19,
+  def: 5,
+  spd: 1.35,
+  grow: { hp: 11, tp: 2, atk: 3, def: 1, spd: 0.03 },
+};
+TECHS.migiwa = [
+  { id: "nicho", lv: 1, name: "二丁がけ", tp: 3, note: "敵1体｜左右の斧で、たてつづけに斬る", eff: { one: 1.6, type: "hiki" } },
+  { id: "moyai", lv: 1, name: "もやい掛け", tp: 5, note: "敵1体｜綱を掛けて動きを止める。敵のゲージを空にする", eff: { one: 0.8, type: "hiki", bind: true } },
+  { id: "hatsuri", lv: 6, name: "はつり", tp: 6, note: "敵1体｜守りを削り取る。以後、受けるダメージが増える", eff: { one: 1.5, type: "hiki", chip: 1.4 } },
+  { id: "nageono", lv: 9, name: "投げ斧", tp: 7, note: "貫通｜斧を投げて、後ろの列まで割る", eff: { line: 1.5, type: "hiki" } },
+  { id: "hobashiri", lv: 11, name: "帆走り", tp: 8, note: "味方全体｜追い手の風。ゲージがぐっとたまる", eff: { haste: 45 } },
+];
+Object.assign(GEAR, {
+  ono0: { kind: "weapon", who: "migiwa", rank: 2, name: "船大工の手斧", atk: 8, price: 0 },
+  ono1: { kind: "weapon", who: "migiwa", rank: 3, name: "親父の手斧", atk: 16, price: 0 },
+  ono2: { kind: "weapon", who: "migiwa", rank: 4, name: "船団の戦斧", atk: 23, price: 880 },
+});
+START_WEAPON.migiwa = "ono0";
+HERO_PROFILE.migiwa = {
+  job: "早業の船大工",
+  line: ["誰よりも速く動き、敵を縛って削る。", "一撃は軽い。打たれ弱い。"],
+  pips: [3, 1, 5, 3],
+};
+Object.assign(GEAR_LORE, {
+  ono0: "船を造る斧。毎朝研いである",
+  ono1: "掘割の底で2年、錆びなかった斧。2丁そろった",
+  ono2: "船団の斬りこみ衆の斧。刃が厚い",
+});
+SHOPS.sail = {
+  name: "帆の時代の物売り",
+  goods: ["yakiuo", "hamanabe", "tairyo", "mitsuame", "kitsukezake", "okayaku", "chikaramizu", "hayashio", "yumi3", "ono2", "yoroi4", "kazari_kaze"],
+};
+SHOP_STOCK.sail = [
+  { when: null, goods: ["yakiuo", "hamanabe", "mitsuame", "kitsukezake", "okayaku", "yumi3", "yoroi4"] },
+  // 進水のあと、船出の祝いで品が増える
+  { when: "s_launch", goods: ["tairyo", "chikaramizu", "hayashio", "ono2", "kazari_kaze"] },
+];
+SHOP_TALK.sail = {
+  who: "帆の時代の物売り",
+  hi: "船乗りの要る物なら、何でもあるよ。",
+  fresh: "船出の祝いだ。奥から出してきたよ。",
+  ok: "まいど。いい風が吹くといいね。",
+  have: "それは、もう持ってるじゃないか。",
+  poor: "銭が足りないね。荷を運んで稼いどいで。",
+};

@@ -143,6 +143,51 @@ export const FOES = {
     burst: "錠おろし",
     allMul: 1.4,
   },
+  // ---- 2章：澪標の船渠の底 ----
+  // 泥にひそむ。打たれ強く、攻めを下げてくる
+  dorohami: {
+    name: "ドロハミ",
+    hp: 820,
+    atk: 46,
+    def: 30,
+    spd: 0.8,
+    kind: "hami",
+    color: "#5a5040",
+    exp: 70,
+    gold: 52,
+    pattern: ["hit", "hit", "weaken"],
+  },
+  // 青白い灯の小さなハミ。速い。体力のいちばん低い仲間を狙う
+  sokobi: {
+    name: "ソコビ",
+    hp: 230,
+    atk: 40,
+    def: 6,
+    spd: 1.6,
+    kind: "hami",
+    color: "#9ad0e0",
+    exp: 48,
+    gold: 36,
+    aim: "lowHp",
+  },
+  // 2章の主。舟底の石に寄ってきて、掘割の泥で太った
+  funakui: {
+    name: "フナクイ",
+    hp: 2600,
+    atk: 60,
+    def: 26,
+    spd: 0.95,
+    kind: "hami",
+    color: "#3a5a6a",
+    exp: 900,
+    gold: 640,
+    big: true,
+    all: "泥しぶき",
+    pattern: ["hit", "all", "hit", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "ひと呑み",
+    allMul: 1.4,
+  },
   // ---- 鯱党（しぶき1.5倍） ----
   scout: {
     name: "鯱党の斥候",
@@ -330,6 +375,10 @@ export const BATTLES = {
   chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
   chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
+  // 2章：澪標の船渠
+  dock_mud: { rec: 9, foes: ["dorohami", "sokobi", "dorohami"] },
+  dock_glow: { rec: 9, form: "clump", foes: ["sokobi", "sokobi", "sokobi"] },
+  funakui: { rec: 10, foes: ["yuhami","funakui","yuhami"] },
   // 序章の最後。暮れ残りの折れた灯台
   kure: { rec: 5, foes: ["sunahami", "kuregui", "sunahami"] },
 };
@@ -338,6 +387,7 @@ export const BATTLES = {
 const RESIST = { hami: { shibuki: 0.5 }, human: { shibuki: 1.5 } };
 
 const DUO = {
+  "hiki+hiki": { name: "二枚潮", note: "敵全体を2人で斬り、出足を大きく遅らせる" },
   "hiki+michi": { name: "大潮", note: "敵全体を叩き、味方の体力も少し回復" },
   "hiki+shibuki": {
     name: "返し波",
@@ -350,6 +400,13 @@ const DUO = {
 };
 export const TRIO_NAME = "海鳴り";
 export const TRIO_NOTE = "奥義｜3人の潮を合わせ、敵全体に特大ダメージ";
+// 3人の顔ぶれで決まる奥義（無い組は「海鳴り」）。tail＝撃ったあとに残る味方のゲージ
+export const TRIOS = {
+  "migiwa+nagi+sayo": { name: "追い風", note: "奥義｜敵全体に特大ダメージ。味方のゲージが、すぐにたまる", tail: 70 },
+};
+export function trioInfo(ids) {
+  return TRIOS[ids.slice().sort().join("+")] || { name: TRIO_NAME, note: TRIO_NOTE, tail: 0 };
+}
 
 const FILL_MS = 3000; // 速さ1の人のゲージが満ちるまで
 const TIDE = { attack: 15, tech: 22, duo: 35 };
@@ -798,6 +855,9 @@ function useTech(b, me, t, target) {
     const rev = e.revenge ? 1 + (1 - me.hp / me.maxHp) * e.revenge : 1;
     hitFoe(b, j.index, pow(me) * e.one * rev, e.type, !!e.pierce, j.covered);
     if (e.blind && b.foes[j.index]) b.foes[j.index].miss = true;
+    // ミギワ：ねらった1体だけを縛る／守りを削る
+    if (e.bind && b.foes[j.index]) b.foes[j.index].gauge = 0;
+    if (e.chip && b.foes[j.index]) b.foes[j.index].hurtMul = Math.max(b.foes[j.index].hurtMul, e.chip);
   }
   if (e.line || e.area) {
     const want = b.foes[target] && b.foes[target].hp > 0 ? target : firstFoe;
@@ -890,10 +950,11 @@ export function act(b, cmd) {
   for (const h of b.heroes) h.hold = false;
   if (cmd.type === "trio" && c.trio) {
     const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5;
-    b.events.push({ kind: "name", text: TRIO_NAME });
+    const ti = trioInfo(b.heroes.map((h) => h.id));
+    b.events.push({ kind: "name", text: ti.name });
     hitAllFoes(b, power, "all");
     for (const f of b.foes) f.gauge = 0;
-    for (const h of b.heroes) h.gauge = 0;
+    for (const h of b.heroes) h.gauge = ti.tail;
     for (const h of b.heroes) if (h !== me && h.atkDown > 0) h.atkDown -= 1;
     b.tide = 0;
   } else if (
@@ -904,7 +965,10 @@ export function act(b, cmd) {
     const key = duoKey(me.id, mate.id);
     const sum = pow(me) + pow(mate);
     b.events.push({ kind: "name", text: DUO[key].name });
-    if (key === "hiki+michi") {
+    if (key === "hiki+hiki") {
+      hitAllFoes(b, sum * 1.0, "all");
+      for (const f of b.foes) f.gauge = Math.max(0, f.gauge - 60);
+    } else if (key === "hiki+michi") {
       hitAllFoes(b, sum * 0.9, "all");
       healAll(b, 0.2);
     } else if (key === "hiki+shibuki") {

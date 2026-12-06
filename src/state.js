@@ -1,7 +1,7 @@
 import { newHero } from "./data/rpg.js";
 
-export const ERAS = ["now", "past", "dusk"];
-export const ERA_NAME = { now: "現在", past: "300年前", dusk: "暮れ残り" };
+export const ERAS = ["now", "sail", "past", "dusk"];
+export const ERA_NAME = { now: "現在", sail: "150年前", past: "300年前", dusk: "暮れ残り" };
 
 export const TEAM_MAX = 3;
 

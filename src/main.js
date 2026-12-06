@@ -24,6 +24,7 @@ import { loadArt } from "./art.js";
 import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
+import { createSea } from "./sea.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
@@ -102,10 +103,12 @@ let dpr = 1;
 let battle = null; // 戦闘中だけある
 let bag = null; // 「もちもの」を開いているあいだ
 let shop = null; // 店を開いているあいだ
+let sea = null; // 内海の図を開いているあいだ
+let seaStill = null; // 会話の後ろに出す、動かない海の図
 let roamers = []; // いまの場面を歩いている敵
 let roamKey = "";
 // 負けたときに「引き返す」を選べる、調べて始まる戦い（戦いの後にしか旗が立たない出来事）
-const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban"]);
+const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui"]);
 let fighting = null; // 触れて戦っている相手
 let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
 let face = 1; // 向き
@@ -258,6 +261,7 @@ function begin(fresh) {
   battle = null;
   bag = null;
   shop = null;
+  sea = null;
   screen = "play";
   menuOpen = false;
   wasBusy = false;
@@ -290,6 +294,7 @@ function onDown(ev) {
   if (runner.busy) {
     if (battle) battle.tap(px, py);
     else if (shop) shop.tap(px, py);
+    else if (sea) sea.tap(px, py);
     else if (runner.view && runner.view.kind === "choice") {
       const i = ui.hitChoice(runner.view, px, py);
       if (i >= 0) {
@@ -496,6 +501,16 @@ function update(dt) {
       runner.resolve("close");
     }
   } else shop = null;
+  if (runner.view && runner.view.kind === "sea") {
+    if (!sea) sea = createSea(s);
+    sea.update(dt);
+    if (sea.closed) {
+      s.seaDest = sea.dest;
+      sea = null;
+      sfx("door");
+      runner.resolve("close");
+    }
+  } else sea = null;
   if (wasBusy && !runner.busy) {
     wasBusy = false;
     if (fighting) {
@@ -621,6 +636,11 @@ function drawWorld(era) {
         drawScene(ctx, s, other, time, [], x);
         return other.title;
       }
+      // 谷の外で、その時代の場面が無いとき（船ごと渡る光）は、いまの場面のまま
+      if (place && place.far) {
+        drawScene(ctx, s, SCENES[s.sceneId], time, [], s.x);
+        return SCENES[s.sceneId].title;
+      }
     }
     if (battle && s.mode === "map") {
       drawScene(ctx, s, SCENES.sea_past, time, [], 400, true);
@@ -679,6 +699,12 @@ function draw() {
     drawSndBtn(ctx, SND_PLAY);
   }
   if (battle) battle.draw(ctx, time);
+  // まんなかでの会話のあいだは、海の図を後ろに出したままにする
+  if (sea) sea.draw(ctx, time);
+  else if (s.seaAt === "naka" && runner.busy) {
+    if (!seaStill) seaStill = createSea(s);
+    seaStill.draw(ctx, time, true);
+  } else seaStill = null;
   if (shop) shop.draw(ctx, time);
   if (bag) bag.draw(ctx, time);
   if (runner.view && runner.view.kind === "say") {

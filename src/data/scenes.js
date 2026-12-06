@@ -1,4 +1,5 @@
 import { CH1_SCENES, CH1_OBJS } from "./ch1.js";
+import { CH2_SCENES, CH2_OBJS, CH2_HIDE } from "./ch2.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
 // objs: 押して話す・調べる物。exits: 出入口。enter: 入ったときに起きる出来事。
@@ -560,3 +561,10 @@ for (const [id, objs] of Object.entries(FINALE_OBJS)) SCENES[id].objs.push(...ob
 // 1章（ch1.js）
 Object.assign(SCENES, CH1_SCENES);
 for (const [id, objs] of Object.entries(CH1_OBJS)) SCENES[id].objs.push(...objs);
+
+// 2章（ch2.js）。進水のあと、サヨの小舟はアトサキ号に替わる
+Object.assign(SCENES, CH2_SCENES);
+for (const [id, ids] of Object.entries(CH2_HIDE))
+  for (const o of SCENES[id].objs)
+    if (ids.includes(o.id)) o.when = o.when ? { all: [o.when, { not: "s_end" }] } : { not: "s_end" };
+for (const [id, objs] of Object.entries(CH2_OBJS)) SCENES[id].objs.push(...objs);
