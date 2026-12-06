@@ -11,7 +11,7 @@ const KJ = "カジカ";
 const TM = "鯱党の頭目";
 const YM = "弓師";
 const TN = "ナズナ";
-const TN0 = "子を連れた女";
+const TN0 = "若い母親";
 const TK = "ナズナの子";
 
 // 場面へ足す物
@@ -31,8 +31,8 @@ export const SIDE_OBJS = {
       id: "nazuna",
       kind: "person",
       color: "#a06a5a",
-      x: 850,
-      label: "子を連れた女",
+      x: 795,
+      label: "若い母親",
       when: "t_end",
       event: "tg_nazuna",
     },
@@ -40,8 +40,8 @@ export const SIDE_OBJS = {
       id: "nazunako",
       kind: "person",
       color: "#d0a080",
-      x: 915,
-      label: "小さな子",
+      x: 868,
+      label: "女の子",
       when: "t_end",
       event: "tg_ko",
     },

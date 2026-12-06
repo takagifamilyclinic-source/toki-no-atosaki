@@ -614,7 +614,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "ko" ? 86 : o.id === "toumoku" ? 126 : o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const big = o.id === "ko" ? 86 : o.id === "nazunako" ? 96 : o.id === "toumoku" ? 126 : o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
@@ -631,7 +631,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       if (clipY) ctx.restore();
     }
     const near = Math.abs(o.x - playerX) < 240;
-    const top = o.kind === "person" ? foot - 168 : 430;
+    const top = o.kind === "person" ? foot - (o.id === "nazunako" ? 126 : 168) : 430;
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
     const bounce = near ? Math.sin(t * 5) * 5 : 0;
     poly(ctx, [
