@@ -319,6 +319,7 @@ export const GEAR = {
   tsuru0: { kind: "weapon", who: "ganji", rank: 1, name: "橋守のつるはし", atk: 0, price: 0 },
   tsuru1: { kind: "weapon", who: "ganji", rank: 2, name: "石切りのつるはし", atk: 8, price: 320 },
   tsuru2: { kind: "weapon", who: "ganji", rank: 3, name: "澪標の戦つるはし", atk: 16, price: 760 },
+  tsuru3: { kind: "weapon", who: "ganji", rank: 4, name: "頭のすげたつるはし", atk: 26, price: 0 },
   // ハヤセ：戦槌
   tsuchi0: {
     kind: "weapon",
@@ -940,6 +941,7 @@ Object.assign(GEAR, {
   ono0: { kind: "weapon", who: "migiwa", rank: 2, name: "船大工の手斧", atk: 8, price: 0 },
   ono1: { kind: "weapon", who: "migiwa", rank: 3, name: "親父の手斧", atk: 16, price: 0 },
   ono2: { kind: "weapon", who: "migiwa", rank: 4, name: "船団の戦斧", atk: 23, price: 880 },
+  ono3: { kind: "weapon", who: "migiwa", rank: 5, name: "竜骨の手斧", atk: 31, price: 0 },
 });
 START_WEAPON.migiwa = "ono0";
 HERO_PROFILE.migiwa = {
@@ -991,6 +993,7 @@ TECHS.tsugumi = [
 Object.assign(GEAR, {
   suzu0: { kind: "weapon", who: "tsugumi", rank: 2, name: "鎖つきの鈴", atk: 4, price: 0 },
   suzu1: { kind: "weapon", who: "tsugumi", rank: 3, name: "朝告げの鈴", atk: 10, price: 620 },
+  suzu2: { kind: "weapon", who: "tsugumi", rank: 4, name: "対の鈴", atk: 17, price: 0 },
 });
 START_WEAPON.tsugumi = "suzu0";
 HERO_PROFILE.tsugumi = {
@@ -1001,6 +1004,9 @@ HERO_PROFILE.tsugumi = {
 Object.assign(GEAR_LORE, {
   suzu0: "鐘撞きの家の子が持つ鈴。鎖は母の物",
   suzu1: "朝を知らせる鈴。よく通る",
+  suzu2: "20年前に友だちと分けた鈴。2つそろって鳴る",
+  tsuru3: "磐座の頭が柄をすげ替えた。20年ぶりの柄",
+  ono3: "柄はアトサキ号より古い竜骨。刃の元に、誓いの欠けがある",
 });
 
 

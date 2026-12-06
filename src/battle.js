@@ -502,6 +502,9 @@ export const BATTLES = {
   chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
   chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
+  // 寄り道
+  yumi_kiri: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },
+  tani_kaname: { rec: 18, foes: ["nekui", "tsubute", "nekui"] },
   // 5章：磐座の峰
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },

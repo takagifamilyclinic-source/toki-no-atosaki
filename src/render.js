@@ -7,6 +7,8 @@ import { drawArt, drawBg, ART } from "./art.js";
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
   ishigashira: "npc_ishigashira",
+  nazuna: "npc_nazuna",
+  nazunako: "npc_nazunako",
   tagane: "npc_tagane",
   sumi: "npc_sumi",
   touryou: "npc_touryou",

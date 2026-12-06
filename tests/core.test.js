@@ -1848,3 +1848,79 @@ t("5章: 磐座の里→頭は口をきかない→150年前で印を彫る→�
   assert.equal(sea.here, "iwa");
   assert.ok(sea.go("kare"));
 });
+
+t("寄り道: 武器の出来事（サヨの手紙・ガンジの要の石・ツグミの対の鈴・ミギワの竜骨・ハヤセの焼かれた橋）", () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  const has = (k) => (s.items[k] || 0) > 0;
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "pile", "r_nushi"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi"]) join(s, id);
+  s.mode = "scene";
+  // ツグミ：3章が済むまで、友だちは出ない
+  assert.equal(see("port_now", "nazuna"), false);
+  s.flags.t_end = true;
+  assert.equal(see("port_now", "nazuna"), true);
+  s.sceneId = "port_now";
+  run("tg_ko");
+  assert.ok(s.flags.tg_end && has("suzu2"));
+  run("tg_nazuna");
+  run("tg_ko");
+  assert.equal(s.items.suzu2, 1);
+  // ハヤセ：槌を預け、輪を見る。まだ取らない
+  s.sceneId = "port_past";
+  run("keep_hammer");
+  assert.ok(s.flags.kept_hammer);
+  s.sceneId = "port_now";
+  run("claim_hammer");
+  assert.ok(s.flags.h_seen && !has("tsuchi4"));
+  run("claim_hammer");
+  assert.ok(!s.flags.got_hammer);
+  assert.equal(see("port_past", "kajika"), false); // 石垣の前は、カジカは来ない
+  s.flags.k_dan = true;
+  assert.equal(see("port_past", "kajika"), true);
+  run("h_ishi");
+  assert.equal(see("port_past", "kajika"), false);
+  run("claim_hammer");
+  assert.ok(s.flags.got_hammer && has("tsuchi4"));
+  assert.equal(see("port_now", "claim_hammer"), false);
+  // ミギワ：石垣のあとの頭目
+  s.sceneId = "saka_past";
+  run("k_toumoku");
+  assert.ok(s.flags.mg_end && has("ono3"));
+  run("k_toumoku");
+  assert.equal(s.items.ono3, 1);
+  // サヨ：4章の終わりに、小舟の袋から手紙
+  assert.equal(see("mio_sail", "y_kado"), false);
+  s.flags.k_end = true;
+  s.sceneId = "saka_now";
+  run("k_kobune");
+  assert.ok(s.flags.y_letter);
+  run("k_kobune");
+  assert.equal(see("mio_sail", "y_kado"), true);
+  s.sceneId = "mio_sail";
+  run("y_kado");
+  assert.ok(s.flags.y_end && has("yumi4"));
+  assert.equal(see("mio_sail", "y_kado"), false);
+  // ガンジ：5章が済むまでは、頭はいつもどおり
+  s.sceneId = "iwa_now";
+  s.flags.i_shirushi = true;
+  s.flags.i_kashira2 = true;
+  run("i_kashira");
+  assert.ok(!s.flags.g_end);
+  s.flags.i_end = true;
+  run("i_kashira");
+  assert.ok(s.flags.g_end && has("tsuru3"));
+  run("i_kashira");
+  assert.equal(s.items.tsuru3, 1);
+});

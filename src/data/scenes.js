@@ -3,6 +3,7 @@ import { CH2_SCENES, CH2_OBJS, CH2_HIDE } from "./ch2.js";
 import { CH3_SCENES, CH3_OBJS, CH3_EXITS, CH3_ENTER } from "./ch3.js";
 import { CH4_SCENES } from "./ch4.js";
 import { CH5_SCENES } from "./ch5.js";
+import { SIDE_OBJS } from "./side.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
 // objs: 押して話す・調べる物。exits: 出入口。enter: 入ったときに起きる出来事。
@@ -584,3 +585,6 @@ for (const [id, ex] of Object.entries(CH3_EXITS)) SCENES[id].exits.push(...ex);
 for (const [id, en] of Object.entries(CH3_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
 for (const o of SCENES.port_now.objs) if (o.id === "sayobune") o.when = { all: [o.when, { not: "t_bell" }] };
 for (const o of SCENES.port_dusk.objs) if (o.id === "tsugumi") o.when = o.when ? { all: [o.when, { not: "t_kage" }] } : { not: "t_kage" };
+
+// 寄り道（side.js）：武器の出来事で足す人と物
+for (const [id, objs] of Object.entries(SIDE_OBJS)) SCENES[id].objs.push(...objs);
