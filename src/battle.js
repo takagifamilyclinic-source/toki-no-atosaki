@@ -143,6 +143,38 @@ export const FOES = {
     burst: "錠おろし",
     allMul: 1.4,
   },
+  // ---- 3章：暮れ残りの鐘の浜 ----
+  // 止まった水のかたまり。こちらのゲージを引き戻してくる
+  nagarezu: {
+    name: "ナガレズ",
+    hp: 1150,
+    atk: 50,
+    def: 30,
+    spd: 1.3,
+    kind: "hami",
+    color: "#6a7a8a",
+    exp: 110,
+    gold: 70,
+    pattern: ["hit", "ebb", "hit"],
+  },
+  // 3章の主。ツグミの、20年動かなかった影
+  kagenui: {
+    name: "カゲヌイ",
+    hp: 4800,
+    atk: 78,
+    def: 28,
+    spd: 1.05,
+    kind: "hami",
+    color: "#2a2438",
+    exp: 1300,
+    gold: 800,
+    big: true,
+    all: "長い影",
+    pattern: ["hit", "pin", "hit", "all", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "夕闇",
+    allMul: 1.3,
+  },
   // ---- 2章：澪標の船渠の底 ----
   // 泥にひそむ。打たれ強く、攻めを下げてくる
   dorohami: {
@@ -325,6 +357,7 @@ FOES.koborebi = {
 // くせの強さ（全体攻撃の重さは相手ごとの allMul、溜めの重さは chargeMul。無ければ 0.75 倍・3 倍）
 const WEAK_MUL = 0.6; // 攻めを下げられた仲間の攻めの倍率
 const WEAK_TURNS = 2; // 何手で戻るか
+const PIN_MS = 6500; // 影縫いで動けない長さ
 const MIST_MS = 4000; // よどみが続く長さ
 const MIST_RATE = 0.5; // よどみの中のゲージの進み
 export const CHARGE_TEXT = "大口を開けた";
@@ -375,6 +408,10 @@ export const BATTLES = {
   chika_jar: { rec: 6, foes: ["tsubohami", "yobihami", "yodomi"] },
   chika_mist: { rec: 6, form: "clump", foes: ["yodomi", "yodomi", "kagehami"] },
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
+  // 3章：暮れ残りの鐘の浜
+  kane_still: { rec: 12, foes: ["nagarezu", "nagarezu", "nagarezu"] },
+  kane_mist: { rec: 11, foes: ["nagarezu", "yodomi", "nagarezu"] },
+  kagenui: { rec: 13, foes: ["kagenui"] },
   // 2章：澪標の船渠
   dock_mud: { rec: 9, foes: ["dorohami", "sokobi", "dorohami"] },
   dock_glow: { rec: 9, form: "clump", foes: ["sokobi", "sokobi", "sokobi"] },
@@ -387,6 +424,9 @@ export const BATTLES = {
 const RESIST = { hami: { shibuki: 0.5 }, human: { shibuki: 1.5 } };
 
 const DUO = {
+  "hiki+nagi": { name: "凪待ち", note: "敵全体を斬り、しばらく止める" },
+  "michi+nagi": { name: "夕映え", note: "味方の体力を回復し、敵全体を遅らせる" },
+  "nagi+shibuki": { name: "鐘割り", note: "敵全体に大ダメージ。以後、受けるダメージが増える" },
   "hiki+hiki": { name: "二枚潮", note: "敵全体を2人で斬り、出足を大きく遅らせる" },
   "hiki+michi": { name: "大潮", note: "敵全体を叩き、味方の体力も少し回復" },
   "hiki+shibuki": {
@@ -403,6 +443,7 @@ export const TRIO_NOTE = "奥義｜3人の潮を合わせ、敵全体に特大�
 // 3人の顔ぶれで決まる奥義（無い組は「海鳴り」）。tail＝撃ったあとに残る味方のゲージ
 export const TRIOS = {
   "migiwa+nagi+sayo": { name: "追い風", note: "奥義｜敵全体に特大ダメージ。味方のゲージが、すぐにたまる", tail: 70 },
+  "hayase+nagi+tsugumi": { name: "明けの鐘", note: "奥義｜敵全体に特大ダメージ。しばらく敵ぜんぶが止まる", tail: 0, stop: 7000 },
 };
 export function trioInfo(ids) {
   return TRIOS[ids.slice().sort().join("+")] || { name: TRIO_NAME, note: TRIO_NOTE, tail: 0 };
@@ -587,6 +628,11 @@ function hitFoe(b, index, power, type, pierce = false, covered = false) {
   });
 }
 
+// 敵を止める。大きな相手には短くしか効かない（効かないのではなく、短い）
+function stopFoe(f, ms) {
+  f.stopT = Math.max(f.stopT || 0, f.big ? ms * 0.4 : ms);
+}
+
 function hitAllFoes(b, power, type) {
   b.foes.forEach((f, i) => f.hp > 0 && hitFoe(b, i, power, type));
 }
@@ -721,6 +767,19 @@ function foeTurn(b, f) {
     b.events.push({ kind: "name", text: CHARGE_TEXT });
     return;
   }
+  if (step === "ebb") {
+    // ナガレズ：こちらのゲージを引き戻す
+    b.events.push({ kind: "name", text: "引き戻し" });
+    for (const t of targets) t.gauge = Math.max(0, t.gauge - 40);
+    return;
+  }
+  if (step === "pin") {
+    // カゲヌイ：1人を縫いとめる。しばらく動けない
+    b.events.push({ kind: "name", text: "影縫い" });
+    h.pinT = PIN_MS;
+    h.gauge = 0;
+    return;
+  }
   if (step === "mist") {
     b.events.push({ kind: "name", text: "よどみ" });
     for (const t of targets) t.slowT = MIST_MS;
@@ -745,6 +804,11 @@ export function tick(b, dtMs) {
   if (b.result) return;
   if (!b.active) {
     for (const u of alive(b.heroes)) {
+      if (u.pinT > 0) {
+        // 影に縫いとめられているあいだは、ゲージが進まない
+        u.pinT = Math.max(0, u.pinT - dtMs);
+        continue;
+      }
       const rate = u.slowT > 0 ? MIST_RATE : 1;
       u.gauge = Math.min(
         100,
@@ -753,9 +817,15 @@ export function tick(b, dtMs) {
       if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dtMs);
     }
     for (const f of alive(b.foes)) {
+      if (f.stopT > 0) {
+        f.stopT = Math.max(0, f.stopT - dtMs);
+        continue;
+      }
+      const calm = f.slowT > 0 ? 0.5 : 1;
+      if (f.slowT > 0) f.slowT = Math.max(0, f.slowT - dtMs);
       f.gauge = Math.min(
         100,
-        f.gauge + (f.spd * f.spdMul * dtMs * 100) / FILL_MS,
+        f.gauge + (f.spd * f.spdMul * calm * dtMs * 100) / FILL_MS,
       );
       if (f.gauge >= 100) {
         foeTurn(b, f);
@@ -855,6 +925,9 @@ function useTech(b, me, t, target) {
     const rev = e.revenge ? 1 + (1 - me.hp / me.maxHp) * e.revenge : 1;
     hitFoe(b, j.index, pow(me) * e.one * rev, e.type, !!e.pierce, j.covered);
     if (e.blind && b.foes[j.index]) b.foes[j.index].miss = true;
+    // ツグミ：1体を止める／攻めを下げる
+    if (e.stop && b.foes[j.index]) stopFoe(b.foes[j.index], e.stop);
+    if (e.weakOne && b.foes[j.index]) b.foes[j.index].atkMul = Math.min(b.foes[j.index].atkMul, e.weakOne);
     // ミギワ：ねらった1体だけを縛る／守りを削る
     if (e.bind && b.foes[j.index]) b.foes[j.index].gauge = 0;
     if (e.chip && b.foes[j.index]) b.foes[j.index].hurtMul = Math.max(b.foes[j.index].hurtMul, e.chip);
@@ -875,6 +948,8 @@ function useTech(b, me, t, target) {
     for (const f of b.foes) f.atkMul = Math.min(f.atkMul, e.atkDown);
   if (e.defDown)
     for (const f of b.foes) f.hurtMul = Math.max(f.hurtMul, e.defDown);
+  if (e.slowAll) for (const f of b.foes) f.slowT = Math.max(f.slowT || 0, e.slowAll);
+  if (e.stopAll) for (const f of b.foes) stopFoe(f, e.stopAll);
   if (e.heal) healAll(b, e.heal, !!e.revive);
   if (e.haste)
     for (const h of alive(b.heroes))
@@ -955,6 +1030,7 @@ export function act(b, cmd) {
     hitAllFoes(b, power, "all");
     for (const f of b.foes) f.gauge = 0;
     for (const h of b.heroes) h.gauge = ti.tail;
+    if (ti.stop) for (const f of b.foes) stopFoe(f, ti.stop);
     for (const h of b.heroes) if (h !== me && h.atkDown > 0) h.atkDown -= 1;
     b.tide = 0;
   } else if (
@@ -965,7 +1041,16 @@ export function act(b, cmd) {
     const key = duoKey(me.id, mate.id);
     const sum = pow(me) + pow(mate);
     b.events.push({ kind: "name", text: DUO[key].name });
-    if (key === "hiki+hiki") {
+    if (key === "hiki+nagi") {
+      hitAllFoes(b, sum * 0.9, "all");
+      for (const f of b.foes) stopFoe(f, 3500);
+    } else if (key === "michi+nagi") {
+      healAll(b, 0.25);
+      for (const f of b.foes) f.slowT = Math.max(f.slowT || 0, 9000);
+    } else if (key === "nagi+shibuki") {
+      hitAllFoes(b, sum * 1.1, "all");
+      for (const f of b.foes) f.hurtMul = Math.max(f.hurtMul, 1.3);
+    } else if (key === "hiki+hiki") {
       hitAllFoes(b, sum * 1.0, "all");
       for (const f of b.foes) f.gauge = Math.max(0, f.gauge - 60);
     } else if (key === "hiki+michi") {

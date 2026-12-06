@@ -6,6 +6,9 @@ import { drawArt, drawBg, ART } from "./art.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
+  obaba: "npc_obaba",
+  hakari: "npc_hakari",
+  wakamono: "npc_wakamono",
   migiwa: "walk_migiwa",
   aratame: "npc_aratame",
   ninai: "npc_ninai",
@@ -41,7 +44,7 @@ import { FIELD_H } from "./roam.js";
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
+const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -106,7 +109,7 @@ export const PAL = {
   },
 };
 
-export const CHARA = { migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
+export const CHARA = { tsugumi: "#b98a92", migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
 
 function poly(ctx, pts) {
   ctx.beginPath();
@@ -249,7 +252,7 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
       ctx.ellipse(a.x, a.y + 2, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       const bob = a.moving ? Math.abs(Math.sin(t * 11 + a.x * 0.05)) * 3 : 0;
-      if (!a.id || !drawArt(ctx, "walk_" + a.id, a.x, a.y + 4 - bob, 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+      if (!a.id || !drawArt(ctx, "walk_" + a.id, a.x, a.y + 4 - bob, a.id === "tsugumi" ? 46 : 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
     }
   }
 }
@@ -583,7 +586,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   for (const d of drawables) {
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
-      if (!d.a.id || !drawArt(ctx, "walk_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, 128, d.a.dir < 0))
+      if (!d.a.id || !drawArt(ctx, "walk_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, d.a.id === "tsugumi" ? 102 : 128, d.a.dir < 0))
         person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
       continue;
     }

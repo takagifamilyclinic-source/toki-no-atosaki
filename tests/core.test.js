@@ -1546,7 +1546,7 @@ t("2章: 母の紐→梁の札→150年前→ミギワ→進水→内海の図�
   // 小舟はアトサキ号に替わる
   assert.equal(see("mio_now", "mio_boat"), false);
   assert.equal(see("mio_now", "atosaki_m"), true);
-  assert.equal(see("port_now", "sayobune"), false);
+  assert.equal(see("port_now", "sayobune"), true); // 小舟は港に残る（3章で消える）
   assert.equal(see("port_now", "atosaki_p"), true);
   // 内海の図：入り江へ／まんなかへ
   run("sea_board", 0, "shio");
@@ -1581,3 +1581,100 @@ t("2章: 母の紐→梁の札→150年前→ミギワ→進水→内海の図�
   }
 });
 
+
+t("3章: 暮れ残りに着く→約束→編みかけの紐→母の結び→影→朝→鐘→小舟が消えるまで通る", async () => {
+  const B = await import("../src/battle.js");
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_cord", "s_join", "s_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa"]) join(s, id);
+  s.visited = ["now", "past", "dusk"];
+  s.mode = "scene";
+  s.sceneId = "port_dusk";
+  s.era = "dusk";
+  // 船で暮れ残りに入ると、着いた場面が始まる。2度は始まらない
+  assert.equal(enterEvent(SCENES.port_dusk, s.flags), "t_arrive");
+  run("t_arrive");
+  assert.equal(enterEvent(SCENES.port_dusk, s.flags), null);
+  assert.equal(see("port_dusk", "atosaki_k"), true);
+  // 約束の前は、社のおばばは紐をくれない
+  run("t_obaba");
+  assert.ok(!s.flags.t_half);
+  run("tsugumi");
+  assert.ok(s.flags.t_promise);
+  run("tsugumi"); // 紐が無いあいだは待っている
+  assert.ok(!s.flags.t_kage);
+  run("mother"); // 編みかけの紐が無ければ、母は結ばない
+  assert.ok(!s.flags.t_cord);
+  run("t_obaba");
+  assert.ok(s.flags.t_half);
+  run("mother");
+  assert.ok(s.flags.t_cord);
+  // 鐘は、朝を見る前には撞かない
+  run("t_kane");
+  assert.ok(!s.flags.t_bell);
+  run("tsugumi");
+  assert.ok(s.flags.t_kage && s.flags.t_morning);
+  assert.ok(s.party.includes("tsugumi") || s.heroes.tsugumi);
+  assert.ok(s.heroes.tsugumi.lv >= 12);
+  assert.equal(s.sceneId, "port_now");
+  assert.equal(see("port_dusk", "tsugumi"), false);
+  assert.equal(see("port_now", "sayobune"), true);
+  assert.equal(enterEvent(SCENES.port_now, s.flags), null);
+  run("t_kane");
+  assert.ok(s.flags.t_bell && s.items.suzu1 === 1);
+  assert.equal(see("port_now", "sayobune"), false);
+  assert.equal(see("kane_dusk", "hakari"), false);
+  assert.equal(enterEvent(SCENES.port_now, s.flags), "t_gone");
+  run("t_gone");
+  assert.ok(s.flags.t_end);
+  assert.equal(enterEvent(SCENES.port_now, s.flags), null);
+  // 凪の型：2人技・3人技の名前
+  assert.equal(B.trioInfo(["nagi", "tsugumi", "hayase"]).name, "明けの鐘");
+  assert.equal(B.duoName("nagi", "tsugumi"), "凪待ち");
+  assert.equal(B.duoName("sayo", "tsugumi"), "夕映え");
+  assert.equal(B.duoName("hayase", "tsugumi"), "鐘割り");
+});
+
+t("凪: 止め鈴で止まった敵はゲージが進まず、大きな相手には短くしか効かない。影縫いされた仲間も進まない", async () => {
+  const B = await import("../src/battle.js");
+  const s = newState();
+  for (const id of ["sayo", "tsugumi"]) join(s, id);
+  s.party = ["nagi", "sayo", "tsugumi"];
+  const b = B.createBattle(s.party, "kane_still", () => 0.5, s.heroes);
+  const me = b.heroes.find((h) => h.id === "tsugumi");
+  me.gauge = 100;
+  B.tick(b, 16);
+  assert.equal(b.active, "tsugumi");
+  assert.ok(B.act(b, { type: "tech", id: "tomesuzu", target: 0 }));
+  assert.ok(b.foes[0].stopT > 5000);
+  const g0 = b.foes[0].gauge;
+  const g1 = b.foes[1].gauge;
+  for (const h of b.heroes) h.gauge = 0;
+  B.tick(b, 500);
+  assert.equal(b.foes[0].gauge, g0);
+  assert.ok(b.foes[1].gauge > g1);
+  const k = B.createBattle(s.party, "kagenui", () => 0.5, s.heroes);
+  const me2 = k.heroes.find((h) => h.id === "tsugumi");
+  me2.gauge = 100;
+  B.tick(k, 16);
+  assert.ok(B.act(k, { type: "tech", id: "tomesuzu", target: 0 }));
+  assert.ok(k.foes[0].stopT > 0 && k.foes[0].stopT < 3000);
+  k.heroes[0].pinT = 3000;
+  k.heroes[0].gauge = 10;
+  k.heroes[1].gauge = 10;
+  B.tick(k, 500);
+  assert.equal(k.heroes[0].gauge, 10);
+  assert.ok(k.heroes[1].gauge > 10);
+});

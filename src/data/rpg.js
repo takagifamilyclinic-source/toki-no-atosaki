@@ -969,3 +969,38 @@ SHOP_TALK.sail = {
   have: "それは、もう持ってるじゃないか。",
   poor: "銭が足りないね。荷を運んで稼いどいで。",
 };
+// ---- 3章：ツグミ（弱らせ役・凪の型） ----
+HERO_BASE.tsugumi = {
+  name: "ツグミ",
+  type: "nagi",
+  arm: "鈴",
+  hp: 62,
+  tp: 22,
+  atk: 6,
+  def: 3,
+  spd: 1.15,
+  grow: { hp: 7, tp: 3, atk: 1, def: 1, spd: 0.02 },
+};
+TECHS.tsugumi = [
+  { id: "tomesuzu", lv: 1, name: "止め鈴", tp: 4, note: "敵1体｜鈴の音で時を止める。しばらくゲージが進まない", eff: { one: 0.4, type: "nagi", stop: 6000 } },
+  { id: "yunagi", lv: 1, name: "夕凪", tp: 6, note: "敵全体｜風が止む。しばらくゲージの進みが半分になる", eff: { slowAll: 9000 } },
+  { id: "kagefumi", lv: 13, name: "影踏み", tp: 5, note: "敵1体｜影を踏んで縫いとめる。攻めが半分になる", eff: { one: 0.4, type: "nagi", weakOne: 0.5 } },
+  { id: "yoin", lv: 15, name: "余韻", tp: 8, note: "敵全体｜鐘の余韻。受けるダメージが5割増える", eff: { defDown: 1.5 } },
+  { id: "nagaiyu", lv: 17, name: "長い夕方", tp: 12, note: "敵全体｜夕方を引きのばす。しばらく敵ぜんぶが止まる", eff: { stopAll: 5000 } },
+];
+Object.assign(GEAR, {
+  suzu0: { kind: "weapon", who: "tsugumi", rank: 2, name: "鎖つきの鈴", atk: 4, price: 0 },
+  suzu1: { kind: "weapon", who: "tsugumi", rank: 3, name: "朝告げの鈴", atk: 10, price: 620 },
+});
+START_WEAPON.tsugumi = "suzu0";
+HERO_PROFILE.tsugumi = {
+  job: "鈴の子",
+  line: ["敵を止め、遅らせ、弱らせる。", "自分ではほとんど傷を与えない。体力も低い。"],
+  pips: [1, 1, 3, 5],
+};
+Object.assign(GEAR_LORE, {
+  suzu0: "鐘撞きの家の子が持つ鈴。鎖は母の物",
+  suzu1: "朝を知らせる鈴。よく通る",
+});
+
+

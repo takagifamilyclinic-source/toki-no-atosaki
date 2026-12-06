@@ -159,7 +159,7 @@ export const CH2_OBJS = {
     {
       id: "atosaki_p",
       kind: "thing",
-      x: 1480,
+      x: 1330,
       label: "アトサキ号",
       when: "s_end",
       event: "sea_board",
@@ -167,7 +167,7 @@ export const CH2_OBJS = {
   ],
 };
 // 進水のあとは出さない物（サヨの小舟は、アトサキ号に替わる）
-export const CH2_HIDE = { mio_now: ["mio_boat"], port_now: ["sayobune"] };
+export const CH2_HIDE = { mio_now: ["mio_boat"] };
 
 export const CH2_PLACES = [
   {
@@ -187,7 +187,7 @@ export const CH2_PLACE_SCENES = { mio: { sail: "mio_sail" } };
 export const SEA_PORTS = [
   { id: "shio", name: "潮待の入り江", x: 340, y: 160 },
   { id: "mio", name: "王都 澪標", x: 400, y: 500 },
-  { id: "naka", name: "内海のまんなか", x: 700, y: 350 },
+  { id: "naka", name: "内海のまんなか", x: 700, y: 350, land: false },
 ];
 // いまいる場面から、どの港にいるかを決める
 export const SEA_AT = { mio_now: "mio", port_now: "shio" };
@@ -209,7 +209,7 @@ const NAKA_AGAIN = [["say", "", "何も無い海。針は、まっすぐ下を�
 // 港に着いたあとの出来事（events.js の seago が読む）
 export const SEA_DEST = {
   mio: [["goto", "mio_now", 420]],
-  shio: [["goto", "port_now", 1320]],
+  shio: [["goto", "port_now", 1180]],
   naka: [["if", "s_naka", NAKA_AGAIN, NAKA], ["sea"], ["seago"]],
 };
 

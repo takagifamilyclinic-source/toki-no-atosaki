@@ -62,9 +62,12 @@ const FX = {
 FX[TRIO_NAME] = "trio";
 for (const k of Object.keys(TRIOS)) FX[TRIOS[k].name] = "trio";
 FX["二枚潮"] = "wave";
+for (const n of ["凪待ち", "夕映え", "鐘割り"]) FX[n] = "wave";
+// 子どもは小さく描く
+const HERO_H = { tsugumi: 138 };
 // 絵の高さ（画面の単位）
-const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
-const PLAIN = { migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
+const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
+const PLAIN = { tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {
   const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
@@ -572,6 +575,17 @@ export function createSession(s, battleId, canLeave = false) {
     const hitNow = flash["foe" + j] > 0;
     const dx = hitNow ? Math.sin(t * 90) * 6 : 0;
     const artH = ART_H[f.key] || (f.big ? 230 : 150);
+    // 止まっている・遅れている敵には、頭の上に印を出す
+    if (f.hp > 0 && (f.stopT > 0 || f.slowT > 0)) {
+      ctx.fillStyle = f.stopT > 0 ? "rgba(120,150,220,0.92)" : "rgba(90,110,140,0.9)";
+      ctx.beginPath();
+      ctx.roundRect(p.x - 36, p.y - artH - 40, 72, 30, 8);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(f.stopT > 0 ? "止め" : "遅れ", p.x, p.y - artH - 19);
+    }
     if (!drawArt(ctx, "foe_" + f.key, p.x + dx, p.y + 6, artH)) {
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
@@ -667,9 +681,19 @@ export function createSession(s, battleId, canLeave = false) {
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
       const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
-      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 10, 172))
+      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 10, HERO_H[h.id] || 172))
         person(ctx, p.x + dx, p.y, CHARA[h.id] || "#888", t, false, 1);
       ctx.globalAlpha = 1;
+      if (h.hp > 0 && h.pinT > 0) {
+        ctx.fillStyle = "rgba(60,40,90,0.92)";
+        ctx.beginPath();
+        ctx.roundRect(p.x - 44, p.y - 214, 88, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("影縫い", p.x, p.y - 193);
+      }
       if (h.guard > 0) {
         ctx.strokeStyle = "#cfd8e3";
         ctx.lineWidth = 5;

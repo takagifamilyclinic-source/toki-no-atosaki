@@ -3,7 +3,11 @@ import { setFlag, visit, join, addItem } from "./state.js";
 import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
 import { restAll, equipBest, gainExp, expNeed } from "./data/rpg.js";
-import { SEA_DEST } from "./data/ch2.js";
+import { SEA_DEST as DEST2, SEA_PORTS as PORTS2 } from "./data/ch2.js";
+import { CH3_SEA_DEST, CH3_SEA_PORTS } from "./data/ch3.js";
+
+const SEA_DEST = { ...DEST2, ...CH3_SEA_DEST };
+const NO_LAND = PORTS2.concat(CH3_SEA_PORTS).filter((p) => p.land === false).map((p) => p.id);
 
 // セリフを1字ずつ出す。句読点で息をつぐ
 const CHAR_MS = 42;
@@ -134,7 +138,7 @@ export function createRunner(s, opts = {}) {
           return;
         case "seago": {
           const dest = s.seaDest;
-          s.seaAt = dest === "naka" ? "naka" : null;
+          s.seaAt = NO_LAND.includes(dest) ? dest : null;
           s.seaDest = null;
           queue = (SEA_DEST[dest] || []).concat(queue);
           break;

@@ -1,7 +1,9 @@
 // 内海の図。港を押すと、アトサキ号が航路をたどって進む（入り江の全体図のように自由には歩かない）。
 // 出来事の ["sea"] で開き、着いた港を dest に入れて閉じる。そのあと ["seago"] が港の出来事を起こす。
 import { W, H } from "./data/world.js";
-import { SEA_PORTS, SEA_AT } from "./data/ch2.js";
+import { SEA_PORTS as PORTS2, SEA_AT } from "./data/ch2.js";
+import { CH3_SEA_PORTS } from "./data/ch3.js";
+import { test } from "./cond.js";
 import { ART, drawArt } from "./art.js";
 
 const BACK = { x: W - 250, y: 24, w: 226, h: 54 };
@@ -21,9 +23,11 @@ function along(a, b, k) {
 }
 
 export function createSea(s) {
+  // 話が進むと港が増える。land: false の所は、着けない（図の上で話すだけ）
+  const SEA_PORTS = PORTS2.concat(CH3_SEA_PORTS).filter((p) => test(p.when, s.flags));
   const hereId = s.seaAt || SEA_AT[s.sceneId] || "mio";
   const here = SEA_PORTS.find((p) => p.id === hereId) || SEA_PORTS[0];
-  const canLand = here.id !== "naka"; // まんなかには港が無い
+  const canLand = here.land !== false;
   const m = { closed: false, dest: null, here: here.id };
   let to = null;
   let k = 0;
