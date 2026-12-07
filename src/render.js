@@ -56,7 +56,7 @@ const NPC_ART = {
 import { FIELD_H } from "./roam.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
+const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
 const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
 
@@ -658,3 +658,4 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
 // 帆の時代は、現在と同じ昼の色（絵が無いときの下地）
 PAL.sail = { ...PAL.now };
 PAL.oya = { ...PAL.now };
+PAL.kodai = { ...PAL.now };
