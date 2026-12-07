@@ -931,12 +931,6 @@ export function createSession(s, battleId, canLeave = false) {
             size: 22,
           });
       }
-      if (report && b.leaned)
-        lines.push({
-          text: "ホムラの灯の火が、前より強く引っぱられた。",
-          color: "#e0a070",
-          size: 20,
-        });
       const h = 150 + lines.length * 30;
       const y0 = Math.max(20, 250 - h / 2);
       win(ctx, { x: W / 2 - 360, y: y0, w: 720, h });
