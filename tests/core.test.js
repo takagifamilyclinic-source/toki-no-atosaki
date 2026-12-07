@@ -2048,6 +2048,13 @@ t("ホムラ: 光の技はすぐ次が打て、ハミによく効き、使った
   b.result = "win";
   settle(b, s);
   assert.equal(s.light, 1);
+  assert.equal(b.leaned, false);
+  const b2 = createBattle(["nagi", "homura"], "kare_heat", () => 0.5, s.heroes, s.items);
+  b2.light = LIGHT_STEP;
+  b2.result = "win";
+  settle(b2, s);
+  assert.equal(b2.leaned, true); // 8回たまると、灯が寝たと知らせる
+  s.light = 1;
   assert.equal(isariGrowth(0).stage, 0);
   assert.equal(isariGrowth(LIGHT_STEP).stage, 1);
   assert.equal(isariGrowth(9999).stage, LIGHT_MAX);

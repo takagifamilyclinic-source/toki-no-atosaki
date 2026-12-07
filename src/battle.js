@@ -1284,7 +1284,9 @@ export function act(b, cmd) {
 // 勝ったあと：体力・わざの力・持ち物・お金・経験を記録へ書き戻す。上がった Lv と覚えたわざを返す
 export function settle(b, s) {
   if (b.result !== "win") return [];
+  const lean0 = isariGrowth(s.light).stage;
   s.light = (s.light || 0) + (b.light || 0);
+  b.leaned = isariGrowth(s.light).stage > lean0; // 灯がまた少し寝た
   s.gold = (s.gold || 0) + b.reward.gold;
   for (const k of Object.keys(ITEMS))
     if (k in s.items || k in b.bag) s.items[k] = b.bag[k] || 0;
