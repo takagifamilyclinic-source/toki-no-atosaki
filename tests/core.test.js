@@ -1391,13 +1391,12 @@ t("1章: 入り江を出てから一の輪・母の紐まで通る。遠い土�
   assert.equal(s.flags.m_ring, true);
   run("elder");
   assert.equal(s.flags.m_end, true);
-  // 母：紐が残っていれば選べる。結ばなければ、何度でも選び直せる
-  run("mother", 1);
+  // 母：紐を結ぶ相手を選べるのは7章の終わりから。ここでは選びが出ない
+  run("mother"); // 先に2章の紐の話が出る
+  run("mother");
+  assert.equal(s.flags.m_nioi, true);
   assert.equal(s.flags.tie_mother, undefined);
-  run("mother", 0);
-  assert.equal(s.flags.tie_mother, true);
-  assert.equal(s.flags.used_a, true);
-  assert.equal(see("lhtop_now", "isu"), false); // 1本しか無い紐を使ったので、父には結べない
+  assert.equal(s.flags.used_a, undefined);
   for (const id of ["m_kui", "m_kagiban"]) {
     const cmds = EVENTS[id];
     const at = cmds.findIndex((c) => c[0] === "battle");
