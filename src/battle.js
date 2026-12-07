@@ -1286,7 +1286,7 @@ export function settle(b, s) {
   if (b.result !== "win") return [];
   const lean0 = isariGrowth(s.light).stage;
   s.light = (s.light || 0) + (b.light || 0);
-  b.leaned = isariGrowth(s.light).stage > lean0; // 灯がまた少し寝た
+  b.leaned = isariGrowth(s.light).stage > lean0; // 灯を引く力が1段強くなった
   s.gold = (s.gold || 0) + b.reward.gold;
   for (const k of Object.keys(ITEMS))
     if (k in s.items || k in b.bag) s.items[k] = b.bag[k] || 0;

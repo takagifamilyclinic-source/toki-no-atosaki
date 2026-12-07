@@ -933,7 +933,7 @@ export function createSession(s, battleId, canLeave = false) {
       }
       if (report && b.leaned)
         lines.push({
-          text: "ホムラの灯の火が、また少し寝た。",
+          text: "ホムラの灯の火が、前より強く引っぱられた。",
           color: "#e0a070",
           size: 20,
         });
