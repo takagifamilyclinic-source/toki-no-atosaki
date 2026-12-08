@@ -8,7 +8,7 @@ const MAP_ERAS = ["now", "past", "dusk"]; // 入り江の全体図がある時�
 export const WHY_TEXT = {
   same: "いまいる時代",
   unvisited: "まだ渡ったことがない",
-  indoor: "空が見えない。外へ出れば渡れる",
+  indoor: "ここからは浜へ下りられない。外へ出れば渡れる",
   nowatch: "月盤を持っていない",
   far: "この土地からは、まだ渡れない",
 };
