@@ -46,12 +46,28 @@ const CUTS = {
   },
 };
 
+// 絵本の頁。光の効果は付けず、ゆっくり寄るだけ
+const PAGE = (a, b) => ({ a, b, dur: 22 });
+Object.assign(CUTS, {
+  op_3b: { a: [1.05, 0.02, 0], b: [1.14, -0.03, -0.02], dur: 18, fx: "lamp", at: [0.535, 0.63] },
+  bk_king: PAGE([1.04, 0, 0], [1.12, 0, -0.01]),
+  bk_stop: PAGE([1.1, -0.03, 0], [1.03, 0.02, 0]),
+  bk_nawa: PAGE([1.03, 0, 0], [1.12, 0.02, 0.02]),
+  bk_depart: PAGE([1.1, 0.03, 0], [1.03, -0.01, 0]),
+  bk_lines: PAGE([1.03, 0, 0.01], [1.12, 0, -0.02]),
+  bk_tower: PAGE([1.04, 0.02, 0], [1.12, -0.02, 0]),
+  bk_refuse: PAGE([1.1, 0, 0], [1.03, 0, 0]),
+  bk_mound: PAGE([1.03, -0.01, 0], [1.1, 0.02, 0.01]),
+});
+// 動画を置いてあるのは、この絵だけ（無い名前を読みに行かない）
+const HAS_MOVIE = ["title", "op_1", "op_2", "op_3", "op_4"];
+
 const VIDEO = {};
 
 // 動画があるか、起動のときに一度だけ確かめる。無ければ何もしない
 export function loadMovies() {
   if (typeof document === "undefined") return;
-  for (const name of Object.keys(CUTS)) {
+  for (const name of HAS_MOVIE) {
     const v = document.createElement("video");
     v.muted = true;
     v.loop = true;
@@ -116,7 +132,7 @@ function glow(ctx, x, y, r, color, a) {
 
 // 絵の上に重ねる光。動画のときは重ねない（動画の側で動いているので）
 function effects(ctx, p, local, t, alpha) {
-  if (p.video || !p.has) return;
+  if (p.video || !p.has || !p.cut.fx) return;
   const [x, y] = p.pt(p.cut.at[0], p.cut.at[1]);
   ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = alpha;

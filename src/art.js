@@ -98,6 +98,15 @@ export const HAVE = [
   "op_2",
   "op_3",
   "op_4",
+  "op_3b",
+  "bk_king",
+  "bk_stop",
+  "bk_nawa",
+  "bk_depart",
+  "bk_lines",
+  "bk_tower",
+  "bk_refuse",
+  "bk_mound",
   "bg_cellar2_now",
   "bg_cellar3_now",
   "bg_hill_dusk",
@@ -153,7 +162,7 @@ export function loadArt() {
     im.onload = () => {
       ART[name] = im;
     };
-    im.src = "./assets/" + name + (/^(bg_|op_|title)/.test(name) ? ".jpg" : ".png");
+    im.src = "./assets/" + name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".png");
   }
 }
 
