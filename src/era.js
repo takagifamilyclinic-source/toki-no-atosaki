@@ -2,6 +2,7 @@ import { SCENES } from "./data/scenes.js";
 import { PLACES } from "./data/world.js";
 import { nearestWalkable } from "./overworld.js";
 import { ERAS } from "./state.js";
+import { test } from "./cond.js";
 
 const MAP_ERAS = ["now", "past", "dusk"]; // 入り江の全体図がある時代
 
@@ -11,6 +12,7 @@ export const WHY_TEXT = {
   indoor: "ここからは浜へ下りられない。外へ出れば渡れる",
   nowatch: "月盤を持っていない",
   far: "この土地からは、まだ渡れない",
+  stuck: "いまは渡れない", // 一覧に出す短い訳。押すと場面ごとの訳（text）を言う
 };
 
 export function canSwitch(s, toEra) {
@@ -18,13 +20,21 @@ export function canSwitch(s, toEra) {
   if (!ERAS.includes(toEra) || !s.visited.includes(toEra))
     return { ok: false, why: "unvisited" };
   if (toEra === s.era) return { ok: false, why: "same" };
+  // 事故で落ちた時代：帰り道が見つかるまで、月盤は利かない
+  if (s.mode === "scene") {
+    const st = SCENES[s.sceneId].stuck;
+    if (st && !test(st.unless, s.flags))
+      return { ok: false, why: "stuck", text: st.why };
+  }
   if (s.mode === "scene" && !SCENES[s.sceneId].outdoor)
     return { ok: false, why: "indoor" };
   if (s.mode === "scene") {
     const place = PLACES.find((p) => p.id === SCENES[s.sceneId].place);
-    if (place && place.far && !place.scene[toEra]) return { ok: false, why: "far" };
+    if (place && place.far && !place.scene[toEra])
+      return { ok: false, why: "far" };
     // 全体図の無い時代（帆の時代）へは、その時代の場面がある土地からだけ
-    if (!MAP_ERAS.includes(toEra) && !(place && place.scene[toEra])) return { ok: false, why: "far" };
+    if (!MAP_ERAS.includes(toEra) && !(place && place.scene[toEra]))
+      return { ok: false, why: "far" };
   } else if (!MAP_ERAS.includes(toEra)) return { ok: false, why: "far" };
   return { ok: true };
 }

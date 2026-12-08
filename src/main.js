@@ -322,7 +322,7 @@ function onDown(ev) {
       if (c.ok) startSwitch(era);
       else {
         sfx("no");
-        say(WHY_TEXT[c.why]);
+        say(c.text || WHY_TEXT[c.why]);
       }
     } else menuOpen = false;
     return;
