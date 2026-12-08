@@ -60,7 +60,8 @@ Object.assign(CUTS, {
   bk_mound: PAGE([1.03, -0.01, 0], [1.1, 0.02, 0.01]),
 });
 // 動画を置いてあるのは、この絵だけ（無い名前を読みに行かない）
-const HAS_MOVIE = ["title", "op_1", "op_2", "op_3", "op_4"];
+// op_1〜3 の動画は夜の日が月に見えるので外した（絵を塗り直した。動画を作り直したら戻す）
+const HAS_MOVIE = ["title", "op_4"];
 
 const VIDEO = {};
 
