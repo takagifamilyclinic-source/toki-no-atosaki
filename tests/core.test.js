@@ -2054,3 +2054,23 @@ t("ホムラ: 光の技はすぐ次が打て、ハミによく効き、使った
   // 記録に残る
   assert.equal(deserialize(serialize(s)).light, 1);
 });
+
+t("台本に出てくる一枚絵は、ぜんぶ読みこみ表にある（五人版も四人版も）", async () => {
+  const { HAVE } = await import("../src/art.js");
+  const { book } = await import("../src/data/script.js");
+  const names = new Set();
+  const walk = (v) => {
+    if (!Array.isArray(v)) return;
+    if (v[0] === "pic" && typeof v[1] === "string") names.add(v[1]);
+    for (const x of v) walk(x);
+  };
+  walk(Object.values(EVENTS));
+  walk(book(true));
+  walk(book(false));
+  assert.ok(names.has("op_3b") && names.has("bk_king"));
+  for (const n of names) assert.ok(HAVE.includes(n), n);
+  const text = (b) => JSON.stringify(b);
+  assert.ok(text(book(true)).includes("四人") && !text(book(true)).includes("五人"));
+  assert.ok(text(book(false)).includes("五人") && !text(book(false)).includes("四人"));
+  assert.ok(!text(book(true)).includes("灯台守のむすこ"));
+});
