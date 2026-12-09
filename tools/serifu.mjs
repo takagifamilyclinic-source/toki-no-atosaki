@@ -1,0 +1,54 @@
+// 台本を読み物の形で書き出す（総点検用）。使い方: node tools/serifu.mjs 出力フォルダ
+import { writeFileSync } from "node:fs";
+import { EVENTS, book } from "../src/data/script.js";
+import { CH1_EVENTS } from "../src/data/ch1.js";
+import { CH2_EVENTS } from "../src/data/ch2.js";
+import { CH3_EVENTS } from "../src/data/ch3.js";
+import { CH4_EVENTS } from "../src/data/ch4.js";
+import { CH5_EVENTS } from "../src/data/ch5.js";
+import { CH6_EVENTS } from "../src/data/ch6.js";
+import { FINALE_EVENTS } from "../src/data/finale.js";
+import { SIDE_EVENTS } from "../src/data/side.js";
+
+const out = process.argv[2] || ".";
+const cond = (c) => (typeof c === "string" ? c : JSON.stringify(c));
+function flat(cmds, d, L) {
+  const pad = "  ".repeat(d);
+  for (const c of cmds || []) {
+    if (c[0] === "say") L.push(pad + (c[1] ? c[1] + "「" + c[2] + "」" : "（" + c[2] + "）"));
+    else if (c[0] === "if") {
+      L.push(pad + "〔もし " + cond(c[1]) + "〕");
+      flat(c[2], d + 1, L);
+      if (c[3] && c[3].length) {
+        L.push(pad + "〔でなければ〕");
+        flat(c[3], d + 1, L);
+      }
+    } else if (c[0] === "choice") {
+      L.push(pad + "〔選ぶ：" + c[1] + "〕");
+      for (const o of c[2] || []) {
+        L.push(pad + "  ▶" + o[0]);
+        flat(o[1], d + 2, L);
+      }
+    } else if (["battle", "goto", "join", "pic", "era"].includes(c[0])) L.push(pad + "〔" + c[0] + " " + c[1] + "〕");
+  }
+}
+function dump(name, evs) {
+  const L = [];
+  for (const [id, cmds] of Object.entries(evs)) {
+    L.push("", "■ " + id);
+    flat(cmds, 0, L);
+  }
+  writeFileSync(out + "/" + name + ".txt", L.join("\n"), "utf8");
+  console.log(name, L.length);
+}
+const known = new Set([CH1_EVENTS, CH2_EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS, FINALE_EVENTS, SIDE_EVENTS].flatMap((e) => Object.keys(e)));
+const base = Object.fromEntries(Object.entries(EVENTS).filter(([k]) => !known.has(k)));
+dump("s0_jo", { ...base, book5: book(false), book4: book(true) });
+dump("s1", Object.fromEntries(Object.keys(CH1_EVENTS).map((k) => [k, EVENTS[k]])));
+dump("s2", Object.fromEntries(Object.keys(CH2_EVENTS).map((k) => [k, EVENTS[k]])));
+dump("s3", Object.fromEntries(Object.keys(CH3_EVENTS).map((k) => [k, EVENTS[k]])));
+dump("s4", CH4_EVENTS);
+dump("s5", CH5_EVENTS);
+dump("s6", CH6_EVENTS);
+dump("s7_fin", FINALE_EVENTS);
+dump("s8_side", SIDE_EVENTS);
