@@ -161,10 +161,10 @@ export const FOES = {
   // 凍った葉が寄り集まった獣。速く、数で来る。ハミではないので、光は効きすぎない
   koriba: {
     name: "コオリバ",
-    hp: 2500,
-    atk: 87,
+    hp: 2800,
+    atk: 84,
     def: 26,
-    spd: 1.5,
+    spd: 1.6,
     kind: "beast",
     color: "#d8e8f0",
     exp: 380,
