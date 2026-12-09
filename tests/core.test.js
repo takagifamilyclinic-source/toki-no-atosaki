@@ -2323,3 +2323,42 @@ t("結び玉: 根石の玉は溜めた一撃を減らす。湯の花の玉は番
   assert.equal(b.active, "nagi");
   assert.equal(b.heroes[0].hp, 100 + Math.round(b.heroes[0].maxHp * 0.03));
 });
+
+t("結び玉: 場面で手に入る。母が通す。進んだ記録には通った所の玉が渡る", async () => {
+  const R = await import("../src/data/rpg.js");
+  const { BEAD_AT } = await import("../src/save.js");
+  // 母の場面：紐を取ったあとに話すと、貝の玉がナギの紐に通る。2度目は出ない
+  const s = newState();
+  setFlag(s, "gone");
+  setFlag(s, "cord");
+  const run = (ev) => {
+    const r = createRunner(s, {});
+    r.start(EVENTS[ev]);
+    const said = [];
+    for (let i = 0; i < 400 && r.busy; i++) {
+      if (r.view && r.view.kind === "say" && said[said.length - 1] !== r.view.text) said.push(r.view.text);
+      r.tap();
+      
+    }
+    return said.join("/");
+  };
+  assert.match(run("mother"), /貝の玉を手に入れた/);
+  assert.deepEqual(s.heroes.nagi.beads.map((b) => b.id), ["kai"]);
+  assert.doesNotMatch(run("mother"), /貝の玉/);
+  // 玉を渡す印は、どれも台本のどこかで立つ。玉の名も台本に出る
+  const all = JSON.stringify(EVENTS);
+  for (const [id, flag] of Object.entries(BEAD_AT)) {
+    assert.ok(R.BEADS[id], id);
+    if (id !== "kai") assert.ok(all.includes('["flag","' + flag + '"]'), flag);
+    assert.ok(all.includes('["bead","' + id + '"'), id + " を渡す場面");
+    assert.ok(all.includes(R.BEADS[id].name + "を手に入れた"), id + " の知らせ");
+  }
+  // 進んだ記録：4章の夜まで終えていれば、そこまでの玉が箱にある
+  const old = newState();
+  for (const f of ["end", "m_cleared", "s_funakui", "t_kage", "k_night"]) setFlag(old, f);
+  const back = deserialize(serialize(old));
+  assert.deepEqual(back.beadBox.map((b) => b.id).sort(), ["issen", "kai", "kugi", "suzu", "yuno"]);
+  assert.equal(back.flags.b_kai, true);
+  // 読み直しても増えない
+  assert.equal(deserialize(serialize(back)).beadBox.length, 5);
+});

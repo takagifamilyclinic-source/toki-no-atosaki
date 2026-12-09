@@ -1,6 +1,6 @@
 import { newState, ERAS } from "./state.js";
 import { SCENES } from "./data/scenes.js";
-import { newHero, HERO_BASE, GEAR, BEADS, beadSlots } from "./data/rpg.js";
+import { newHero, HERO_BASE, GEAR, BEADS, beadSlots, giveBead } from "./data/rpg.js";
 
 // 育ちの記録を整える（前の版の記録には無いので足す。おかしな値は作り直す）
 function fixHeroes(s) {
@@ -36,8 +36,14 @@ function fixHeroes(s) {
   s.beadBox = (Array.isArray(s.beadBox) ? s.beadBox : [])
     .filter((b) => isObj(b) && BEADS[b.id] && !seen.has(b.id) && seen.add(b.id))
     .map((b) => ({ id: b.id, pts: Number.isFinite(b.pts) && b.pts > 0 ? Math.floor(b.pts) : 0 }));
+  // 玉の場面を足す前に先まで進めていた記録には、通った所の玉を渡す
+  for (const [id, flag] of Object.entries(BEAD_AT)) if (s.flags[flag]) giveBead(s, id);
+  if (s.flags.end) s.flags.b_kai = true;
   return s;
 }
+
+// 玉と、それを手に入れる場面を過ぎた印
+export const BEAD_AT = { kai: "end", issen: "m_cleared", kugi: "s_funakui", suzu: "t_kage", yuno: "k_night", neishi: "i_night", shio: "r_ring" };
 
 export const KEY = "toki.save.v1";
 

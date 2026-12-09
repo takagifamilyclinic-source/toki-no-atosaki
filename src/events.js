@@ -1,5 +1,5 @@
 import { test } from "./cond.js";
-import { giveBead } from "./data/rpg.js";
+import { giveBead, putBead } from "./data/rpg.js";
 import { setFlag, visit, join, addItem } from "./state.js";
 import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
@@ -177,7 +177,7 @@ export function createRunner(s, opts = {}) {
           break;
         }
         case "bead": // 結び玉を手に入れる
-          giveBead(s, c[1]);
+          if (giveBead(s, c[1]) && c[2] && s.heroes[c[2]]) putBead(s, c[2], c[1]);
           break;
         case "item":
           addItem(s, c[1], c[2] || 1);
