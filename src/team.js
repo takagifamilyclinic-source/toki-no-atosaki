@@ -53,6 +53,7 @@ export function createTeam(s) {
     return r.map((id, i) => ({ id, ...row(Math.max(1, r.length), i, 432) }));
   };
 
+  m.rects = () => [...teamRects(), ...resRects(), CLOSE];
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {
       m.closed = true;

@@ -1,4 +1,5 @@
 import { test } from "./cond.js";
+import { giveBead } from "./data/rpg.js";
 import { setFlag, visit, join, addItem } from "./state.js";
 import { SCENES } from "./data/scenes.js";
 import { switchEra } from "./era.js";
@@ -45,6 +46,7 @@ export const KNOWN = [
   "rest",
   "gold",
   "give",
+  "bead",
   "pic",
   "choice",
   "sea",
@@ -174,6 +176,9 @@ export function createRunner(s, opts = {}) {
           while (st && st.lv < want) gainExp(c[1], st, expNeed(st.lv) - st.exp);
           break;
         }
+        case "bead": // 結び玉を手に入れる
+          giveBead(s, c[1]);
+          break;
         case "item":
           addItem(s, c[1], c[2] || 1);
           break;

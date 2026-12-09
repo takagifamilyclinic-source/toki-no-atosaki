@@ -28,7 +28,7 @@ import {
 } from "./data/rpg.js";
 
 export const BAG_BTN = { x: 24, y: 76, w: 150, h: 50 };
-const CLOSE = { x: W - 190, y: 24, w: 166, h: 54 };
+export const CLOSE = { x: W - 190, y: 24, w: 166, h: 54 };
 
 export function hitBagBtn(px, py) {
   return (
@@ -53,7 +53,7 @@ export function drawBagBtn(ctx) {
 const inRect = (r, px, py) =>
   px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
 
-function panel(ctx, title, s) {
+export function panel(ctx, title, s) {
   ctx.fillStyle = "rgba(12,17,28,0.96)";
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#e8c56a";
@@ -73,7 +73,7 @@ function panel(ctx, title, s) {
   ctx.fillText("とじる", CLOSE.x + CLOSE.w / 2, CLOSE.y + 36);
 }
 
-function box(ctx, r, on) {
+export function box(ctx, r, on) {
   ctx.fillStyle = on ? "rgba(143,211,238,0.22)" : "rgba(255,255,255,0.08)";
   ctx.beginPath();
   ctx.roundRect(r.x, r.y, r.w, r.h, 12);
@@ -128,6 +128,7 @@ export function createBag(s) {
         h: 47,
       }));
 
+  m.rects = () => [...tabs(), ...SLOTS.map((k, i) => gearRow(i)), BEST, ...itemRows(), CLOSE];
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {
       m.closed = true;
@@ -180,7 +181,7 @@ export function createBag(s) {
       ctx.fillStyle = "#fff";
       ctx.font = "22px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(HERO_BASE[r.id].name, r.x + 54, r.y + 36);
+      ctx.fillText(HERO_BASE[r.id].name, r.x + 50, r.y + 36, r.w - 56);
     }
     const st = s.heroes[sel];
     const v = statsOf(sel, st);
@@ -314,6 +315,7 @@ export function createShop(s, shopId) {
       w: 592,
       h: PITCH - 8,
     }));
+  m.rects = () => [...rows(), CLOSE];
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {
       m.closed = true;

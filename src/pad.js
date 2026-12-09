@@ -57,7 +57,7 @@ export function nextFocus(rects, cur, dir) {
 export function readPad(gp, prev) {
   const none = { x: 0, y: 0 };
   if (!gp)
-    return { dir: none, tap: none, a: false, b: false, start: false, held: {} };
+    return { dir: none, tap: none, a: false, b: false, start: false, bag: false, team: false, bead: false, held: {} };
   const btn = (i) => !!(gp.buttons && gp.buttons[i] && gp.buttons[i].pressed);
   const ax = (i) =>
     gp.axes && typeof gp.axes[i] === "number" ? gp.axes[i] : 0;
@@ -68,7 +68,7 @@ export function readPad(gp, prev) {
     x = s.x;
     y = s.y;
   }
-  const held = { a: btn(0), b: btn(1), start: btn(9) || btn(2), x, y };
+  const held = { a: btn(0), b: btn(1), start: btn(9) || btn(2), bag: btn(3), team: btn(4), bead: btn(5), x, y };
   const p = (prev && prev.held) || {};
   const tap = x !== (p.x || 0) || y !== (p.y || 0) ? { x, y } : { x: 0, y: 0 };
   return {
@@ -77,6 +77,9 @@ export function readPad(gp, prev) {
     a: held.a && !p.a,
     b: held.b && !p.b,
     start: held.start && !p.start,
+    bag: held.bag && !p.bag,
+    team: held.team && !p.team,
+    bead: held.bead && !p.bead,
     held,
   };
 }

@@ -51,6 +51,7 @@ export function createSea(s) {
     face = p.x >= here.x ? 1 : -1;
     return true;
   };
+  m.rects = () => (to ? [] : [...SEA_PORTS.map((q) => ({ x: q.x - 48, y: q.y - 48, w: 96, h: 96 })), ...(canLand ? [BACK] : [])]);
   m.tap = (px, py) => {
     if (to) return;
     if (canLand && inRect(BACK, px, py)) return void m.go(here.id);

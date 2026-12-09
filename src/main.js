@@ -24,6 +24,7 @@ import { loadArt } from "./art.js";
 import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
+import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
@@ -345,6 +346,13 @@ function down(px, py, id) {
   if (inBtn(SND_PLAY, px, py)) {
     toggleMute();
     sfx("ok");
+    return;
+  }
+  if (hitBeadBtn(s, px, py)) {
+    sfx("ok");
+    bag = createBeads(s);
+    target = null;
+    pending = null;
     return;
   }
   if (hitTeamBtn(s, px, py)) {
@@ -806,6 +814,7 @@ function draw() {
   if (!runner.busy && !menuOpen) {
     drawBagBtn(ctx);
     drawTeamBtn(ctx, s);
+    drawBeadBtn(ctx, s);
     drawMapBtn(ctx);
     drawSndBtn(ctx, SND_PLAY);
   }
@@ -901,10 +910,12 @@ function focusRects() {
       if (pk) return b.heroes.map((h, k) => box(battle.heroPos(k), 60));
       return [];
     }
-    if (shop || sea) return [];
+    if (shop) return shop.rects();
+    if (sea) return sea.rects();
     if (runner.view && runner.view.kind === "choice") return runner.view.opts.map((o, i) => ui.choiceRect(runner.view, i));
     return [];
   }
+  if (bag) return bag.rects ? bag.rects() : [];
   if (menuOpen) return ui.menuRects();
   return [];
 }
@@ -924,9 +935,9 @@ function pollPad() {
   gpPrev = r;
   gpDir = r.dir;
   if (!gp) return;
-  if (r.a || r.b || r.start || r.tap.x || r.tap.y) gpUsed = true;
+  if (r.a || r.b || r.start || r.bag || r.team || r.bead || r.tap.x || r.tap.y) gpUsed = true;
   const rects = focusRects();
-  const key = [screen, battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", rects.length].join("/");
+  const key = [screen, battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", bag ? "bag" : shop ? "shop" : sea ? "sea" : rects.length].join("/");
   if (key !== focusKey) {
     focusKey = key;
     focus = 0;
@@ -937,7 +948,11 @@ function pollPad() {
       const m = rects[Math.min(focus, rects.length - 1)];
       press(m.x + m.w / 2, m.y + m.h / 2);
     } else if (r.b) {
-      if (menuOpen) menuOpen = false;
+      if (bag) {
+        bag = null;
+        save();
+      } else if (shop) press(W - 107, 51);
+      else if (menuOpen) menuOpen = false;
       else if (battle) battle.tap(4, 4);
       else if (confirmFresh) confirmFresh = false;
     }
@@ -949,6 +964,14 @@ function pollPad() {
     return;
   }
   if (bag) return;
+  // 上のボタン＝もちもの、L＝なかま、R＝結び玉
+  if (r.bag || (r.team && hasReserve(s)) || (r.bead && hasBeads(s))) {
+    sfx("ok");
+    bag = r.bag ? createBag(s) : r.team ? createTeam(s) : createBeads(s);
+    target = null;
+    pending = null;
+    return;
+  }
   if (r.a) {
     const a = nearAct();
     if (a) {
