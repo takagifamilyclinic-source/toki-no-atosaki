@@ -1964,12 +1964,13 @@ t("6章: 涸れ海→塔船の字→3000年前→ホムラ→都の学び舎→�
   run("r_izumi"); // ふさいである
   assert.ok(!s.flags.r_ring);
   assert.equal(canSwitch(s, "kodai").ok, false); // 字を読むまでは渡れない
-  run("r_fune"); // 濡れた塩に月盤が触れて、3000年前へ落ちる
+  run("r_fune");
   assert.ok(s.flags.r_fune);
-  assert.equal(s.sceneId, "kare_kodai");
-  assert.equal(s.era, "kodai");
+  assert.deepEqual(canSwitch(s, "kodai"), { ok: true });
   assert.equal(canSwitch(s, "oya").ok, false); // この章に20年前の夜は無い
-  assert.equal(canSwitch(s, "now").why, "stuck"); // 向こうに水が無いあいだは帰れない
+  switchEra(s, "kodai");
+  assert.equal(s.sceneId, "kare_kodai");
+  assert.deepEqual(canSwitch(s, "now"), { ok: true }); // 6章は、いつでも帰れる
   assert.equal(enterEvent(SCENES.kare_kodai, s.flags), "r_kodai");
   run("r_kodai");
   assert.equal(see("kare_kodai", "omori"), false);
@@ -1993,10 +1994,8 @@ t("6章: 涸れ海→塔船の字→3000年前→ホムラ→都の学び舎→�
   assert.equal(canSwitch(s, "now").ok, false); // 都は古代にしか無い
   s.sceneId = "kare_kodai";
   run("r_homura");
-  assert.equal(canSwitch(s, "now").why, "stuck");
   run("r_omori");
   assert.ok(s.flags.r_kizami);
-  assert.deepEqual(canSwitch(s, "now"), { ok: true });
   run("r_omori");
   run("r_homura");
   assert.ok(!s.party.includes("homura")); // 輪を取るまでは来ない
