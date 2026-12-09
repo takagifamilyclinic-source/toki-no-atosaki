@@ -26,6 +26,7 @@ import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createSea } from "./sea.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
+import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
 const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
@@ -91,6 +92,14 @@ let busyKey = "";
 let moving = false;
 let holdX = 0;
 let holdY = 0;
+let padTouch = null; // 指の十字キー {id, cx, cy, x, y, t, moved}
+let padWalk = false; // 十字キーで歩いているあいだ
+let gpPrev = null; // コントローラの前のコマ
+let gpDir = { x: 0, y: 0 };
+let gpUsed = false; // コントローラを使っているあいだ、選んでいる所に枠を出す
+let focus = 0; // 選んでいる所の番号
+let focusKey = "";
+const ACT = { x: 1186, y: 404, r: 58 }; // 右下の「決定」。近くに人・物・出口があるときだけ出る
 let downX = 0;
 let downY = 0;
 let dragged = false;
@@ -271,7 +280,13 @@ function begin(fresh) {
 
 function onDown(ev) {
   ev.preventDefault();
-  const { x: px, y: py } = toLogical(ev);
+  const p = toLogical(ev);
+  gpUsed = false;
+  down(p.x, p.y, ev.pointerId);
+}
+
+// 画面の1点を押したときの動き。id は指の番号（コントローラや、十字キーの「ちょん押し」からは null）
+function down(px, py, id) {
   unlock();
   if (screen === "title") {
     if (inBtn(SND_TITLE, px, py)) {
@@ -360,8 +375,22 @@ function onDown(ev) {
     pending = null;
     return;
   }
+  const act = nearAct();
+  if (act && Math.hypot(px - ACT.x, py - ACT.y) <= ACT.r + 6) {
+    sfx("ok");
+    doAct(act);
+    return;
+  }
+  // 左半分の、何も無い所に指を置いたら、そこに十字キーを出す（離すまで）
+  if (id !== null && px < W * 0.5 && !fieldHit(px, py)) {
+    padTouch = { id, cx: px, cy: py, x: px, y: py, t: time, moved: false };
+    target = null;
+    pending = null;
+    route = [];
+    return;
+  }
   holding = true;
-  holdId = ev.pointerId;
+  holdId = id;
   holdX = downX = px;
   holdY = downY = py;
   dragged = false;
@@ -395,7 +424,69 @@ function onDown(ev) {
   }
 }
 
+// その場所に、押せる人・物・出口・行き先があるか
+function fieldHit(px, py) {
+  if (s.mode === "map") return !!placeAt(s.era, s.flags, px, py);
+  const sc = SCENES[s.sceneId];
+  const wx = px + sceneCam(sc, s.x);
+  return !!((py > 330 && nearObj(sc, s.flags, wx, 70)) || (py > 300 && nearExit(sc, s.flags, wx, 110)));
+}
+
+// いま「決定」で起きること。近くに何も無ければ null
+function nearAct() {
+  if (screen !== "play" || runner.busy || fade || menuOpen || bag || battle || shop || sea) return null;
+  if (s.mode === "map") {
+    const pl = PLACES.find((q) => q.scene[s.era] && placeAt(s.era, s.flags, q.x, q.y) === q && Math.hypot(q.x - s.x, q.y - s.y) <= q.r + 12);
+    return pl ? { place: pl, label: "入る" } : null;
+  }
+  const sc = SCENES[s.sceneId];
+  const obj = nearObj(sc, s.flags, s.x, 120);
+  if (obj) return { obj, label: obj.kind === "person" ? "話す" : "調べる" };
+  const exit = nearExit(sc, s.flags, s.x, 70);
+  return exit ? { exit, label: "進む" } : null;
+}
+
+function doAct(a) {
+  if (a.place) {
+    sfx("door");
+    enterScene(a.place.scene[s.era]);
+    return;
+  }
+  const sc = SCENES[s.sceneId];
+  if (a.obj) {
+    if (Math.abs(a.obj.x - s.x) <= 90) {
+      target = null;
+      pending = null;
+      runner.start(EVENTS[a.obj.event]);
+      return;
+    }
+    const side = s.x < a.obj.x ? -70 : 70;
+    target = clampToBand(sc, a.obj.x + (a.obj.kind === "person" ? side : 0), 600, s.flags);
+    pending = { obj: a.obj };
+  } else if (a.exit) {
+    target = clampToBand(sc, a.exit.x, 600, s.flags);
+    pending = { exit: a.exit };
+  }
+}
+
+// いま倒している向き（指の十字キーが先、無ければコントローラ）
+function padNow() {
+  if (padTouch) return padTouch.moved ? dir8(padTouch.x - padTouch.cx, padTouch.y - padTouch.cy) : { x: 0, y: 0 };
+  return gpDir;
+}
+
 function onUp(ev) {
+  if (padTouch && (!ev || ev.pointerId === padTouch.id)) {
+    const p = padTouch;
+    padTouch = null;
+    // 指を動かさずにすぐ離したら、これまでどおり「そこへ歩く」
+    if (!p.moved && time - p.t < 0.35 && screen === "play" && !runner.busy) {
+      down(p.cx, p.cy, null);
+      holding = false;
+      holdId = null;
+    }
+    return;
+  }
   if (ev && holdId !== null && ev.pointerId !== holdId) return;
   holding = false;
   holdId = null;
@@ -403,6 +494,13 @@ function onUp(ev) {
 
 // 指を置いたまま動かすと、主人公が指を追いかける
 function onMove(ev) {
+  if (padTouch && ev.pointerId === padTouch.id) {
+    const q = toLogical(ev);
+    padTouch.x = q.x;
+    padTouch.y = q.y;
+    if (Math.hypot(q.x - padTouch.cx, q.y - padTouch.cy) >= DEAD) padTouch.moved = true;
+    return;
+  }
   if (!holding || ev.pointerId !== holdId) return;
   const p = toLogical(ev);
   holdX = p.x;
@@ -543,6 +641,19 @@ function update(dt) {
     runner.start([["battle", hit.battle]]);
     return;
   }
+  const pd = padNow();
+  if (pd.x || pd.y) {
+    pending = null;
+    route = [];
+    let t;
+    if (s.mode === "map") t = nearestWalkable(s.era, s.flags, s.x + pd.x * 30, s.y + pd.y * 30);
+    else t = clampToBand(SCENES[s.sceneId], s.x + pd.x * 120, s.y + pd.y * 80, s.flags);
+    target = Math.hypot(t.x - s.x, t.y - s.y) < 3 ? null : t;
+    padWalk = true;
+  } else if (padWalk) {
+    padWalk = false;
+    target = null;
+  }
   if (holding) steer(dt);
   if (!target) {
     moving = false;
@@ -551,7 +662,7 @@ function update(dt) {
   moving = true;
   if (Math.abs(target.x - s.x) > 2) face = target.x > s.x ? 1 : -1;
   if (s.mode === "map") {
-    let left = (holding ? 300 : 210) * dt;
+    let left = (holding || padWalk ? 300 : 210) * dt;
     while (target && left > 0) {
       const dx = target.x - s.x;
       const dy = target.y - s.y;
@@ -569,7 +680,7 @@ function update(dt) {
       }
     }
   } else {
-    const speed = (holding ? 430 : 290) * dt;
+    const speed = (holding || padWalk ? 430 : 290) * dt;
     const dx = target.x - s.x;
     const dy = target.y - s.y;
     const d = Math.hypot(dx, dy);
@@ -590,7 +701,7 @@ function update(dt) {
     lead += Math.max(-step, Math.min(step, goal - lead));
     setLead(lead);
     // 押しっぱなしで端の出口まで歩いたら、そのまま出る（札を押し直さなくてよい）
-    if (holding && !pending && target) {
+    if ((holding || padWalk) && !pending && target) {
       const e = nearExit(sc, s.flags, s.x, 22);
       const edge = e && (e.x < 320 ? -1 : e.x > sc.width - 320 ? 1 : 0);
       if (edge && face === edge && (target.x - s.x) * edge >= 0) {
@@ -713,6 +824,143 @@ function draw() {
   }
   if (runner.view && runner.view.kind === "choice") ui.drawChoice(ctx, runner.view);
   if (toast) ui.drawToast(ctx, toast.text);
+  drawPadUi();
+}
+
+// 「決定」の丸、指の十字キー、コントローラで選んでいる所の枠
+function drawPadUi() {
+  const a = nearAct();
+  if (a) {
+    ctx.fillStyle = "rgba(16,22,34,0.72)";
+    ctx.beginPath();
+    ctx.arc(ACT.x, ACT.y, ACT.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e8c56a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(a.label, ACT.x, ACT.y + 10);
+  }
+  if (padTouch && screen === "play") {
+    const d = padNow();
+    const { cx, cy } = padTouch;
+    const L = 78;
+    const Wd = 46;
+    ctx.fillStyle = "rgba(16,22,34,0.45)";
+    ctx.beginPath();
+    ctx.roundRect(cx - L, cy - Wd / 2, L * 2, Wd, 12);
+    ctx.roundRect(cx - Wd / 2, cy - L, Wd, L * 2, 12);
+    ctx.fill();
+    ctx.fillStyle = "rgba(232,197,106,0.85)";
+    if (d.x) {
+      ctx.beginPath();
+      ctx.roundRect(d.x > 0 ? cx + Wd / 2 : cx - L, cy - Wd / 2, L - Wd / 2, Wd, 12);
+      ctx.fill();
+    }
+    if (d.y) {
+      ctx.beginPath();
+      ctx.roundRect(cx - Wd / 2, d.y > 0 ? cy + Wd / 2 : cy - L, Wd, L - Wd / 2, 12);
+      ctx.fill();
+    }
+  }
+  if (gpUsed) {
+    const rects = focusRects();
+    const r = rects[Math.min(focus, rects.length - 1)];
+    if (r) {
+      ctx.strokeStyle = "#ffe08a";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14);
+      ctx.stroke();
+    }
+  }
+}
+
+// コントローラで選べる所の一覧（いまの画面ぶん）
+function focusRects() {
+  if (screen === "title") {
+    const b = ui.TITLE_BTN;
+    return confirmFresh || savedExists ? [b.cont, b.fresh] : [b.fresh];
+  }
+  if (fade) return [];
+  if (runner.busy) {
+    if (battle) {
+      // 負けたあとの「もう一度／引き返す」
+      if (battle.battle.result === "lose") {
+        const again = { x: W / 2 - 290, y: 336, w: 270, h: 56 };
+        return battle.canLeave ? [again, { x: W / 2 + 20, y: 336, w: 270, h: 56 }] : [again];
+      }
+      const bt = battle.buttons();
+      if (bt.length) return bt;
+      const pk = battle.pick;
+      const b = battle.battle;
+      const box = (q, up) => ({ x: q.x - 60, y: q.y - up - 60, w: 120, h: 120 });
+      if (pk && pk.side === "foe") return b.foes.map((f, i) => (f.hp > 0 ? box(battle.foePos(i), 50) : null)).filter(Boolean);
+      if (pk) return b.heroes.map((h, k) => box(battle.heroPos(k), 60));
+      return [];
+    }
+    if (shop || sea) return [];
+    if (runner.view && runner.view.kind === "choice") return runner.view.opts.map((o, i) => ui.choiceRect(runner.view, i));
+    return [];
+  }
+  if (menuOpen) return ui.menuRects();
+  return [];
+}
+
+function press(px, py) {
+  down(px, py, null);
+  holding = false;
+  holdId = null;
+}
+
+// 市販のコントローラを読む（つないでいなければ何もしない）
+function pollPad() {
+  let gp = null;
+  const list = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of list) if (g && g.connected) { gp = g; break; }
+  const r = readPad(gp, gpPrev);
+  gpPrev = r;
+  gpDir = r.dir;
+  if (!gp) return;
+  if (r.a || r.b || r.start || r.tap.x || r.tap.y) gpUsed = true;
+  const rects = focusRects();
+  const key = [screen, battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", rects.length].join("/");
+  if (key !== focusKey) {
+    focusKey = key;
+    focus = 0;
+  }
+  if (rects.length) {
+    if (r.tap.x || r.tap.y) focus = nextFocus(rects, focus, r.tap);
+    if (r.a) {
+      const m = rects[Math.min(focus, rects.length - 1)];
+      press(m.x + m.w / 2, m.y + m.h / 2);
+    } else if (r.b) {
+      if (menuOpen) menuOpen = false;
+      else if (battle) battle.tap(4, 4);
+      else if (confirmFresh) confirmFresh = false;
+    }
+    return;
+  }
+  if (screen !== "play" || fade) return;
+  if (runner.busy) {
+    if (r.a && !shop && !sea) press(640, 300); // セリフを送る・戦いの知らせを閉じる
+    return;
+  }
+  if (bag) return;
+  if (r.a) {
+    const a = nearAct();
+    if (a) {
+      sfx("ok");
+      doAct(a);
+    }
+  } else if (r.start && s.flags.watch) {
+    sfx("ok");
+    menuOpen = true;
+    target = null;
+    pending = null;
+  }
 }
 
 let last = performance.now();
@@ -722,6 +970,7 @@ function frame(now) {
   // 先に次のコマを頼んでおく。途中で何か落ちても、画面が止まったままにならない
   requestAnimationFrame(frame);
   try {
+    pollPad();
     update(dt);
     draw();
   } catch (err) {

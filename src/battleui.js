@@ -117,6 +117,7 @@ export function createSession(s, battleId, canLeave = false) {
     get pick() {
       return pick;
     },
+    canLeave,
     get report() {
       return report;
     },

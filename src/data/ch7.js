@@ -255,9 +255,28 @@ export const CH7_PLACES = [
 ];
 
 export const CH7_SEA_AT = { toki_now: "toki" };
-export const CH7_SEA_PORTS = [];
+// 絵がそろうまで、入口を閉じておく（true にすると常磐の森へ着ける）
+export const CH7_OPEN = false;
+export const CH7_SEA_PORTS = [
+  {
+    id: "toki",
+    name: "常磐の森",
+    x: 820,
+    y: 620,
+    when: "r_end",
+    ...(CH7_OPEN ? {} : { land: false }),
+  },
+];
 export const CH7_SEA_DEST = {
-  toki: [["goto", "toki_now", 330]],
+  toki: CH7_OPEN
+    ? [["goto", "toki_now", 330]]
+    : [
+        ["say", "", "南の岸は、緑の壁だった。木だ。根が、海の中から立っている。"],
+        ["say", HO, "葉の色が違う。……ぼくが知ってるのは、もっと濃い。"],
+        ["say", "てびき", "7章は準備中。常磐の森には、まだ渡れない。"],
+        ["sea"],
+        ["seago"],
+      ],
 };
 
 // ---- 着く ----

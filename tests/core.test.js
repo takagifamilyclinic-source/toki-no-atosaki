@@ -2188,3 +2188,33 @@ t("7章前半: 常磐の森→束ね→ハカリの問い→訳が言えてか�
   for (const id of Object.keys(EVENTS).filter((k) => k.startsWith("w_"))) walk(EVENTS[id]);
   for (const w of who) assert.ok(["", "てびき", "ナギ", "サヨ", "ハヤセ", "ガンジ", "ミギワ", "ツグミ", "ホムラ", "ハカリ", "ヤドリ", "枝の上の年寄り", "村の子", "杣の頭", "トヨ", "樹の前の娘"].includes(w), w);
 });
+
+t("十字キー: 指のずれから8方向。中心のそばは向きなし", async () => {
+  const { dir8, nextFocus, readPad } = await import("../src/pad.js");
+  assert.deepEqual(dir8(5, 5), { x: 0, y: 0 });
+  assert.deepEqual(dir8(40, 2), { x: 1, y: 0 });
+  assert.deepEqual(dir8(-40, 3), { x: -1, y: 0 });
+  assert.deepEqual(dir8(2, -40), { x: 0, y: -1 });
+  assert.deepEqual(dir8(30, 30), { x: 1, y: 1 });
+  assert.deepEqual(dir8(-30, 28), { x: -1, y: 1 });
+  // 選ぶ所の移動：2列×3段のボタン（戦いの最初の窓と同じ並び）
+  const rects = [0, 1, 2, 3, 4].map((i) => ({ x: (i % 2) * 202, y: Math.floor(i / 2) * 48, w: 194, h: 44 }));
+  assert.equal(nextFocus(rects, 0, { x: 1, y: 0 }), 1);
+  assert.equal(nextFocus(rects, 0, { x: 0, y: 1 }), 2);
+  assert.equal(nextFocus(rects, 3, { x: 0, y: 1 }), 4); // 右の列の下は無いので、いちばん近い下の段へ
+  assert.equal(nextFocus(rects, 0, { x: -1, y: 0 }), 0); // 行き止まりは動かない
+  assert.equal(nextFocus([], 0, { x: 1, y: 0 }), -1);
+  // コントローラ：押した瞬間だけ a が立つ。十字が無ければスティックを読む
+  const gp = (b, axes = [0, 0]) => ({ buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: b.includes(i) })), axes });
+  const r1 = readPad(gp([0]), null);
+  assert.equal(r1.a, true);
+  const r2 = readPad(gp([0]), r1);
+  assert.equal(r2.a, false); // 押しっぱなしでは立たない
+  const r3 = readPad(gp([15]), r2);
+  assert.deepEqual(r3.dir, { x: 1, y: 0 });
+  assert.deepEqual(r3.tap, { x: 1, y: 0 });
+  assert.deepEqual(readPad(gp([15]), r3).tap, { x: 0, y: 0 });
+  assert.deepEqual(readPad(gp([], [0, -0.9]), null).dir, { x: 0, y: -1 });
+  assert.deepEqual(readPad(gp([], [0.2, 0.1]), null).dir, { x: 0, y: 0 });
+  assert.deepEqual(readPad(null, null).dir, { x: 0, y: 0 });
+});

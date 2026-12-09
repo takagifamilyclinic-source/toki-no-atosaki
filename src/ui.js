@@ -9,6 +9,11 @@ export function hitWatch(px, py) {
   return Math.hypot(px - WATCH.x, py - WATCH.y) <= WATCH.r + 8;
 }
 
+// 月盤の一覧の、押せる行（コントローラで選ぶときに使う）
+export function menuRects() {
+  return ERAS.map((e, i) => ({ x: MENU.x, y: MENU.y + i * MENU.row, w: MENU.w, h: MENU.row - 10 }));
+}
+
 export function hitMenu(px, py) {
   for (let i = 0; i < ERAS.length; i++) {
     const y = MENU.y + i * MENU.row;
@@ -158,7 +163,7 @@ export function drawSay(ctx, view, t) {
 }
 
 // 選択肢。問いの下に、押せる札を縦に並べる
-function choiceRect(view, i) {
+export function choiceRect(view, i) {
   const n = view.opts.length;
   const h = 92;
   const gap = 26;

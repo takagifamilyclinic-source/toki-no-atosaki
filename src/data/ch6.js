@@ -197,7 +197,6 @@ export const CH6_PLACES = [
 export const CH6_SEA_AT = { kare_now: "kare" };
 export const CH6_SEA_PORTS = [
   { id: "kare", name: "涸れ海", x: 1100, y: 330, when: "i_end" },
-  { id: "toki", name: "常磐の森", x: 820, y: 620, when: "r_end" },
 ];
 export const CH6_SEA_DEST = {
   kare: [["goto", "kare_now", 330]],
