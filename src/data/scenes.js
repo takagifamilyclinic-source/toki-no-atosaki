@@ -4,6 +4,7 @@ import { CH3_SCENES, CH3_OBJS, CH3_EXITS, CH3_ENTER } from "./ch3.js";
 import { CH4_SCENES } from "./ch4.js";
 import { CH5_SCENES } from "./ch5.js";
 import { CH6_SCENES } from "./ch6.js";
+import { CH7_SCENES } from "./ch7.js";
 import { SIDE_OBJS } from "./side.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
@@ -580,7 +581,7 @@ for (const [id, ids] of Object.entries(CH2_HIDE))
 for (const [id, objs] of Object.entries(CH2_OBJS)) SCENES[id].objs.push(...objs);
 
 // 3章（ch3.js）。サヨの小舟は、鐘のあと港から消える
-Object.assign(SCENES, CH3_SCENES, CH4_SCENES, CH5_SCENES, CH6_SCENES);
+Object.assign(SCENES, CH3_SCENES, CH4_SCENES, CH5_SCENES, CH6_SCENES, CH7_SCENES);
 for (const [id, objs] of Object.entries(CH3_OBJS)) SCENES[id].objs.push(...objs);
 for (const [id, ex] of Object.entries(CH3_EXITS)) SCENES[id].exits.push(...ex);
 for (const [id, en] of Object.entries(CH3_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);

@@ -66,7 +66,7 @@ for (const n of ["凪待ち", "夕映え", "鐘割り"]) FX[n] = "wave";
 // 子どもは小さく描く
 const HERO_H = { tsugumi: 138 };
 // 絵の高さ（画面の単位）
-const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
+const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
 const PLAIN = { homura: "slash", tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {

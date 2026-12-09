@@ -197,17 +197,10 @@ export const CH6_PLACES = [
 export const CH6_SEA_AT = { kare_now: "kare" };
 export const CH6_SEA_PORTS = [
   { id: "kare", name: "涸れ海", x: 1100, y: 330, when: "i_end" },
-  { id: "toki", name: "常磐の森", x: 820, y: 620, when: "r_end", land: false },
+  { id: "toki", name: "常磐の森", x: 820, y: 620, when: "r_end" },
 ];
 export const CH6_SEA_DEST = {
   kare: [["goto", "kare_now", 330]],
-  toki: [
-    ["say", "", "南の岸は、緑の壁だった。木だ。根が、海の中から立っている。"],
-    ["say", HO, "葉の色が違う。……ぼくが知ってるのは、もっと濃い。"],
-    ["say", "てびき", "7章は準備中。常磐の森には、まだ渡れない。"],
-    ["sea"],
-    ["seago"],
-  ],
 };
 
 // ---- ウルイ ----

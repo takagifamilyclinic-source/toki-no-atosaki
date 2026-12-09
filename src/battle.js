@@ -157,6 +157,53 @@ export const FOES = {
     gold: 120,
     pattern: ["hit", "hit", "ebb"],
   },
+  // ---- 7章：常磐の森 ----
+  // 凍った葉が寄り集まった獣。速く、数で来る。ハミではないので、光は効きすぎない
+  koriba: {
+    name: "コオリバ",
+    hp: 2300,
+    atk: 84,
+    def: 26,
+    spd: 1.5,
+    kind: "beast",
+    color: "#d8e8f0",
+    exp: 380,
+    gold: 210,
+    pattern: ["hit", "hit", "ebb"],
+  },
+  // 霜をかぶったハミ。固く、溜めて噛む。光に弱い
+  shimohami: {
+    name: "シモハミ",
+    hp: 2900,
+    atk: 94,
+    def: 66,
+    spd: 0.85,
+    kind: "hami",
+    color: "#c8d8e8",
+    exp: 440,
+    gold: 240,
+    pattern: ["hit", "charge"],
+    chargeMul: 1.5,
+    burst: "霜がみ",
+  },
+  // 7章前半の主。火の抜けた跡に、凍った樹皮が寄り集まった
+  uronushi: {
+    name: "ウロヌシ",
+    hp: 10400,
+    atk: 118,
+    def: 56,
+    spd: 1.0,
+    kind: "hami",
+    color: "#b8c8d0",
+    exp: 4800,
+    gold: 2800,
+    big: true,
+    all: "霜おろし",
+    pattern: ["hit", "all", "hit", "pin", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "うろ鳴り",
+    allMul: 1.3,
+  },
   // ---- 6章：涸れ海 ----
   // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
   kagerou: {
@@ -558,6 +605,10 @@ export const BATTLES = {
   kare_salt: { rec: 20, foes: ["shiohami", "kagerou", "kagerou"] },
   kare_wish: { rec: 20, foes: ["shiohami", "kagerou", "shiohami"] },
   izuminushi: { rec: 22, foes: ["izuminushi"] },
+  // 7章：常磐の森
+  toki_leaf: { rec: 23, foes: ["koriba", "koriba", "koriba"] },
+  toki_frost: { rec: 23, foes: ["shimohami", "koriba", "koriba"] },
+  uronushi: { rec: 25, foes: ["uronushi"] },
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
   iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },

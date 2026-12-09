@@ -2081,3 +2081,110 @@ t("台本に出てくる一枚絵は、ぜんぶ読みこみ表にある（五�
   assert.ok(text(book(false)).includes("五人") && !text(book(false)).includes("四人"));
   assert.ok(!text(book(true)).includes("灯台守のむすこ"));
 });
+
+t("7章前半: 常磐の森→束ね→ハカリの問い→訳が言えてから150年前→伐り跡に植える→現在が変わる→うろ→20年前の夜→五の輪まで通る", async () => {
+  const s = newState();
+  const r = createRunner(s);
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(0);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  const exits = (sceneId) => (SCENES[sceneId].exits || []).filter((e) => test(e.when, s.flags)).map((e) => e.to);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "t_end", "k_end", "i_end", "r_end"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi", "homura"]) join(s, id);
+  s.visited = ["now", "oya", "sail", "past", "dusk", "kodai"];
+  const { createSea } = await import("../src/sea.js");
+  s.mode = "scene";
+  s.sceneId = "kare_now";
+  s.era = "now";
+  assert.ok(createSea(s).go("toki"));
+  s.sceneId = "toki_now";
+  assert.equal(enterEvent(SCENES.toki_now, s.flags), "w_arrive");
+  run("w_arrive");
+  assert.equal(see("toki_now", "hakari"), false); // 束ねに会うまで、ハカリは出ない
+  run("w_ko");
+  assert.ok(!s.flags.w_tane);
+  run("w_osa");
+  run("w_osa");
+  assert.equal(see("toki_now", "hakari"), true);
+  // 訳が言えるまでは、150年前へ渡れない（目盛りはあっても）
+  assert.equal(canSwitch(s, "sail").ok, false);
+  assert.equal(canSwitch(s, "sail").why, "stuck");
+  run("w_ko"); // ハカリの問いの前は、名前の話だけ
+  assert.ok(!s.flags.w_tane);
+  run("w_hakari");
+  assert.equal(see("toki_now", "hakari"), false);
+  assert.equal(canSwitch(s, "sail").ok, false);
+  run("w_ko");
+  assert.ok(s.flags.w_tane);
+  assert.deepEqual(canSwitch(s, "sail"), { ok: true });
+  assert.deepEqual(exits("toki_now"), []); // うろは村の寝床。まだ上がれない
+  switchEra(s, "sail");
+  assert.equal(s.sceneId, "toki_sail");
+  assert.equal(enterEvent(SCENES.toki_sail, s.flags), "w_sail");
+  run("w_sail");
+  assert.equal(see("toki_sail", "kirikabu"), false);
+  run("w_soma"); // 娘に会う前は、どけと言われるだけ
+  assert.ok(!s.flags.w_soma);
+  run("w_toyo");
+  run("w_toyo");
+  run("w_soma");
+  assert.ok(s.flags.w_soma);
+  run("w_soma");
+  assert.equal(see("toki_sail", "kirikabu"), true);
+  run("w_ueru");
+  assert.ok(s.flags.w_ueru);
+  run("w_ueru");
+  run("w_toyo");
+  run("w_soma");
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "toki_now");
+  assert.equal(enterEvent(SCENES.toki_now, s.flags), "w_now2");
+  run("w_now2");
+  run("w_ko");
+  assert.deepEqual(exits("toki_now"), []);
+  run("w_osa");
+  assert.ok(s.flags.w_osa2);
+  run("w_osa");
+  assert.deepEqual(exits("toki_now"), ["uro_now"]);
+  s.sceneId = "uro_now";
+  assert.equal(canSwitch(s, "oya").ok, false); // 火の跡を見るまでは渡らない
+  assert.equal(canSwitch(s, "sail").ok, false); // うろに150年前の場面は無い
+  run("w_uro");
+  assert.deepEqual(canSwitch(s, "oya"), { ok: true });
+  run("w_uro");
+  switchEra(s, "oya");
+  assert.equal(s.sceneId, "uro_oya");
+  assert.equal(see("uro_oya", "hakari"), false);
+  run("w_night");
+  assert.ok(s.flags.w_ring);
+  run("w_night");
+  assert.equal(see("uro_oya", "hakari"), true);
+  run("w_hakari3");
+  assert.ok(s.flags.w_end1);
+  assert.equal(s.sceneId, "toki_now"); // 現在の森へ戻って終わる
+  assert.equal(s.era, "now");
+  run("w_osa");
+  s.sceneId = "uro_now";
+  run("w_uro");
+  // 台本の人物は、口調表にある名前だけ
+  const who = new Set();
+  const walk = (cs) => {
+    for (const c of cs) {
+      if (c[0] === "say") who.add(c[1]);
+      if (c[0] === "if") {
+        walk(c[2] || []);
+        walk(c[3] || []);
+      }
+    }
+  };
+  for (const id of Object.keys(EVENTS).filter((k) => k.startsWith("w_"))) walk(EVENTS[id]);
+  for (const w of who) assert.ok(["", "てびき", "ナギ", "サヨ", "ハヤセ", "ガンジ", "ミギワ", "ツグミ", "ホムラ", "ハカリ", "ヤドリ", "枝の上の年寄り", "村の子", "杣の頭", "トヨ", "樹の前の娘"].includes(w), w);
+});

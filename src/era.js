@@ -26,6 +26,12 @@ export function canSwitch(s, toEra) {
     if (st && !test(st.unless, s.flags))
       return { ok: false, why: "stuck", text: st.why };
   }
+  // 知っている時代へは、訳が言えてから渡る（場面ごとの lock）
+  if (s.mode === "scene") {
+    const lk = (SCENES[s.sceneId].lock || {})[toEra];
+    if (lk && !test(lk.unless, s.flags))
+      return { ok: false, why: "stuck", text: lk.why };
+  }
   if (s.mode === "scene" && !SCENES[s.sceneId].outdoor)
     return { ok: false, why: "indoor" };
   if (s.mode === "scene") {
