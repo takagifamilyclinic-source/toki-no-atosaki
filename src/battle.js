@@ -161,8 +161,8 @@ export const FOES = {
   // 凍った葉が寄り集まった獣。速く、数で来る。ハミではないので、光は効きすぎない
   koriba: {
     name: "コオリバ",
-    hp: 2300,
-    atk: 84,
+    hp: 2500,
+    atk: 87,
     def: 26,
     spd: 1.5,
     kind: "beast",
@@ -174,9 +174,9 @@ export const FOES = {
   // 霜をかぶったハミ。固く、溜めて噛む。光に弱い
   shimohami: {
     name: "シモハミ",
-    hp: 2900,
-    atk: 94,
-    def: 66,
+    hp: 2400,
+    atk: 82,
+    def: 58,
     spd: 0.85,
     kind: "hami",
     color: "#c8d8e8",
