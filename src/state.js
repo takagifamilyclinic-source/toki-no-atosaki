@@ -35,6 +35,7 @@ export function newState() {
     cords: 3,
     light: 0, // ホムラの光の技を使った回数。多いほどイサリが育つ
     gold: 30,
+    beadBox: [], // 持っていて、誰の紐にも通していない結び玉
     heroes: { nagi: newHero("nagi") },
   };
 }

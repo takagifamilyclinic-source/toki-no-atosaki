@@ -619,6 +619,7 @@ export function newHero(id) {
     armor: null,
     charm: null,
     plus: {},
+    beads: [],
     hp: 0,
     tp: 0,
   };
@@ -653,12 +654,113 @@ export function statsOf(id, st) {
     def += g.def || 0;
     spd += g.spd || 0;
   }
+  // 結び玉：貝の玉は体力の上限を伸ばす。潮玉は2つめの型を足す
+  const fx = beadFx(st);
+  hp = Math.round(hp * (1 + fx.hpPct));
+  const types = [b.type, ...fx.types.filter((t) => t !== b.type)];
   // agi＝画面に出す「素早さ」。ゲージの満ちる速さ（spd）の10倍
-  return { name: b.name, type: b.type, spd, agi: Math.round(spd * 10), maxHp: hp, maxTp: tp, atk, def };
+  return { name: b.name, type: b.type, types, spd, agi: Math.round(spd * 10), maxHp: hp, maxTp: tp, atk, def };
 }
 
-export function techsOf(id, lv) {
-  return (TECHS[id] || []).filter((t) => t.lv <= lv);
+// st を渡すと、結び玉のぶん（わざ玉のわざ、塩の玉の消費減らし）がのる
+export function techsOf(id, lv, st = null) {
+  const own = (TECHS[id] || []).filter((t) => t.lv <= lv);
+  if (!st) return own;
+  const fx = beadFx(st);
+  const list = own.slice();
+  for (const t of fx.techs) if (!list.some((x) => x.id === t.id)) list.push(t);
+  return fx.save ? list.map((t) => ({ ...t, tp: Math.max(1, t.tp - fx.save) })) : list;
+}
+
+// ---- 結び玉（舫い紐に通す玉）。kind: waza＝わざ玉／kamae＝構え玉／shio＝潮玉。数字は 小・中・大 の順 ----
+export const BEADS = {
+  kai: { name: "貝の玉", kind: "kamae", note: "体力の上限が伸びる", hpPct: [0.08, 0.1, 0.12] },
+  kugi: { name: "船釘の玉", kind: "kamae", note: "戦いの始めに、ゲージがたまっている", start: [30, 40, 50] },
+  issen: {
+    name: "一閃の玉",
+    kind: "waza",
+    note: "わざ「一閃」が使える",
+    tech: { id: "issen", name: "一閃", tp: 5, note: "敵1体｜すれ違いざまの鋭い一太刀", eff: { one: 1.9, type: "hiki" } },
+    cut: [0, 1, 2],
+  },
+  fue: {
+    name: "笛の玉",
+    kind: "waza",
+    note: "わざ「小笛」が使える",
+    tech: { id: "kobue", name: "小笛", tp: 6, note: "味方全体｜短い笛の音で体力を少し回復", eff: { heal: 0.18 } },
+    cut: [0, 1, 2],
+  },
+  suzu: { name: "鈴の玉", kind: "kamae", note: "打たれたとき、ときどき相手の足が止まる", counter: [0.2, 0.25, 0.3] },
+  yuno: { name: "湯の花の玉", kind: "kamae", note: "自分の番が来るたび、体力が少し戻る", regen: [0.03, 0.04, 0.05] },
+  neishi: { name: "根石の玉", kind: "kamae", note: "溜めた一撃と、全体への攻めの傷を減らす", brace: [0.2, 0.25, 0.3] },
+  shio: { name: "塩の玉", kind: "kamae", note: "わざに使う力が減る", save: [1, 1, 2] },
+  s_michi: { name: "満ちの潮玉", kind: "shio", note: "型「満ち」が付く。組める2人技が増える", type: "michi", duo: [0, 0.05, 0.1] },
+  s_hiki: { name: "引きの潮玉", kind: "shio", note: "型「引き」が付く。組める2人技が増える", type: "hiki", duo: [0, 0.05, 0.1] },
+  s_shibuki: { name: "しぶきの潮玉", kind: "shio", note: "型「しぶき」が付く。組める2人技が増える", type: "shibuki", duo: [0, 0.05, 0.1] },
+  s_nagi: { name: "凪の潮玉", kind: "shio", note: "型「凪」が付く。組める2人技が増える", type: "nagi", duo: [0, 0.05, 0.1] },
+};
+export const BEAD_STEP = [12, 36]; // 通して勝った戦いの数。ここで 小→中→大
+export const BEAD_STAGE = ["小", "中", "大"];
+export function beadStage(pts) {
+  return pts >= BEAD_STEP[1] ? 2 : pts >= BEAD_STEP[0] ? 1 : 0;
+}
+// 穴の数。はじめ2つ、Lv12で3つ、Lv24で4つ
+export function beadSlots(lv) {
+  return lv >= 24 ? 4 : lv >= 12 ? 3 : 2;
+}
+// 通してある玉の効き目を、ひとまとめにする
+export function beadFx(st) {
+  const fx = { hpPct: 0, start: 0, counter: 0, regen: 0, brace: 0, save: 0, types: [], duo: {}, techs: [] };
+  for (const bd of (st && st.beads) || []) {
+    const d = BEADS[bd.id];
+    if (!d) continue;
+    const g = beadStage(bd.pts || 0);
+    for (const k of ["hpPct", "start", "counter", "regen", "brace", "save"]) if (d[k]) fx[k] += d[k][g];
+    if (d.type) {
+      fx.types.push(d.type);
+      fx.duo[d.type] = d.duo[g];
+    }
+    if (d.tech) fx.techs.push({ ...d.tech, tp: Math.max(1, d.tech.tp - d.cut[g]), bead: bd.id });
+  }
+  return fx;
+}
+export function ownsBead(s, id) {
+  return (s.beadBox || []).some((b) => b.id === id) || Object.values(s.heroes).some((h) => (h.beads || []).some((b) => b.id === id));
+}
+// 玉を手に入れる。同じ玉は1つきり（もう持っていれば何もしない）
+export function giveBead(s, id) {
+  if (!BEADS[id] || ownsBead(s, id)) return false;
+  if (!s.beadBox) s.beadBox = [];
+  s.beadBox.push({ id, pts: 0 });
+  return true;
+}
+// 体力・力を、上限の内におさめる（玉を外して上限が下がったとき）
+function fitHero(id, st) {
+  const m = statsOf(id, st);
+  st.hp = Math.min(st.hp, m.maxHp);
+  st.tp = Math.min(st.tp, m.maxTp);
+}
+// 箱の玉を、その人の紐に通す。できなければ理由を返す（full＝穴が無い／same＝同じ型の潮玉／none）
+export function putBead(s, heroId, id) {
+  const st = s.heroes[heroId];
+  const i = (s.beadBox || []).findIndex((b) => b.id === id);
+  if (!st || i < 0) return "none";
+  if (!st.beads) st.beads = [];
+  if (st.beads.length >= beadSlots(st.lv)) return "full";
+  const d = BEADS[id];
+  if (d.type && (d.type === HERO_BASE[heroId].type || st.beads.some((b) => BEADS[b.id].type))) return "same";
+  st.beads.push(s.beadBox.splice(i, 1)[0]);
+  fitHero(heroId, st);
+  return "ok";
+}
+export function takeBead(s, heroId, id) {
+  const st = s.heroes[heroId];
+  const i = st ? (st.beads || []).findIndex((b) => b.id === id) : -1;
+  if (i < 0) return "none";
+  if (!s.beadBox) s.beadBox = [];
+  s.beadBox.push(st.beads.splice(i, 1)[0]);
+  fitHero(heroId, st);
+  return "ok";
 }
 
 // 経験を足す。上がった Lv と、覚えたわざを返す。上がったら全快

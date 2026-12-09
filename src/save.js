@@ -1,6 +1,6 @@
 import { newState, ERAS } from "./state.js";
 import { SCENES } from "./data/scenes.js";
-import { newHero, HERO_BASE, GEAR } from "./data/rpg.js";
+import { newHero, HERO_BASE, GEAR, BEADS, beadSlots } from "./data/rpg.js";
 
 // 育ちの記録を整える（前の版の記録には無いので足す。おかしな値は作り直す）
 function fixHeroes(s) {
@@ -9,6 +9,7 @@ function fixHeroes(s) {
   const team = Array.isArray(s.team) ? s.team.filter((id, i, a) => s.party.includes(id) && a.indexOf(id) === i) : s.party.slice();
   s.team = ["nagi", ...team.filter((id) => id !== "nagi")].slice(0, 3);
   if (!Number.isFinite(s.gold) || s.gold < 0) s.gold = 30;
+  const seen = new Set();
   for (const id of s.party) {
     if (!HERO_BASE[id]) continue;
     const h = s.heroes[id];
@@ -25,7 +26,16 @@ function fixHeroes(s) {
     if (!ok) s.heroes[id] = newHero(id);
     else if (h.charm === undefined) h.charm = null;
     if (!isObj(s.heroes[id].plus)) s.heroes[id].plus = {};
+    // 結び玉：知らない玉・穴より多い玉・2つめの同じ玉は落とす
+    const hh = s.heroes[id];
+    hh.beads = (Array.isArray(hh.beads) ? hh.beads : [])
+      .filter((b) => isObj(b) && BEADS[b.id] && !seen.has(b.id) && seen.add(b.id))
+      .map((b) => ({ id: b.id, pts: Number.isFinite(b.pts) && b.pts > 0 ? Math.floor(b.pts) : 0 }))
+      .slice(0, beadSlots(hh.lv));
   }
+  s.beadBox = (Array.isArray(s.beadBox) ? s.beadBox : [])
+    .filter((b) => isObj(b) && BEADS[b.id] && !seen.has(b.id) && seen.add(b.id))
+    .map((b) => ({ id: b.id, pts: Number.isFinite(b.pts) && b.pts > 0 ? Math.floor(b.pts) : 0 }));
   return s;
 }
 

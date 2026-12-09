@@ -6,6 +6,7 @@ import {
   newHero,
   statsOf,
   techsOf,
+  beadFx,
   gainExp,
 } from "./data/rpg.js";
 
@@ -673,6 +674,22 @@ const TIDE = { attack: 15, tech: 22, duo: 35 };
 function duoKey(a, b) {
   return [HEROES[a].type, HEROES[b].type].sort().join("+");
 }
+// 戦いの中の2人が組める2人技（潮玉で型が増えていれば、そのぶんも）。もとの型どうしが先
+function duoKeys(x, y) {
+  const out = [];
+  for (const a of x.types || [x.type])
+    for (const c of y.types || [y.type]) {
+      const k = [a, c].sort().join("+");
+      if (DUO[k] && !out.includes(k)) out.push(k);
+    }
+  return out;
+}
+// 潮玉の型を使った2人技は、玉が育つと少し強い
+function duoBoost(x, y, key) {
+  let m = 0;
+  for (const h of [x, y]) for (const t of key.split("+")) if (h.fx && h.fx.duo[t]) m = Math.max(m, h.fx.duo[t]);
+  return 1 + m;
+}
 export function duoName(a, b) {
   const d = DUO[duoKey(a, b)];
   return d ? d.name : null;
@@ -761,8 +778,9 @@ export function createBattle(
         lv: st.lv,
         hp: Math.max(1, Math.min(m.maxHp, st.hp)), // 倒れたままでも、ふらふらで立つ
         tp: Math.max(0, Math.min(m.maxTp, st.tp)),
-        techs: techsOf(id, st.lv),
-        gauge: 0,
+        techs: techsOf(id, st.lv, st),
+        fx: beadFx(st),
+        gauge: Math.min(99, beadFx(st).start),
         guard: 0,
         atkDown: 0, // 攻めを下げられている残りの手数
         slowT: 0, // よどみでゲージが遅い残りの時間（ミリ秒）
@@ -866,7 +884,7 @@ function healAll(b, rate, revive = false) {
 }
 
 // 仲間ひとりを打つ
-function strikeHero(b, f, h, mul, half) {
+function strikeHero(b, f, h, mul, half, heavy = false) {
   const index = b.heroes.indexOf(h);
   let amount = Math.max(
     1,
@@ -874,6 +892,7 @@ function strikeHero(b, f, h, mul, half) {
   );
   if (half) amount = Math.max(1, Math.round(amount / 2));
   if (b.wallN > 0) amount = Math.max(1, Math.round(amount * 0.7)); // 石垣
+  if (heavy && h.fx && h.fx.brace) amount = Math.max(1, Math.round(amount * (1 - h.fx.brace))); // 根石の玉
   h.hp = Math.max(0, h.hp - amount);
   if (h.hp === 0 && h.endure) {
     h.endure = false; // 礎
@@ -890,6 +909,8 @@ function strikeHero(b, f, h, mul, half) {
     amount,
     by: b.foes.indexOf(f),
   });
+  // 鈴の玉：打たれて立っていれば、ときどき相手の足が止まる
+  if (h.hp > 0 && h.fx && h.fx.counter && b.rng() < h.fx.counter) stopFoe(f, 1500);
 }
 
 // 誰を狙うか。かばうの人がいればその人。くせのある相手は弱いところを突く
@@ -969,7 +990,7 @@ function foeTurn(b, f) {
       return;
     }
     b.events.push({ kind: "name", text: f.burst || "特大の一撃" });
-    strikeHero(b, f, h, f.chargeMul || 3, !!wall);
+    strikeHero(b, f, h, f.chargeMul || 3, !!wall, true);
     return;
   }
   // 決まった順で手を変える（大きな相手は、3手に1度、味方ぜんぶを打つ）
@@ -977,7 +998,7 @@ function foeTurn(b, f) {
   const step = f.pattern ? f.pattern[(f.step - 1) % f.pattern.length] : "hit";
   if (step === "all" && !f.miss) {
     b.events.push({ kind: "name", text: f.all || "なぎ払い" });
-    for (const t of targets) strikeHero(b, f, t, f.allMul || 0.75, t.guard > 0);
+    for (const t of targets) strikeHero(b, f, t, f.allMul || 0.75, t.guard > 0, true);
     return;
   }
   if (step === "charge") {
@@ -1056,7 +1077,15 @@ export function tick(b, dtMs) {
     // 「まつ」を選んだ人は、ゲージを満たしたまま仲間を待つ。待っていない人が先に動く
     const full = alive(b.heroes).filter((h) => h.gauge >= 100);
     const ready = full.find((h) => !h.hold);
-    if (ready) b.active = ready.id;
+    if (ready) {
+      b.active = ready.id;
+      // 湯の花の玉：番が来るたび、体力が少し戻る
+      if (ready.fx && ready.fx.regen && ready.hp < ready.maxHp) {
+        const amount = Math.min(ready.maxHp - ready.hp, Math.max(1, Math.round(ready.maxHp * ready.fx.regen)));
+        ready.hp += amount;
+        b.events.push({ kind: "heal", side: "hero", index: b.heroes.indexOf(ready), amount });
+      }
+    }
     else if (full.length && full.length === alive(b.heroes).length) {
       // みんな満ちて待っている。待ちを解いて、最初の人に戻す
       for (const h of full) h.hold = false;
@@ -1106,8 +1135,7 @@ export function commands(b) {
     // 待てるのは、まだゲージの満ちていない仲間がいるときだけ
     wait: alive(b.heroes).some((h) => h.id !== me.id && h.gauge < 100),
     duo: ready
-      .filter((h) => duoName(me.id, h.id))
-      .map((h) => ({ partner: h.id, name: duoName(me.id, h.id) })),
+      .flatMap((h) => duoKeys(me, h).map((key) => ({ partner: h.id, key, name: DUO[key].name, note: DUO[key].note }))),
     trio:
       b.heroes.length >= 3 &&
       alive(b.heroes).length === b.heroes.length &&
@@ -1256,8 +1284,9 @@ export function act(b, cmd) {
     c.duo.some((d) => d.partner === cmd.partner)
   ) {
     const mate = b.heroes.find((h) => h.id === cmd.partner);
-    const key = duoKey(me.id, mate.id);
-    const sum = pow(me) + pow(mate);
+    const pickD = c.duo.find((d) => d.partner === cmd.partner && d.key === cmd.key) || c.duo.find((d) => d.partner === cmd.partner);
+    const key = pickD.key;
+    const sum = (pow(me) + pow(mate)) * duoBoost(me, mate, key);
     b.events.push({ kind: "name", text: DUO[key].name });
     if (key === "hiki+nagi") {
       hitAllFoes(b, sum * 0.9, "all");
@@ -1345,6 +1374,7 @@ export function settle(b, s) {
     if (!st) continue;
     st.hp = h.hp;
     st.tp = h.tp;
+    for (const bd of st.beads || []) bd.pts = (bd.pts || 0) + 1; // 通して勝つと、玉が育つ
     const up = gainExp(h.id, st, b.reward.exp);
     report.push({ id: h.id, name: h.name, lv: st.lv, ...up });
   }

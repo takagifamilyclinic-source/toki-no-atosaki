@@ -170,7 +170,7 @@ export function roles(b) {
       return T("hiya", charger.i);
     if (me.id === "hayase" && v.tech("niodachi")) return T("niodachi");
     const smoke = c.duo.find((d) => d.name === "潮けむり");
-    if (smoke) return { type: "duo", partner: smoke.partner };
+    if (smoke) return { type: "duo", partner: smoke.partner, key: smoke.key };
     if (v.has("kemuri")) return { type: "item", key: "kemuri" };
     if (me.id === "nagi" && v.tech("hikinami") && charger.f.gauge >= 40)
       return T("hikinami");
@@ -210,7 +210,7 @@ export function roles(b) {
     const pick = order
       .map((name) => c.duo.find((d) => d.name === name))
       .find(Boolean);
-    return { type: "duo", partner: pick.partner };
+    return { type: "duo", partner: pick.partner, key: pick.key };
   }
   if (c.wait && live.some((h) => h !== me && h.gauge >= 45 && h.gauge < 100))
     return { type: "wait" };

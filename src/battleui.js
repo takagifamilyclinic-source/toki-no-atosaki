@@ -168,10 +168,10 @@ export function createSession(s, battleId, canLeave = false) {
     else if (page === "link") {
       for (const d of c.duo)
         list.push({
-          cmd: { type: "duo", partner: d.partner },
+          cmd: { type: "duo", partner: d.partner, key: d.key },
           label: "2人技　" + d.name,
           right: HEROES[d.partner].name + "と",
-          note: duoNote(b.active, d.partner),
+          note: d.note,
         });
       if (c.trio)
         list.push({

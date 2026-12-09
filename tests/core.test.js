@@ -2218,3 +2218,108 @@ t("十字キー: 指のずれから8方向。中心のそばは向きなし", as
   assert.deepEqual(readPad(gp([], [0.2, 0.1]), null).dir, { x: 0, y: 0 });
   assert.deepEqual(readPad(null, null).dir, { x: 0, y: 0 });
 });
+
+t("結び玉: 通す・外す・穴の数・効き目・育ち・古い記録", async () => {
+  const R = await import("../src/data/rpg.js");
+  const s = newState();
+  join(s, "sayo");
+  join(s, "hayase");
+  assert.equal(R.beadSlots(1), 2);
+  assert.equal(R.beadSlots(12), 3);
+  assert.equal(R.beadSlots(24), 4);
+  // 手に入れる。同じ玉は1つきり
+  assert.equal(R.giveBead(s, "kai"), true);
+  assert.equal(R.giveBead(s, "kai"), false);
+  for (const id of ["kugi", "issen", "s_michi", "s_hiki", "neishi"]) R.giveBead(s, id);
+  // 貝の玉：体力の上限が8%伸びる。外すと戻り、いまの体力も上限におさまる
+  const base = statsOf("nagi", s.heroes.nagi).maxHp;
+  assert.equal(R.putBead(s, "nagi", "kai"), "ok");
+  assert.equal(statsOf("nagi", s.heroes.nagi).maxHp, Math.round(base * 1.08));
+  s.heroes.nagi.hp = statsOf("nagi", s.heroes.nagi).maxHp;
+  assert.equal(R.takeBead(s, "nagi", "kai"), "ok");
+  assert.equal(s.heroes.nagi.hp, base);
+  // 穴は2つ。3つめは通らない
+  R.putBead(s, "nagi", "kai");
+  assert.equal(R.putBead(s, "nagi", "kugi"), "ok");
+  assert.equal(R.putBead(s, "nagi", "neishi"), "full");
+  // わざ玉：サヨが一閃を使える。ナギはもとから知っているので増えない
+  const before = techsOf("sayo", 1, s.heroes.sayo).length;
+  assert.equal(R.putBead(s, "sayo", "issen"), "ok");
+  const st = techsOf("sayo", 1, s.heroes.sayo);
+  assert.equal(st.length, before + 1);
+  assert.ok(st.some((x) => x.name === "一閃"));
+  // 潮玉：自分と同じ型は通らない。2つめの潮玉も通らない
+  assert.equal(HEROES.sayo.type, "michi");
+  R.takeBead(s, "sayo", "issen");
+  assert.equal(R.putBead(s, "sayo", "s_michi"), "same");
+  assert.equal(R.putBead(s, "sayo", "s_hiki"), "ok");
+  assert.equal(R.putBead(s, "sayo", "s_michi"), "same");
+  assert.deepEqual(statsOf("sayo", s.heroes.sayo).types, ["michi", "hiki"]);
+  // 戦い：船釘の玉でゲージ30から。潮玉で2人技が増える
+  const b = createBattle(["nagi", "sayo", "hayase"], "cellar", () => 0.5, s.heroes, s.items);
+  assert.equal(b.heroes[0].gauge, 30);
+  assert.equal(b.heroes[1].gauge, 0);
+  for (const h of b.heroes) h.gauge = 100;
+  b.active = "nagi";
+  const duo = commands(b).duo.filter((d) => d.partner === "sayo");
+  assert.deepEqual(duo.map((d) => d.key).sort(), ["hiki+hiki", "hiki+michi"]);
+  assert.equal(duo[0].key, "hiki+michi"); // もとの型どうしが先
+  assert.equal(act(b, { type: "duo", partner: "sayo", key: "hiki+hiki" }), true);
+  assert.ok(b.events.some((e) => e.kind === "name" && e.text === "二枚潮"));
+  // 勝つと、通している玉だけが育つ
+  for (const f of b.foes) f.hp = 0;
+  b.result = "win";
+  settle(b, s);
+  assert.equal(s.heroes.nagi.beads.find((x) => x.id === "kai").pts, 1);
+  assert.equal(s.beadBox.find((x) => x.id === "issen").pts, 0);
+  assert.equal(R.beadStage(11), 0);
+  assert.equal(R.beadStage(12), 1);
+  assert.equal(R.beadStage(36), 2);
+  // 記録：玉が残る。古い記録（玉の欄が無い）も読める。おかしな玉は落とす
+  const back = deserialize(serialize(s));
+  assert.deepEqual(back.heroes.sayo.beads.map((x) => x.id), ["s_hiki"]);
+  assert.equal(back.beadBox.length, s.beadBox.length);
+  const old = JSON.parse(serialize(s));
+  delete old.beadBox;
+  for (const id of Object.keys(old.heroes)) delete old.heroes[id].beads;
+  const o2 = deserialize(JSON.stringify(old));
+  assert.deepEqual(o2.beadBox, []);
+  assert.deepEqual(o2.heroes.nagi.beads, []);
+  const bad = JSON.parse(serialize(s));
+  bad.beadBox.push({ id: "kai", pts: 3 }, { id: "nai", pts: 1 });
+  const b2 = deserialize(JSON.stringify(bad));
+  assert.equal(b2.beadBox.filter((x) => x.id === "kai").length, 0); // ナギが通しているので箱の写しは落とす
+  assert.ok(!b2.beadBox.some((x) => x.id === "nai"));
+});
+
+t("結び玉: 根石の玉は溜めた一撃を減らす。湯の花の玉は番が来ると戻る", async () => {
+  const R = await import("../src/data/rpg.js");
+  const mk = (bead) => {
+    const s = newState();
+    if (bead) {
+      R.giveBead(s, bead);
+      R.putBead(s, "nagi", bead);
+    }
+    s.heroes.nagi.lv = 20;
+    s.heroes.nagi.hp = 100;
+    return createBattle(["nagi"], "cellar", () => 0.5, s.heroes, s.items);
+  };
+  const hurt = (b) => {
+    const f = b.foes[0];
+    f.charging = true;
+    f.gauge = 100;
+    const was = b.heroes[0].hp;
+    btick(b, 1);
+    return was - b.heroes[0].hp;
+  };
+  const plain = hurt(mk(null));
+  const braced = hurt(mk("neishi"));
+  assert.ok(plain > 5, "溜めた一撃が当たっている " + plain);
+  assert.equal(braced, Math.max(1, Math.round(plain * 0.8)));
+  const b = mk("yuno");
+  b.heroes[0].gauge = 100;
+  for (const f of b.foes) f.gauge = 0;
+  btick(b, 1);
+  assert.equal(b.active, "nagi");
+  assert.equal(b.heroes[0].hp, 100 + Math.round(b.heroes[0].maxHp * 0.03));
+});
