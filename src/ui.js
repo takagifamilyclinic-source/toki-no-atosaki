@@ -224,7 +224,7 @@ export function drawLabel(ctx, text, version) {
 }
 
 // 題名と副題（副題は2026-12-06に院長が選んだ）
-export const TITLE_MAIN = "刻のあとさき";
+export const TITLE_MAIN = "イーブンタイド";
 export const TITLE_SUB = "切り捨てた明日を迎えにいく";
 
 export const TITLE_BTN = {
