@@ -196,8 +196,19 @@ export function drawChoice(ctx, view) {
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#fff";
-    ctx.font = "34px sans-serif";
-    ctx.fillText(view.opts[i][0], W / 2, r.y + r.h / 2 + 12);
+    // 「本文（添え書き）」の形なら2行に分ける。長い文は札の幅に収める
+    const label = view.opts[i][0];
+    const cut = label.endsWith("）") ? label.indexOf("（") : -1;
+    if (cut > 0) {
+      ctx.font = "32px sans-serif";
+      ctx.fillText(label.slice(0, cut), W / 2, r.y + 40, r.w - 40);
+      ctx.fillStyle = "#e8c56a";
+      ctx.font = "21px sans-serif";
+      ctx.fillText(label.slice(cut + 1, -1), W / 2, r.y + 74, r.w - 40);
+    } else {
+      ctx.font = "34px sans-serif";
+      ctx.fillText(label, W / 2, r.y + r.h / 2 + 12, r.w - 40);
+    }
   }
 }
 

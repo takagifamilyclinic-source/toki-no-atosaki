@@ -28,6 +28,7 @@ import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
 import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
+import { KOKORO_OPEN } from "./data/kokoro.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
 const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
@@ -260,6 +261,9 @@ function startSwitch(era) {
 
 function begin(fresh) {
   s = fresh ? newState() : loadFrom(storage);
+  // 心残り（寄り道）が開いている版かどうか。版が変われば付け直す
+  if (KOKORO_OPEN) s.flags.kokoro = true;
+  else delete s.flags.kokoro;
   // 7: 地形が変わった後の古い記録でも、立てる所から始める
   if (s.mode === "map") {
     const p = nearestWalkable(s.era, s.flags, s.x, s.y);

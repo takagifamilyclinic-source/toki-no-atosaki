@@ -3,6 +3,8 @@
 // 新しい人の絵（ヒワ・逆潮の舟大工）がそろうまで閉じておく。開けるときは true にする。
 export const KOKORO_OPEN = false;
 
+import { FUTA } from "./rpg.js";
+
 const N = "ナギ";
 const S = "サヨ";
 const H = "ハヤセ";
@@ -29,17 +31,19 @@ const KS = "石工の頭";
 const SU = "スミ";
 const TR = "塔の棟梁";
 
-// 開いている印（kokoro）は、記録を作るとき・読むときに KOKORO_OPEN から付く
+// 開いている印（kokoro）は、遊びはじめるとき（main.js の begin）に KOKORO_OPEN から付く
 const open = (c) => ({ all: ["kokoro", c] });
 
 // 二つ名を選ぶ場面。flag は「選んだことがある」の印
+// 札の2行め：二つ名と、その中身
+const withNote = (o) => o.label.replace(/）$/, "　" + FUTA[o.id].note + "）");
 const pick = (prompt, flag, heroId, a, b) => [
   [
     "choice",
     prompt,
     [
-      [a.label, [...a.say, ["futa", heroId, a.id], ["flag", flag]]],
-      [b.label, [...b.say, ["futa", heroId, b.id], ["flag", flag]]],
+      [withNote(a), [...a.say, ["futa", heroId, a.id], ["flag", flag]]],
+      [withNote(b), [...b.say, ["futa", heroId, b.id], ["flag", flag]]],
     ],
   ],
 ];
@@ -655,7 +659,7 @@ const U_NOW = [
   [
     "say",
     "てびき",
-    "右上の月盤で暮れ残りへ渡ろう。干上がった港に、井戸がある。",
+    "右上の月盤で暮れ残りへ渡ろう。干上がった港の岸壁に、井戸の鈴の紐が下がっている。",
   ],
 ];
 const U_NOW_WAIT = [["say", TK, "じゅんばん、まってる。"]];
@@ -664,14 +668,14 @@ const U_DUSK = [
   [
     "say",
     "",
-    "干上がった港の井戸。やぐらに、鈴が下がっている。紐は乾いて白い。",
+    "岸壁の上に、井戸のやぐらが見える。鈴の紐が、石の壁づたいに海の底まで下がっていた。舟で出る者が、舟の上から引けるように。紐は乾いて白い。",
   ],
   [
     "say",
     TS,
     "……あった。まえは、なかったのに。いまは、ずっとあったことになってる。",
   ],
-  ["say", "", "鈴のまわりだけ、ほこりが厚い。誰も、さわっていない。"],
+  ["say", "", "紐は、ほこりで石に貼りついている。誰も、さわっていない。"],
   ["say", G, "鳴らした跡が無いな。"],
   [
     "say",
@@ -711,7 +715,7 @@ const U_DUSK = [
   ["say", HIWA, "こんど、って何？"],
   ["say", TS, "……鈴が鳴った、そのあと。"],
   ["say", HIWA, "ふうん。じゃあ、待ってる。待つのは、とくいだもん。"],
-  ["say", "", "ヒワは、鈴を見上げていた。それから、自分でも1回鳴らした。"],
+  ["say", "", "ヒワは、岸壁の上の鈴を見上げていた。それから、自分でも1回、紐を引いた。"],
   ["say", HIWA, "ヒワは、どこにも行かないけど。鳴らしてみたかったの。"],
   ["flag", "u_dusk"],
   ["say", "てびき", "現在の港へ戻ろう。井戸ばたで、あの子が待っている。"],
@@ -720,7 +724,7 @@ const U_DUSK_AFTER = [
   [
     "say",
     "",
-    "干上がった港の井戸。鈴のほこりに、小さな指の跡が2つ付いている。",
+    "井戸の鈴の紐。ほこりが落ちて、小さな手の跡が2つ付いている。",
   ],
 ];
 
@@ -1308,8 +1312,8 @@ const again = (flag, name, heroId, a, b) => [
       "choice",
       name + "の二つ名",
       [
-        [a[1], [["futa", heroId, a[0]]]],
-        [b[1], [["futa", heroId, b[0]]]],
+        [a[1] + "（" + FUTA[a[0]].note + "）", [["futa", heroId, a[0]]]],
+        [b[1] + "（" + FUTA[b[0]].note + "）", [["futa", heroId, b[0]]]],
         ["そのまま", []],
       ],
     ],
@@ -1402,8 +1406,8 @@ export const KOKORO_OBJS = {
     {
       id: "ido_dusk",
       kind: "thing",
-      x: 760,
-      label: "涸れ井戸",
+      x: 410,
+      label: "井戸の鈴の紐",
       when: open("u_now"),
       event: "u_dusk",
     },
@@ -1411,7 +1415,7 @@ export const KOKORO_OBJS = {
       id: "hiwa",
       kind: "person",
       color: "#b89a6a",
-      x: 880,
+      x: 540,
       label: "ヒワ",
       when: open("u_dusk"),
       event: "u_hiwa",
@@ -1432,7 +1436,7 @@ export const KOKORO_OBJS = {
     {
       id: "koushi",
       kind: "thing",
-      x: 900,
+      x: 1050,
       label: "社の格子",
       when: open(ANY_FUTA),
       event: "futa_shrine",

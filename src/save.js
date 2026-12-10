@@ -1,5 +1,4 @@
 import { newState, ERAS } from "./state.js";
-import { KOKORO_OPEN } from "./data/kokoro.js";
 import { SCENES } from "./data/scenes.js";
 import { newHero, HERO_BASE, GEAR, BEADS, FUTA, beadSlots, giveBead } from "./data/rpg.js";
 
@@ -41,9 +40,6 @@ function fixHeroes(s) {
   // 玉の場面を足す前に先まで進めていた記録には、通った所の玉を渡す
   for (const [id, flag] of Object.entries(BEAD_AT)) if (s.flags[flag]) giveBead(s, id);
   if (s.flags.end) s.flags.b_kai = true;
-  // 心残り（寄り道）が開いている版かどうか
-  if (KOKORO_OPEN) s.flags.kokoro = true;
-  else delete s.flags.kokoro;
   return s;
 }
 

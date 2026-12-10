@@ -64,7 +64,7 @@ import { FIELD_H } from "./roam.js";
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], fune: ["obj_fune", 128] };
+const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -603,6 +603,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   for (const a of actors) drawables.push({ y: a.y, a });
   for (const r of roamers) drawables.push({ y: r.y, r });
   drawables.sort((a, b) => a.y - b.y);
+  const marks = [];
   for (const d of drawables) {
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
@@ -642,6 +643,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
     const near = Math.abs(o.x - playerX) < 240;
     const top = o.kind === "person" ? foot - (o.id === "nazunako" ? 126 : 168) : 430;
+    // 印と名札は、霧より手前に描く
+    marks.push(() => {
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
     const bounce = near ? Math.sin(t * 5) * 5 : 0;
     poly(ctx, [
@@ -659,8 +662,10 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       ctx.fillStyle = "#fff";
       ctx.fillText(o.label, x, top - 20 + bounce);
     }
+    });
   }
   if (scene.fog && test(scene.fog, s.flags)) fog(ctx, t);
+  for (const m of marks) m();
 }
 // 霧。絵の上に白いもやを重ね、帯を横へ流す。足もとは少し見える
 function fog(ctx, t) {
@@ -674,11 +679,18 @@ function fog(ctx, t) {
     const w = 760 + i * 90;
     const x = ((t * (9 + i * 4) + i * 420) % (1280 + w)) - w;
     const y = 150 + i * 104;
-    const b = ctx.createRadialGradient(x + w / 2, y, 10, x + w / 2, y, w / 2);
+    // 横に長い楕円のもや（円のぼかしを縦に3割へつぶす）
+    ctx.save();
+    ctx.translate(x + w / 2, y);
+    ctx.scale(1, 0.3);
+    const b = ctx.createRadialGradient(0, 0, 10, 0, 0, w / 2);
     b.addColorStop(0, "rgba(236,240,244,0.5)");
     b.addColorStop(1, "rgba(236,240,244,0)");
     ctx.fillStyle = b;
-    ctx.fillRect(x, y - 120, w, 240);
+    ctx.beginPath();
+    ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
 // 帆の時代は、現在と同じ昼の色（絵が無いときの下地）
