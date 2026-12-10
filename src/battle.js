@@ -529,8 +529,8 @@ export const FOES = {
 };
 
 // 心残り：霧の晩、岬の地下の火に寄って上がってくる魚。姿は地下のハミと同じで、ずっと育っている
-FOES.kiriuo = { ...FOES.yuhami, name: "キリハミ", art: "yuhami", hp: 2100, atk: 78, def: 30, exp: 300, gold: 170 };
-FOES.kirikage = { ...FOES.kagehami, name: "キリカゲ", art: "kagehami", hp: 1200, atk: 64, def: 18, spd: 1.35, exp: 240, gold: 130 };
+FOES.kiriuo = { ...FOES.yuhami, name: "キリハミ", art: "yuhami", hp: 2300, atk: 74, def: 30, exp: 300, gold: 170 };
+FOES.kirikage = { ...FOES.kagehami, name: "キリカゲ", art: "kagehami", hp: 1200, atk: 64, def: 18, spd: 1.36, exp: 240, gold: 130 };
 
 // コボレビ：常火からこぼれた火のかけら。硬く、すばしこく、すぐ逃げる。倒せば経験が多い
 FOES.koborebi = {
