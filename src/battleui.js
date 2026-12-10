@@ -575,7 +575,7 @@ export function createSession(s, battleId, canLeave = false) {
     const p = foePos(j);
     const hitNow = flash["foe" + j] > 0;
     const dx = hitNow ? Math.sin(t * 90) * 6 : 0;
-    const artH = ART_H[f.key] || (f.big ? 230 : 150);
+    const artH = ART_H[f.art || f.key] || (f.big ? 230 : 150);
     // 止まっている・遅れている敵には、頭の上に印を出す
     if (f.hp > 0 && (f.stopT > 0 || f.slowT > 0)) {
       ctx.fillStyle = f.stopT > 0 ? "rgba(120,150,220,0.92)" : "rgba(90,110,140,0.9)";
@@ -587,7 +587,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.textAlign = "center";
       ctx.fillText(f.stopT > 0 ? "止め" : "遅れ", p.x, p.y - artH - 19);
     }
-    if (!drawArt(ctx, "foe_" + f.key, p.x + dx, p.y + 6, artH)) {
+    if (!drawArt(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH)) {
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
       else if (f.kind === "spark") {

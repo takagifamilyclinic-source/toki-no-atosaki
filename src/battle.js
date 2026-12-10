@@ -528,6 +528,10 @@ export const FOES = {
   },
 };
 
+// 心残り：霧の晩、岬の地下の火に寄って上がってくる魚。姿は地下のハミと同じで、ずっと育っている
+FOES.kiriuo = { ...FOES.yuhami, name: "キリハミ", art: "yuhami", hp: 2100, atk: 78, def: 30, exp: 300, gold: 170 };
+FOES.kirikage = { ...FOES.kagehami, name: "キリカゲ", art: "kagehami", hp: 1200, atk: 64, def: 18, spd: 1.35, exp: 240, gold: 130 };
+
 // コボレビ：常火からこぼれた火のかけら。硬く、すばしこく、すぐ逃げる。倒せば経験が多い
 FOES.koborebi = {
   name: "コボレビ",
@@ -600,6 +604,9 @@ export const BATTLES = {
   // 寄り道
   yumi_kiri: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },
   tani_kaname: { rec: 18, foes: ["nekui", "tsubute", "nekui"] },
+  // 心残り
+  n_kiri: { rec: 20, foes: ["kirikage", "kiriuo", "kirikage"] },
+  tani_yobu: { rec: 19, foes: ["nekui", "nekui", "tsubute"] },
   // 5章：磐座の峰
   // 6章：涸れ海
   kare_heat: { rec: 20, foes: ["kagerou", "kagerou", "kagerou"] },

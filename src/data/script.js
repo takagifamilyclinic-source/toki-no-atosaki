@@ -6,6 +6,7 @@ import { CH5_EVENTS } from "./ch5.js";
 import { CH6_EVENTS } from "./ch6.js";
 import { CH7_EVENTS } from "./ch7.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
+import { KOKORO_EVENTS, wrapFisherK, wrapKidK, wrapGuardK, wrapIdoK, wrapKoK, wrapNazunaK, wrapToumokuK, wrapAratameK, wrapTaganeK, wrapSumiK, wrapKadoK, wrapClaimK } from "./kokoro.js";
 import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
 // 呼び名と筋は docs/世界設定.md に合わせる。
@@ -679,3 +680,18 @@ EVENTS.k_kobune = wrapKobuneSide(EVENTS.k_kobune);
 EVENTS.i_kashira = wrapKashiraSide(EVENTS.i_kashira);
 EVENTS.k_toumoku = wrapToumokuSide(EVENTS.k_toumoku);
 EVENTS.claim_hammer = claimHammerSide();
+
+// 心残り（kokoro.js）
+Object.assign(EVENTS, KOKORO_EVENTS);
+EVENTS.fisher = wrapFisherK(EVENTS.fisher);
+EVENTS.kid = wrapKidK(EVENTS.kid);
+EVENTS.guard = wrapGuardK(EVENTS.guard);
+EVENTS.ido = wrapIdoK(EVENTS.ido);
+EVENTS.tg_ko = wrapKoK(EVENTS.tg_ko);
+EVENTS.tg_nazuna = wrapNazunaK(EVENTS.tg_nazuna);
+EVENTS.k_toumoku = wrapToumokuK(EVENTS.k_toumoku);
+EVENTS.s_aratame = wrapAratameK(EVENTS.s_aratame);
+EVENTS.i_tagane = wrapTaganeK(EVENTS.i_tagane);
+EVENTS.i_sumi = wrapSumiK(EVENTS.i_sumi);
+EVENTS.y_kado = wrapKadoK(EVENTS.y_kado);
+EVENTS.claim_hammer = wrapClaimK(EVENTS.claim_hammer);

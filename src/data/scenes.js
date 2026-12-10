@@ -6,6 +6,7 @@ import { CH5_SCENES } from "./ch5.js";
 import { CH6_SCENES } from "./ch6.js";
 import { CH7_SCENES } from "./ch7.js";
 import { SIDE_OBJS } from "./side.js";
+import { KOKORO_OBJS, KOKORO_ENTER, KOKORO_FOG } from "./kokoro.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
 // objs: 押して話す・調べる物。exits: 出入口。enter: 入ったときに起きる出来事。
@@ -590,3 +591,8 @@ for (const o of SCENES.port_dusk.objs) if (o.id === "tsugumi") o.when = o.when ?
 
 // 寄り道（side.js）：武器の出来事で足す人と物
 for (const [id, objs] of Object.entries(SIDE_OBJS)) SCENES[id].objs.push(...objs);
+
+// 心残り（kokoro.js）
+for (const [id, objs] of Object.entries(KOKORO_OBJS)) SCENES[id].objs.push(...objs);
+for (const [id, en] of Object.entries(KOKORO_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
+for (const [id, when] of Object.entries(KOKORO_FOG)) SCENES[id].fog = when;

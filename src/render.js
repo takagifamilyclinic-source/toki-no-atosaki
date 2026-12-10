@@ -25,6 +25,8 @@ const NPC_ART = {
   ko: "npc_ko",
   toumoku: "npc_toumoku",
   obaba: "npc_obaba",
+  hiwa: "npc_hiwa",
+  funadaiku: "npc_funadaiku",
   hakari: "npc_hakari",
   wakamono: "npc_wakamono",
   migiwa: "walk_migiwa",
@@ -657,6 +659,26 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       ctx.fillStyle = "#fff";
       ctx.fillText(o.label, x, top - 20 + bounce);
     }
+  }
+  if (scene.fog && test(scene.fog, s.flags)) fog(ctx, t);
+}
+// 霧。絵の上に白いもやを重ね、帯を横へ流す。足もとは少し見える
+function fog(ctx, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, 720);
+  g.addColorStop(0, "rgba(214,220,226,0.9)");
+  g.addColorStop(0.62, "rgba(214,220,226,0.78)");
+  g.addColorStop(1, "rgba(214,220,226,0.42)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 5; i++) {
+    const w = 760 + i * 90;
+    const x = ((t * (9 + i * 4) + i * 420) % (1280 + w)) - w;
+    const y = 150 + i * 104;
+    const b = ctx.createRadialGradient(x + w / 2, y, 10, x + w / 2, y, w / 2);
+    b.addColorStop(0, "rgba(236,240,244,0.5)");
+    b.addColorStop(1, "rgba(236,240,244,0)");
+    ctx.fillStyle = b;
+    ctx.fillRect(x, y - 120, w, 240);
   }
 }
 // 帆の時代は、現在と同じ昼の色（絵が無いときの下地）

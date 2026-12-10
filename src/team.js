@@ -2,7 +2,7 @@
 // 持ち物の画面と同じ形（tap / draw / closed）で、main.js からは同じように扱う。
 import { W, H } from "./data/world.js";
 import { TEAM_MAX } from "./state.js";
-import { HERO_BASE, HERO_PROFILE, PIP_NAME, statsOf } from "./data/rpg.js";
+import { HERO_BASE, HERO_PROFILE, PIP_NAME, FUTA, statsOf } from "./data/rpg.js";
 import { drawArt } from "./art.js";
 import { CHARA } from "./render.js";
 
@@ -126,7 +126,9 @@ export function createTeam(s) {
     ctx.fillText(HERO_BASE[id].name, r.x + 132, r.y + 46);
     ctx.font = "bold 17px sans-serif";
     ctx.fillStyle = "#e8c56a";
-    ctx.fillText(pf.job, r.x + 132, r.y + 72);
+    // 二つ名があれば、役の横に出す。中身は下の2行に
+    const fu = FUTA[st.futa];
+    ctx.fillText(fu ? pf.job + "　「" + fu.name + "」" : pf.job, r.x + 132, r.y + 72, r.w - 144);
     ctx.font = "16px sans-serif";
     ctx.fillStyle = "#cfd6e2";
     ctx.fillText("Lv " + st.lv + "　体力 " + st.hp + "/" + v.maxHp, r.x + 132, r.y + 98);
@@ -147,7 +149,10 @@ export function createTeam(s) {
     ctx.fillStyle = "#cfd6e2";
     ctx.fillText(pf.line[0], r.x + 22, r.y + 214, r.w - 40);
     ctx.fillStyle = "#9aa6b8";
-    ctx.fillText(pf.line[1], r.x + 22, r.y + 236, r.w - 40);
+    if (fu) {
+      ctx.fillStyle = "#e8c56a";
+      ctx.fillText(fu.note, r.x + 22, r.y + 236, r.w - 40);
+    } else ctx.fillText(pf.line[1], r.x + 22, r.y + 236, r.w - 40);
     if (id === "nagi") {
       ctx.fillStyle = "#8fa0b8";
       ctx.font = "13px sans-serif";

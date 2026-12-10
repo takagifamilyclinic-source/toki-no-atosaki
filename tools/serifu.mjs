@@ -52,3 +52,6 @@ dump("s5", CH5_EVENTS);
 dump("s6", CH6_EVENTS);
 dump("s7_fin", FINALE_EVENTS);
 dump("s8_side", SIDE_EVENTS);
+// 心残り：新しい出来事と、心残りが足された既存の出来事（足された分も含めて全部出る）
+const KOKORO_KEYS = ["n_kiri", "n_board", "guard", "kid", "n_hiwa", "fisher", "tg_ko", "ido", "u_dusk", "u_hiwa", "tg_nazuna", "mk_daiku", "k_toumoku", "s_aratame", "i_tagane", "i_sumi", "futa_shrine"];
+dump("s9_kokoro", Object.fromEntries(KOKORO_KEYS.map((k) => [k, EVENTS[k]])));

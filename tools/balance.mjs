@@ -48,6 +48,8 @@ export const KIND = {
   hainushi: "腕だめし",
   yumi_kiri: "強め",
   tani_kaname: "強め",
+  n_kiri: "強め",
+  tani_yobu: "強め",
   tou_peb: "雑魚",
   tou_root: "雑魚",
   iwa_root: "強め",

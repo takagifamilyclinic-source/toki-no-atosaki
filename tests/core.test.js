@@ -2362,3 +2362,117 @@ t("結び玉: 場面で手に入る。母が通す。進んだ記録には通っ
   // 読み直しても増えない
   assert.equal(deserialize(serialize(back)).beadBox.length, 5);
 });
+
+t("心残り: 4本とも最初から最後まで流れる。二つ名が付き、閉じているあいだは始まらない", async () => {
+  const R = await import("../src/data/rpg.js");
+  const { test: cond } = await import("../src/cond.js");
+  const K = await import("../src/data/kokoro.js");
+  const mk = (flags) => {
+    const s = newState();
+    for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi"]) s.heroes[id] = R.newHero(id);
+    for (const f of flags) setFlag(s, f);
+    return s;
+  };
+  // 出来事を流す。選ぶ所は pickAt 番目、戦いは勝ったことにする
+  const run = (s, ev, pickAt = 0) => {
+    const r = createRunner(s, {});
+    r.start(EVENTS[ev]);
+    const said = [];
+    for (let i = 0; i < 900 && r.busy; i++) {
+      const v = r.view;
+      if (!v) break;
+      if (v.kind === "say") {
+        said.push((v.who || "") + ":" + v.text);
+        r.tap();
+      } else if (v.kind === "choice") r.choose(pickAt);
+      else if (v.kind === "battle") {
+        assert.ok(BATTLES[v.id], v.id);
+        r.resolve("win");
+      } else break;
+    }
+    assert.equal(r.busy, false, ev + " が終わらない");
+    return said.join("/");
+  };
+  const base = ["kokoro", "i_end", "k_end", "t_end", "tg_end", "mg_end", "g_end", "k_dan", "well", "i_shirushi"];
+
+  // 閉じているあいだ（kokoro の印が無い）：どの入口も立たない
+  const shut = mk(base.filter((f) => f !== "kokoro"));
+  assert.equal(cond(K.KOKORO_ENTER.port_now[0].when, shut.flags), false);
+  for (const objs of Object.values(K.KOKORO_OBJS)) for (const o of objs) assert.equal(cond(o.when, shut.flags), false, o.id);
+  assert.doesNotMatch(run(shut, "tg_ko"), /心残り/);
+  assert.doesNotMatch(run(shut, "i_tagane"), /心残り/);
+
+  // ナギ
+  let s = mk(base);
+  assert.equal(cond(K.KOKORO_ENTER.port_now[0].when, s.flags), true);
+  assert.match(run(s, "n_kiri"), /誰も歌えない3番/);
+  assert.equal(cond(K.KOKORO_FOG.port_now, s.flags), true);
+  run(s, "n_board");
+  assert.equal(cond(K.KOKORO_FOG.port_now, s.flags), false);
+  assert.match(run(s, "guard"), /夜明けにゃ鍵を/);
+  assert.match(run(s, "kid"), /ヒワだよ/);
+  assert.match(run(s, "n_hiwa"), /板と歌との　あいだを通れ/);
+  assert.equal(s.flags.n_end, undefined);
+  assert.doesNotMatch(run(s, "fisher", 1), /おわり/); // 「まだ」
+  assert.match(run(s, "fisher", 0), /心残り「誰も歌えない3番」　おわり/);
+  assert.equal(s.flags.n_end, true);
+  assert.equal(s.heroes.nagi.futa, "toudaimori");
+  assert.equal(s.sceneId, "hill_now");
+  assert.equal(cond(K.KOKORO_FOG.hill_now, s.flags), false);
+
+  // ツグミ
+  s = mk(base);
+  assert.match(run(s, "tg_ko"), /鳴らす相手のいない鈴/);
+  assert.match(run(s, "ido"), /兵隊が、いちばん出来ん約束/);
+  assert.match(run(s, "tg_ko"), /じゅんばん/);
+  assert.match(run(s, "u_dusk"), /役のとちゅう/); // ナギの心残りを済ませていないとき
+  assert.match(run(s, "tg_ko", 1), /おわり/);
+  assert.equal(s.heroes.tsugumi.futa, "yunagi");
+  assert.match(run(s, "tg_ko"), /まってる日/);
+
+  // ミギワ
+  s = mk(base);
+  assert.match(run(s, "mk_daiku"), /黙って継がれた斧/);
+  assert.match(run(s, "k_toumoku"), /受けるほうに言わせる/);
+  assert.match(run(s, "s_aratame"), /茶が、2つ出てきた/);
+  assert.match(run(s, "mk_daiku"), /おわり/);
+  assert.equal(s.heroes.migiwa.futa, "sendou");
+
+  // ガンジ
+  s = mk(base);
+  assert.match(run(s, "i_tagane"), /塔を、もう一度倒す/);
+  assert.match(run(s, "i_sumi"), /てめえの石はてめえで彫らせろ/);
+  assert.match(run(s, "i_tagane", 1), /おわり/);
+  assert.equal(s.heroes.ganji.futa, "ishikugashira");
+
+  // 社で選び直せる。武器の出来事を前の版で済ませた人は、社で初めて選ぶ
+  setFlag(s, "y_end");
+  run(s, "futa_shrine", 0);
+  assert.equal(s.heroes.ganji.futa, "hashimori");
+  assert.equal(s.heroes.sayo.futa, "mizusaki");
+
+  // 二つ名の効き目：伸び1つ・わざ1つ・構え1つ。人違いは付かない。こわれた記録は落とす
+  for (const [id, f] of Object.entries(R.FUTA)) {
+    const st = R.newHero(f.hero);
+    st.lv = 20;
+    const before = R.statsOf(f.hero, st);
+    const n0 = R.techsOf(f.hero, 20, st).length;
+    st.futa = id;
+    const after = R.statsOf(f.hero, st);
+    const key = Object.keys(f.pct)[0];
+    const map = { hp: "maxHp", tp: "maxTp", atk: "atk", def: "def", spd: "spd" };
+    assert.ok(after[map[key]] > before[map[key]], id + " の伸び");
+    assert.equal(R.techsOf(f.hero, 20, st).length, n0 + 1, id + " のわざ");
+    assert.ok(Object.values(R.beadFx(st)).some((v) => typeof v === "number" && v > 0), id + " の構え");
+    assert.ok(f.note.includes(f.tech.name), id);
+  }
+  assert.equal(R.setFuta(s, "nagi", "sendou"), false);
+  s.heroes.nagi.futa = "sendou";
+  assert.equal(deserialize(serialize(s)).heroes.nagi.futa, undefined);
+  assert.equal(deserialize(serialize(s)).heroes.ganji.futa, "hashimori");
+
+  // 新しい人の名は、口調表にある
+  const fs = await import("node:fs");
+  const table = fs.readFileSync(new URL("../docs/世界設定.md", import.meta.url), "utf8");
+  for (const who of ["ヒワ", "逆潮の舟大工", "砦の兵"]) assert.ok(table.includes("| " + who), who);
+});
