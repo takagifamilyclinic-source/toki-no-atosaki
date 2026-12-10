@@ -2476,3 +2476,47 @@ t("心残り: 4本とも最初から最後まで流れる。二つ名が付き�
   const table = fs.readFileSync(new URL("../docs/世界設定.md", import.meta.url), "utf8");
   for (const who of ["ヒワ", "逆潮の舟大工", "砦の兵"]) assert.ok(table.includes("| " + who), who);
 });
+
+t("寄り道「300年取りに来ない客」: 300年前→150年前→現在。潮玉4つと笛の玉が手に入る", async () => {
+  const R = await import("../src/data/rpg.js");
+  const { test: cond } = await import("../src/cond.js");
+  const T = await import("../src/data/tsutsumi.js");
+  const s = newState();
+  for (const id of ["sayo", "hayase"]) s.heroes[id] = R.newHero(id);
+  const run = (ev) => {
+    const r = createRunner(s, {});
+    r.start(EVENTS[ev]);
+    const said = [];
+    for (let i = 0; i < 400 && r.busy; i++) {
+      const v = r.view;
+      if (!v || v.kind !== "say") break;
+      said.push(v.text);
+      r.tap();
+    }
+    assert.equal(r.busy, false, ev);
+    return said.join("/");
+  };
+  const has = (id) => [...s.beadBox, ...Object.values(s.heroes).flatMap((h) => h.beads)].some((b) => b.id === id);
+  // 閉じているあいだは出ない
+  setFlag(s, "i_end");
+  for (const objs of Object.values(T.TSUTSUMI_OBJS)) for (const o of objs) assert.equal(cond(o.when, s.flags), false);
+  assert.doesNotMatch(run("m_pilot"), /イサリ/);
+  setFlag(s, "kokoro");
+  assert.equal(cond(T.TSUTSUMI_OBJS.port_now[0].when, s.flags), true);
+  assert.equal(cond(T.TSUTSUMI_OBJS.hill_past[0].when, s.flags), false);
+  assert.match(run("tz_tana"), /300年取りに来ない客/);
+  assert.match(run("tz_tana"), /片方を持った者が来るまで/);
+  assert.doesNotMatch(run("m_pilot"), /イサリ/); // 札を預かる前
+  assert.match(run("tz_hako"), /河口の、イサリ/);
+  assert.match(run("m_pilot"), /岬の結びの者が届けた/);
+  assert.match(run("tz_hako"), /預かり物に預かり物で返された/);
+  assert.doesNotMatch(run("s_ninai"), /半分の札/); // 帳を見る前
+  assert.match(run("tz_tana"), /岬の結びの者へ/);
+  assert.equal(has("s_michi"), false);
+  assert.match(run("s_ninai"), /満ちの潮玉を手に入れた/);
+  for (const id of ["s_michi", "s_hiki", "s_shibuki", "s_nagi"]) assert.ok(has(id), id);
+  assert.doesNotMatch(run("s_ninai"), /潮玉/); // 2度は出ない
+  assert.match(run("tz_tana"), /笛の玉を手に入れた/);
+  assert.ok(has("fue"));
+  assert.match(run("tz_tana"), /空いたままにしてある/);
+});

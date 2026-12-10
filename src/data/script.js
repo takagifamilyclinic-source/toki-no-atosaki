@@ -6,6 +6,7 @@ import { CH5_EVENTS } from "./ch5.js";
 import { CH6_EVENTS } from "./ch6.js";
 import { CH7_EVENTS } from "./ch7.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
+import { TSUTSUMI_EVENTS, wrapPilotT, wrapNinaiT } from "./tsutsumi.js";
 import { KOKORO_EVENTS, wrapFisherK, wrapKidK, wrapGuardK, wrapIdoK, wrapKoK, wrapNazunaK, wrapToumokuK, wrapAratameK, wrapTaganeK, wrapSumiK, wrapKadoK, wrapClaimK } from "./kokoro.js";
 import { FINALE_EVENTS } from "./finale.js";
 // 序章の台本（父が消える朝 → 300年前 → 一番杭と橋 → 対岸の社まで）
@@ -695,3 +696,8 @@ EVENTS.i_tagane = wrapTaganeK(EVENTS.i_tagane);
 EVENTS.i_sumi = wrapSumiK(EVENTS.i_sumi);
 EVENTS.y_kado = wrapKadoK(EVENTS.y_kado);
 EVENTS.claim_hammer = wrapClaimK(EVENTS.claim_hammer);
+
+// 寄り道「300年取りに来ない客」（tsutsumi.js）
+Object.assign(EVENTS, TSUTSUMI_EVENTS);
+EVENTS.m_pilot = wrapPilotT(EVENTS.m_pilot);
+EVENTS.s_ninai = wrapNinaiT(EVENTS.s_ninai);
