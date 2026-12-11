@@ -108,6 +108,7 @@ export function createSession(s, battleId, canLeave = false) {
   let actor = null; // いま動いた人（演出の出どころ）
   // 打つ前の間（踏みこみ・合体技の割りこみ）。at で数字と当たりの演出を出す
   let stage = null;
+  let lunge = null; // 打ってきた相手の、短い踏みこみ { j, t }
   const ses = {
     done: null,
     get battle() {
@@ -238,6 +239,10 @@ export function createSession(s, battleId, canLeave = false) {
           (kind === "buff" || h.id === actor) &&
           spawn(kind, heroPos(i).x, heroPos(i).y, { dur: 700 }),
       );
+    // 相手が打ってきたとき：その相手が、こちらへ短く踏みこむ
+    if (!actor && b.lastFoe >= 0 && b.events.some((e) => e.side === "hero" && (e.kind === "hit" || e.kind === "miss")))
+      lunge = { j: b.lastFoe, t: 0 };
+    b.lastFoe = -1;
     for (const e of b.events) {
       if (e.kind === "name") {
         banner = { text: e.text, t: 1100 };
@@ -362,6 +367,7 @@ export function createSession(s, battleId, canLeave = false) {
     for (const k of Object.keys(flash))
       if ((flash[k] -= dtMs) <= 0) delete flash[k];
     if (shake > 0) shake -= dtMs;
+    if (lunge && (lunge.t += dtMs) >= 340) lunge = null;
     if (banner && (banner.t -= dtMs) <= 0) banner = null;
     if (stage) {
       const was = stage.t;
@@ -400,6 +406,7 @@ export function createSession(s, battleId, canLeave = false) {
         pops = [];
         fx = [];
         stage = null;
+        lunge = null;
         banner = null;
         pick = null;
         page = "root";
@@ -805,8 +812,9 @@ export function createSession(s, battleId, canLeave = false) {
   function drawFoe(ctx, f, j, t) {
     const p = foePos(j);
     const hitNow = flash["foe" + j] > 0;
-    const dx = hitNow ? Math.sin(t * 90) * 6 : 0;
     const artH = ART_H[f.art || f.key] || (f.big ? 230 : 150);
+    const step = lunge && lunge.j === j ? -Math.sin((lunge.t / 340) * Math.PI) * (artH > 220 ? 46 : 84) : 0;
+    const dx = (hitNow ? Math.sin(t * 90) * 6 : 0) + step;
     // 止まっている・遅れている敵には、頭の上に印を出す
     if (f.hp > 0 && (f.stopT > 0 || f.slowT > 0)) {
       ctx.fillStyle = f.stopT > 0 ? "rgba(120,150,220,0.92)" : "rgba(90,110,140,0.9)";

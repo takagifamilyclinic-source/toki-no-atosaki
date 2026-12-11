@@ -1074,6 +1074,7 @@ export function tick(b, dtMs) {
         f.gauge + (f.spd * f.spdMul * calm * dtMs * 100) / FILL_MS,
       );
       if (f.gauge >= 100) {
+        b.lastFoe = b.foes.indexOf(f); // 画面の演出用：いま動いた相手
         foeTurn(b, f);
         judge(b);
         if (b.result) return;

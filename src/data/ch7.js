@@ -233,7 +233,7 @@ export const CH7_SCENES = {
         id: "hakari",
         kind: "person",
         color: "#8a7aa0",
-        x: 620,
+        x: 1080,
         label: "枝かげの人",
         when: { all: ["w_ring", { not: "w_end1" }] },
         event: "w_hakari3",
