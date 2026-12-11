@@ -205,6 +205,53 @@ export const FOES = {
     burst: "うろ鳴り",
     allMul: 1.3,
   },
+  // ---- 7章後半：沖の沈塔・はじまりの渚 ----
+  // 古い糸のまわりを泳ぐ小さな光。速く、数で来る
+  ushiobi: {
+    name: "ウシオビ",
+    hp: 3600,
+    atk: 90,
+    def: 26,
+    spd: 1.7,
+    kind: "hami",
+    color: "#d8f0f0",
+    exp: 460,
+    gold: 250,
+    pattern: ["hit", "hit", "ebb"],
+  },
+  // 糸をかじるハミ。固く、溜めて噛む
+  itohami: {
+    name: "イトハミ",
+    hp: 4500,
+    atk: 92,
+    def: 62,
+    spd: 0.85,
+    kind: "hami",
+    color: "#e8e8f0",
+    exp: 520,
+    gold: 280,
+    pattern: ["hit", "charge"],
+    chargeMul: 1.5,
+    burst: "糸がみ",
+  },
+  // 7章後半の主。下りてきた灯に付いて上がってきた、ハミの主
+  tsuribikui: {
+    name: "ツリビクイ",
+    hp: 15500,
+    atk: 132,
+    def: 60,
+    spd: 1.05,
+    kind: "hami",
+    color: "#c8e0f0",
+    exp: 5600,
+    gold: 3200,
+    big: true,
+    all: "砂しぶき",
+    pattern: ["hit", "all", "hit", "pin", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "丸のみ",
+    allMul: 1.3,
+  },
   // ---- 6章：涸れ海 ----
   // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
   kagerou: {
@@ -620,6 +667,10 @@ export const BATTLES = {
   toki_leaf: { rec: 23, foes: ["koriba", "koriba", "koriba"] },
   toki_frost: { rec: 23, foes: ["shimohami", "koriba", "koriba"] },
   uronushi: { rec: 25, foes: ["uronushi"] },
+  // 7章後半：沖の沈塔・はじまりの渚
+  chin_bi: { rec: 26, foes: ["ushiobi", "ushiobi", "ushiobi"] },
+  chin_ito: { rec: 26, foes: ["itohami", "ushiobi", "ushiobi"] },
+  tsuribikui: { rec: 28, foes: ["tsuribikui"] },
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
   iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },
@@ -674,8 +725,13 @@ export const TRIOS = {
   "migiwa+nagi+sayo": { name: "追い風", note: "奥義｜敵全体に特大ダメージ。味方のゲージが、すぐにたまる", tail: 70 },
   "hayase+nagi+tsugumi": { name: "明けの鐘", note: "奥義｜敵全体に特大ダメージ。しばらく敵ぜんぶが止まる", tail: 0, stop: 7000 },
 };
-export function trioInfo(ids) {
-  return TRIOS[ids.slice().sort().join("+")] || { name: TRIO_NAME, note: TRIO_NOTE, tail: 0 };
+// 母の水先帳を持っていれば、ナギとサヨのそろう組は「届け先」（3人めは帳面。決まった奥義のある組はそのまま）
+export const TODOKE = { name: "届け先", note: "奥義｜味方ぜんぶを立て直し、倒れた者も起こす。敵全体にも傷", tail: 0, heal: true, mul: 0.6 };
+export function trioInfo(ids, bag) {
+  const named = TRIOS[ids.slice().sort().join("+")];
+  if (named) return named;
+  if (bag && bag.mizucho > 0 && ids.includes("nagi") && ids.includes("sayo")) return TODOKE;
+  return { name: TRIO_NAME, note: TRIO_NOTE, tail: 0 };
 }
 
 const FILL_MS = 3000; // 速さ1の人のゲージが満ちるまで
@@ -1281,9 +1337,10 @@ export function act(b, cmd) {
   }
   for (const h of b.heroes) h.hold = false;
   if (cmd.type === "trio" && c.trio) {
-    const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5;
-    const ti = trioInfo(b.heroes.map((h) => h.id));
+    const ti = trioInfo(b.heroes.map((h) => h.id), b.bag);
+    const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5 * (ti.mul || 1);
     b.events.push({ kind: "name", text: ti.name });
+    if (ti.heal) for (const h of b.heroes) h.hp = h.maxHp;
     hitAllFoes(b, power, "all");
     for (const f of b.foes) f.gauge = 0;
     for (const h of b.heroes) h.gauge = ti.tail;

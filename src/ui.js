@@ -3,7 +3,7 @@ import { canSwitch, WHY_TEXT } from "./era.js";
 import { W, H } from "./data/world.js";
 
 export const WATCH = { x: 1196, y: 76, r: 50 };
-const MENU = { x: 880, y: 150, w: 370, row: 84 };
+const MENU = { x: 880, y: 150, w: 370, row: 78 };
 
 export function hitWatch(px, py) {
   return Math.hypot(px - WATCH.x, py - WATCH.y) <= WATCH.r + 8;

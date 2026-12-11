@@ -7,6 +7,7 @@ import { CH4_SEA_PORTS, CH4_SEA_AT } from "./data/ch4.js";
 import { CH5_SEA_PORTS, CH5_SEA_AT } from "./data/ch5.js";
 import { CH6_SEA_PORTS, CH6_SEA_AT } from "./data/ch6.js";
 import { CH7_SEA_PORTS, CH7_SEA_AT } from "./data/ch7.js";
+import { CH7B_SEA_PORTS, CH7B_SEA_AT } from "./data/ch7b.js";
 import { test } from "./cond.js";
 import { ART, drawArt } from "./art.js";
 
@@ -28,8 +29,8 @@ function along(a, b, k) {
 
 export function createSea(s) {
   // 話が進むと港が増える。land: false の所は、着けない（図の上で話すだけ）
-  const SEA_PORTS = PORTS2.concat(CH3_SEA_PORTS, CH4_SEA_PORTS, CH5_SEA_PORTS, CH6_SEA_PORTS, CH7_SEA_PORTS).filter((p) => test(p.when, s.flags));
-  const hereId = s.seaAt || SEA_AT[s.sceneId] || CH4_SEA_AT[s.sceneId] || CH5_SEA_AT[s.sceneId] || CH6_SEA_AT[s.sceneId] || CH7_SEA_AT[s.sceneId] || "mio";
+  const SEA_PORTS = PORTS2.concat(CH3_SEA_PORTS, CH4_SEA_PORTS, CH5_SEA_PORTS, CH6_SEA_PORTS, CH7_SEA_PORTS, CH7B_SEA_PORTS).filter((p) => test(p.when, s.flags));
+  const hereId = s.seaAt || SEA_AT[s.sceneId] || CH4_SEA_AT[s.sceneId] || CH5_SEA_AT[s.sceneId] || CH6_SEA_AT[s.sceneId] || CH7_SEA_AT[s.sceneId] || CH7B_SEA_AT[s.sceneId] || "mio";
   const here = SEA_PORTS.find((p) => p.id === hereId) || SEA_PORTS[0];
   const canLand = here.land !== false;
   const m = { closed: false, dest: null, here: here.id };

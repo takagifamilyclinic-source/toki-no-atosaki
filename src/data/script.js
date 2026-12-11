@@ -5,6 +5,7 @@ import { CH4_EVENTS } from "./ch4.js";
 import { CH5_EVENTS } from "./ch5.js";
 import { CH6_EVENTS } from "./ch6.js";
 import { CH7_EVENTS } from "./ch7.js";
+import { CH7B_EVENTS } from "./ch7b.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
 import { TSUTSUMI_EVENTS, wrapPilotT, wrapNinaiT } from "./tsutsumi.js";
 import { KOKORO_EVENTS, wrapFisherK, wrapKidK, wrapGuardK, wrapIdoK, wrapKoK, wrapNazunaK, wrapToumokuK, wrapAratameK, wrapTaganeK, wrapSumiK, wrapKadoK, wrapClaimK } from "./kokoro.js";
@@ -683,7 +684,7 @@ EVENTS.mother = wrapMother2(EVENTS.mother);
 EVENTS.elder = wrapElder2(EVENTS.elder);
 
 // 3章（ch3.js）。暮れ残りの鈴を持った子から始まる
-Object.assign(EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS, CH7_EVENTS);
+Object.assign(EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS, CH7_EVENTS, CH7B_EVENTS);
 EVENTS.tsugumi = wrapTsugumi3(EVENTS.tsugumi);
 EVENTS.mother = wrapMother3(EVENTS.mother);
 EVENTS.depart = wrapBoat3(EVENTS.depart);

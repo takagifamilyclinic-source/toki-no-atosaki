@@ -13,6 +13,9 @@ const NPC_ART = {
   murako: "npc_murako",
   soma: "npc_soma",
   toyo: "npc_toyo",
+  misago: "npc_misago",
+  wataribaba: "npc_wataribaba",
+  watariko: "npc_watariko",
   homura: "npc_homura",
   omori: "npc_omori",
   miyakobito: "npc_miyakobito",
@@ -702,3 +705,4 @@ function fog(ctx, t) {
 PAL.sail = { ...PAL.now };
 PAL.oya = { ...PAL.now };
 PAL.kodai = { ...PAL.now };
+PAL.taiko = { ...PAL.now };

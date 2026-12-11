@@ -2520,3 +2520,85 @@ t("寄り道「300年取りに来ない客」: 300年前→150年前→現在。
   assert.ok(has("fue"));
   assert.match(run("tz_tana"), /空いたままにしてある/);
 });
+
+t("7章後半: 沈塔→糸→刻みを読むまで1万年前へ渡れない→渚→ミサゴ→夜→口→ハカリと手を結ぶ→帳面と紐→糸に結ぶ", async () => {
+  const s = newState();
+  const r = createRunner(s);
+  let pick = 0;
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    for (let i = 0; i < 900 && r.busy; i++) {
+      if (r.view && r.view.kind === "battle") r.resolve("win");
+      if (r.view && r.view.kind === "choice") r.choose(pick);
+      r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+  };
+  const see = (sceneId, objId) => visibleObjs(SCENES[sceneId], s.flags).some((o) => o.id === objId);
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "end", "m_end", "s_end", "t_end", "k_end", "i_end", "r_end", "w_end1"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi", "homura"]) join(s, id);
+  s.visited = ["now", "oya", "sail", "past", "dusk", "kodai"];
+  s.items.cord = 2;
+  s.mode = "scene";
+  s.sceneId = "chinto_now";
+  s.era = "now";
+  assert.equal(enterEvent(SCENES.chinto_now, s.flags), "q_arrive");
+  run("q_arrive");
+  s.sceneId = "shin_now";
+  run("q_shin");
+  run("q_ito"); // ハカリと話す前は、見るだけ
+  assert.ok(!s.flags.q_ito);
+  assert.equal(see("shin_now", "kabekizami"), false);
+  run("q_hakari");
+  run("q_ito");
+  assert.ok(s.flags.q_ito);
+  s.sceneId = "chinto_now";
+  assert.equal(canSwitch(s, "taiko").ok, false); // 目盛りも訳も、まだ無い
+  run("q_kizami");
+  assert.deepEqual(canSwitch(s, "taiko"), { ok: true });
+  assert.equal(canSwitch({ ...s, sceneId: "shin_now" }, "taiko").ok, false); // 塔の中からは渡れない
+  switchEra(s, "taiko");
+  assert.equal(s.sceneId, "nagisa_taiko");
+  run("q_taiko");
+  assert.equal(see("nagisa_taiko", "misago"), false);
+  run("q_baba"); // ミサゴに会う前は、夜を待てない
+  assert.ok(!s.flags.q_yoru);
+  run("q_ko");
+  assert.equal(see("nagisa_taiko", "misago"), true);
+  run("q_misago");
+  pick = 1;
+  run("q_baba"); // 「まだ」
+  assert.ok(!s.flags.q_yoru);
+  pick = 0;
+  run("q_baba");
+  assert.ok(s.flags.q_yoru);
+  assert.equal(see("nagisa_taiko", "okinohi"), true);
+  run("q_hitohaku");
+  assert.ok(s.flags.q_kuchi);
+  assert.equal(see("nagisa_taiko", "hakari"), true);
+  run("q_misago"); // 手を結ぶ前は、岩かげを見てこいと言うだけ
+  assert.ok(!s.flags.q_cho);
+  run("q_te");
+  pick = 1; // いまは結ばない
+  run("q_misago");
+  assert.ok(s.flags.q_cho);
+  assert.equal(s.items.mizucho, 1);
+  assert.equal(s.items.cord, 2);
+  assert.ok(!s.flags.tie_misago);
+  pick = 0; // あとから結ぶ
+  run("q_misago");
+  assert.ok(s.flags.tie_misago);
+  assert.equal(s.items.cord, 1);
+  assert.equal(see("nagisa_taiko", "misago"), false);
+  assert.equal(see("chinto_now", "misago"), true);
+  switchEra(s, "now");
+  assert.equal(s.sceneId, "chinto_now");
+  s.sceneId = "shin_now";
+  run("q_ito");
+  assert.ok(s.flags.w_end2);
+  const B = await import("../src/battle.js");
+  assert.equal(B.trioInfo(["nagi", "sayo", "hayase"], s.items).name, "届け先");
+  assert.equal(B.trioInfo(["nagi", "sayo", "migiwa"], s.items).name, "追い風");
+  assert.equal(B.trioInfo(["nagi", "sayo", "hayase"], {}).name, "海鳴り");
+});
