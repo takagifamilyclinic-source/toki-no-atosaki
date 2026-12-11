@@ -106,6 +106,8 @@ export function createSession(s, battleId, canLeave = false) {
   let endT = 0;
   let report = null; // 勝ったあとの知らせ
   let actor = null; // いま動いた人（演出の出どころ）
+  // 打つ前の間（踏みこみ・合体技の割りこみ）。at で数字と当たりの演出を出す
+  let stage = null;
   const ses = {
     done: null,
     get battle() {
@@ -280,11 +282,74 @@ export function createSession(s, battleId, canLeave = false) {
     lock = 560;
   }
 
+  // 近くで打つ人は、相手の前まで踏みこむ。合体技は、打つ前に割りこみの絵を出す
+  function setStage(cmd) {
+    const named = b.events.find((e) => e.kind === "name");
+    const kind = named ? FX[named.text] : null;
+    const ai = b.heroes.findIndex((h) => h.id === actor);
+    const hits = b.events.filter(
+      (e) => e.side === "foe" && (e.kind === "hit" || e.kind === "miss"),
+    );
+    if (cmd.type === "duo" || cmd.type === "trio") {
+      const trio = cmd.type === "trio";
+      const ids = trio ? b.heroes.map((h) => h.id) : [actor, cmd.partner];
+      let cx = 960;
+      let cy = 400;
+      if (hits.length) {
+        cx = hits.reduce((n, e) => n + foePos(e.index).x, 0) / hits.length;
+        cy = hits.reduce((n, e) => n + foePos(e.index).y, 0) / hits.length - 60;
+      }
+      stage = { type: "link", trio, ids, name: named ? named.text : "", t: 0, at: 900, dur: 1250, cx, cy };
+      lock = stage.dur;
+      sfx("link");
+      return true;
+    }
+    const melee =
+      cmd.type === "attack"
+        ? (PLAIN[actor] || "slash") !== "arrow"
+        : kind === "slash2" || kind === "smash" || kind === "smash2";
+    if (ai < 0 || !hits.length || !melee) return false;
+    // いちばん手前の相手の、すぐ前まで
+    const near = hits.reduce((a, e) => (foePos(e.index).x < foePos(a.index).x ? e : a));
+    const f = b.foes[near.index];
+    const artH = ART_H[f.art || f.key] || (f.big ? 230 : 150);
+    const p = foePos(near.index);
+    stage = { type: "dash", i: ai, tx: p.x - (artH * 0.38 + 60), ty: p.y, t: 0, at: 190, dur: 590 };
+    lock = stage.dur;
+    if (named) banner = { text: named.text, t: 1100 };
+    return true;
+  }
+
+  // 踏みこんでいる人の、いまのずれ
+  function dashOff(i) {
+    if (!stage || stage.type !== "dash" || stage.i !== i) return null;
+    const p = heroPos(i);
+    const t = stage.t;
+    let q;
+    if (t < stage.at) q = 1 - (1 - t / stage.at) ** 2;
+    else if (t < stage.at + 160) q = 1;
+    else q = Math.max(0, 1 - (t - stage.at - 160) / 220);
+    return { x: (stage.tx - p.x) * q, y: (stage.ty - p.y) * q - Math.sin(q * Math.PI) * 20 };
+  }
+
+  function strike() {
+    const st = stage;
+    drain();
+    if (st.type === "dash") lock = Math.max(lock, st.dur - st.at);
+    else {
+      spawn("linkhit", st.cx, st.cy, { dur: 1000, trio: st.trio });
+      shake = st.trio ? 650 : 420;
+      lock = 1050;
+      banner = null; // 名前は帯に出した
+      sfx("linkhit");
+    }
+  }
+
   function doAct(cmd) {
     actor = b.active;
     if (act(b, cmd)) {
       page = "root";
-      drain();
+      if (!setStage(cmd)) drain();
     }
     pick = null;
   }
@@ -298,6 +363,14 @@ export function createSession(s, battleId, canLeave = false) {
       if ((flash[k] -= dtMs) <= 0) delete flash[k];
     if (shake > 0) shake -= dtMs;
     if (banner && (banner.t -= dtMs) <= 0) banner = null;
+    if (stage) {
+      const was = stage.t;
+      stage.t += dtMs;
+      const st = stage;
+      if (was < st.at && st.t >= st.at) strike();
+      if (st.t >= st.dur) stage = null;
+      if (st.t < st.at) return; // 打つまでは、勝ち負けの知らせも待つ
+    }
     if (b.result) {
       endT += dtMs;
       if (b.result === "win" && !report && endT > 700)
@@ -326,6 +399,7 @@ export function createSession(s, battleId, canLeave = false) {
         b = fresh();
         pops = [];
         fx = [];
+        stage = null;
         banner = null;
         pick = null;
         page = "root";
@@ -517,6 +591,54 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.max(0, 1 - k * 3)})`;
         ctx.fillRect(0, 0, W, H);
       }
+    } else if (f.kind === "linkhit") {
+      // 合体技が当たった所：白い光、交わる2本の太刀筋、広がる輪、光の筋
+      const gold = f.trio;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.max(0, 1 - k * 5)})`;
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = "lighter";
+      const c1 = gold ? "255,214,120" : "150,220,255";
+      const grow = Math.min(1, k * 5);
+      for (let i = 0; i < 2; i++) {
+        const dir = i ? -1 : 1;
+        const len = 330 * grow;
+        ctx.strokeStyle = `rgba(${i ? c1 : "255,255,255"},${Math.max(0, 1 - k * 1.6)})`;
+        ctx.lineWidth = 26 * Math.max(0, 1 - k * 1.4) + 2;
+        ctx.beginPath();
+        ctx.moveTo(f.x - 165 * dir, f.y - 150);
+        ctx.lineTo(f.x - 165 * dir + len * dir, f.y - 150 + len * 0.9);
+        ctx.stroke();
+      }
+      for (let i = 0; i < (gold ? 3 : 2); i++) {
+        const kk = Math.max(0, k - i * 0.13);
+        if (kk <= 0) continue;
+        ctx.strokeStyle = `rgba(${i === 1 ? "255,255,255" : c1},${Math.max(0, 1 - kk * 1.3)})`;
+        ctx.lineWidth = 12 * Math.max(0, 1 - kk) + 1;
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y + 50, 420 * Math.sqrt(kk), 130 * Math.sqrt(kk), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const rays = gold ? 22 : 14;
+      for (let i = 0; i < rays; i++) {
+        const ang = (i / rays) * Math.PI * 2 + 0.3;
+        const r0 = 60 + 500 * k;
+        const r1 = r0 + 120 * (1 - k) + ((i * 37) % 60);
+        ctx.strokeStyle = `rgba(${i % 2 ? c1 : "255,255,255"},${Math.max(0, 0.9 - k)})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(f.x + Math.cos(ang) * r0, f.y + Math.sin(ang) * r0 * 0.7);
+        ctx.lineTo(f.x + Math.cos(ang) * r1, f.y + Math.sin(ang) * r1 * 0.7);
+        ctx.stroke();
+      }
+      // 光のかけらが降る
+      ctx.fillStyle = `rgba(${c1},${Math.max(0, 1 - k)})`;
+      for (let i = 0; i < 26; i++) {
+        const x = f.x - 380 + ((i * 97) % 760);
+        const y = f.y - 260 + ((k * 520 + i * 61) % 420);
+        ctx.fillRect(x, y, 5, 14);
+      }
+      ctx.globalCompositeOperation = "source-over";
     } else if (f.kind === "swirl") {
       ctx.strokeStyle = "#a8dcf2";
       ctx.lineWidth = 7;
@@ -556,6 +678,115 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.stroke();
       }
     }
+    ctx.restore();
+  }
+
+  // 合体技の割りこみ：場を暗くして、顔ぶれと技の名前を帯に出す
+  function drawLink(ctx, st) {
+    const t = st.t;
+    const gold = st.trio;
+    const a = t < st.at ? Math.min(1, t / 140) : Math.max(0, 1 - (t - st.at) / 220);
+    if (a <= 0) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(4,8,20,${0.62 * a})`;
+    ctx.fillRect(0, 0, W, H);
+    // 技に入る人の足もとから、光が立つ
+    ctx.globalCompositeOperation = "lighter";
+    st.ids.forEach((id, n) => {
+      const i = b.heroes.findIndex((h) => h.id === id);
+      if (i < 0) return;
+      const p = heroPos(i);
+      const up = Math.min(1, Math.max(0, (t - n * 110) / 260));
+      const g = ctx.createLinearGradient(0, p.y + 10, 0, p.y - 260 * up);
+      g.addColorStop(0, gold ? `rgba(255,214,120,${0.42 * a})` : `rgba(150,220,255,${0.42 * a})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(p.x - 44, p.y + 10 - 270 * up, 88, 270 * up);
+      ctx.fillStyle = `rgba(255,255,255,${0.28 * a})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 6, 58 * up, 16 * up, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalCompositeOperation = "source-over";
+    // 帯
+    const open = 1 - (1 - Math.min(1, t / 170)) ** 3;
+    const mid = 196;
+    const half = 108 * open * (t < st.at ? 1 : a);
+    const y0 = mid - half;
+    const y1 = mid + half;
+    ctx.beginPath();
+    ctx.moveTo(0, y0 + 26);
+    ctx.lineTo(W, y0 - 26);
+    ctx.lineTo(W, y1 - 26);
+    ctx.lineTo(0, y1 + 26);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    if (gold) {
+      g.addColorStop(0, "#3a2408");
+      g.addColorStop(0.45, "#b8821e");
+      g.addColorStop(1, "#14254a");
+    } else {
+      g.addColorStop(0, "#0c2444");
+      g.addColorStop(0.5, "#2a78b8");
+      g.addColorStop(1, "#0c1a36");
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, 420);
+    // 流れる線
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 16; i++) {
+      const x = W + 300 - ((t * 2.6 + i * 137) % (W + 600));
+      const y = mid - 120 + ((i * 53) % 240);
+      const len = 140 + ((i * 71) % 180);
+      ctx.beginPath();
+      ctx.moveTo(x, y - x * 0.04 + 26);
+      ctx.lineTo(x + len, y - (x + len) * 0.04 + 26);
+      ctx.stroke();
+    }
+    // 顔ぶれ（大きく、左から順にすべりこむ）
+    st.ids.forEach((id, n) => {
+      const q = 1 - (1 - Math.min(1, Math.max(0, (t - 60 - n * 100) / 260))) ** 3;
+      const x = 150 + n * 215 - (1 - q) * 520;
+      const big = HERO_H[id] ? 330 : 410;
+      ctx.globalAlpha = q;
+      if (!drawArt(ctx, "hero_" + id, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big))
+        person(ctx, x, mid + 100, CHARA[id] || "#888", 0, false, 2.2);
+    });
+    ctx.globalAlpha = 1;
+    // 技の名前（右からすべりこむ）
+    const q = 1 - (1 - Math.min(1, Math.max(0, (t - 220) / 240))) ** 3;
+    const tx = W - 56 + (1 - q) * 420;
+    ctx.textAlign = "right";
+    ctx.globalAlpha = q;
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillStyle = gold ? "#fff0c0" : "#d6efff";
+    ctx.fillText(gold ? "３人技" : "２人技", tx, mid - 58);
+    let size = 68;
+    ctx.font = `bold ${size}px sans-serif`;
+    const room = W - 110 - st.ids.length * 215;
+    const wide = ctx.measureText(st.name).width;
+    if (wide > room) size = Math.max(36, Math.floor((size * room) / wide));
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "rgba(6,10,24,0.9)";
+    ctx.strokeText(st.name, tx, mid + 22);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(st.name, tx, mid + 22);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    // 帯のふち
+    ctx.strokeStyle = gold ? "#ffd978" : "#a8dcf2";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, y0 + 26);
+    ctx.lineTo(W, y0 - 26);
+    ctx.moveTo(0, y1 + 26);
+    ctx.lineTo(W, y1 - 26);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -671,8 +902,16 @@ export function createSession(s, battleId, canLeave = false) {
     if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
     b.foes.forEach((f, j) => f.hp > 0 && drawFoe(ctx, f, j, t));
     // 味方
-    b.heroes.forEach((h, i) => {
+    const order = b.heroes.map((h, i) => i);
+    if (stage && stage.type === "dash") order.push(...order.splice(stage.i, 1));
+    order.forEach((i) => {
+      const h = b.heroes[i];
+      const off = dashOff(i);
       const p = heroPos(i);
+      if (off) {
+        p.x += off.x;
+        p.y += off.y;
+      }
       const hitNow = flash["hero" + i] > 0;
       if (h.id === b.active) {
         ctx.fillStyle = "rgba(143,211,238,0.55)";
@@ -712,6 +951,7 @@ export function createSession(s, battleId, canLeave = false) {
     });
     for (const f of fx) drawFx(ctx, f);
     ctx.restore();
+    if (stage && stage.type === "link") drawLink(ctx, stage);
 
     // 下の窓。左：命令
     win(ctx, CMD);

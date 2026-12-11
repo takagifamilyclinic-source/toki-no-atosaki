@@ -248,6 +248,18 @@ const SFX = {
     tone(master, 130, t, 0.18, "sawtooth", 0.14, 0.5);
   },
   miss: (t) => noise(master, t, 0.12, 0.14, 3200),
+  // 合体技：せり上がる和音と、当たりの重い音
+  link: (t) => {
+    [392, 523, 659, 784, 1046].forEach((f, i) =>
+      tone(master, f, t + i * 0.11, 0.5 - i * 0.05, "triangle", 0.16),
+    );
+    noise(master, t, 0.7, 0.05, 5200);
+  },
+  linkhit: (t) => {
+    noise(master, t, 0.55, 0.3, 900);
+    tone(master, 110, t, 0.5, "square", 0.16, 0.4);
+    tone(master, 1320, t + 0.02, 0.35, "triangle", 0.12);
+  },
   heal: (t) =>
     [523, 659, 784].forEach((f, i) =>
       tone(master, f, t + i * 0.07, 0.3, "sine", 0.16),
