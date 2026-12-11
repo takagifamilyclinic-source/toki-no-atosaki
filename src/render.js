@@ -62,7 +62,7 @@ const NPC_ART = {
 import { FIELD_H } from "./roam.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban"]);
+const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
 const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128] };
 
@@ -625,8 +625,13 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "ko" ? 86 : o.id === "nazunako" ? 96 : o.id === "toumoku" ? 126 : o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : 132;
+      const big = o.id === "ko" ? 86 : o.id === "nazunako" ? 96 : o.id === "toumoku" ? 126 : o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : o.id === "hiwa" ? 98 : o.id === "murako" ? 94 : o.id === "soma" ? 138 : 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
+      // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
+      if (o.id === "murako") {
+        drawArt(ctx, art, x - 46, foot - 4, 84, flip);
+        drawArt(ctx, art, x + 44, foot - 2, 102, flip);
+      }
       if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (THING_ART[o.id]) {

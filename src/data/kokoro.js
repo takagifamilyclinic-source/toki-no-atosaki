@@ -1,7 +1,7 @@
 // 心残り：仲間ひとりずつの寄り道。2つ以上の時代を行き来して片づける。終わりに二つ名を選ぶ。
 // 設計は docs/2026-12-09-成長-結び玉と二つ名-設計.md。口調は docs/世界設定.md の末尾の表のとおり。
 // 新しい人の絵（ヒワ・逆潮の舟大工）がそろうまで閉じておく。開けるときは true にする。
-export const KOKORO_OPEN = false;
+export const KOKORO_OPEN = true;
 
 import { FUTA } from "./rpg.js";
 
@@ -1396,7 +1396,7 @@ export const KOKORO_OBJS = {
       id: "hiwa",
       kind: "person",
       color: "#b89a6a",
-      x: 1080,
+      x: 1190,
       label: "岬の子",
       when: open({ all: ["n_uta_now", { not: "n_hiwa" }] }),
       event: "n_hiwa",

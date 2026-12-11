@@ -334,7 +334,7 @@ export const TSUTSUMI_OBJS = {
     {
       id: "tz_tana",
       kind: "thing",
-      x: 185,
+      x: 150,
       label: "棚の包み",
       when: open("i_end"),
       event: "tz_tana",
@@ -344,7 +344,7 @@ export const TSUTSUMI_OBJS = {
     {
       id: "tz_hako",
       kind: "thing",
-      x: 1510,
+      x: 1610,
       label: "物売りの手箱",
       when: open("tz_start"),
       event: "tz_hako",

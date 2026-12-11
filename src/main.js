@@ -1012,6 +1012,12 @@ loadSound();
 
 // 確認用（自動の通し確認で使う）
 window.__toki = {
+  start: (ev) => runner.start(ev),
+  get view() {
+    return runner.view;
+  },
+  tap: () => runner.tap(),
+  choose: (i) => runner.choose(i),
   get state() {
     return s;
   },
