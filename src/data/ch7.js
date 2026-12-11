@@ -266,7 +266,7 @@ export const CH7_PLACES = [
 
 export const CH7_SEA_AT = { toki_now: "toki" };
 // 絵がそろうまで、入口を閉じておく（true にすると常磐の森へ着ける）
-export const CH7_OPEN = false;
+export const CH7_OPEN = true;
 export const CH7_SEA_PORTS = [
   {
     id: "toki",

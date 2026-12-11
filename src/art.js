@@ -30,6 +30,7 @@ export const HAVE = [
   "npc_omori",
   "npc_miyakobito",
   "foe_izuminushi",
+  "foe_uronushi",
   "foe_kagerou",
   "foe_shiohami",
   "bg_tou_now",
@@ -177,7 +178,10 @@ export function loadArt() {
     im.onload = () => {
       ART[name] = im;
     };
-    im.src = "./assets/" + name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".png");
+    im.src =
+      "./assets/" +
+      name +
+      (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".png");
   }
 }
 
@@ -206,7 +210,9 @@ export function drawBg(ctx, name, cam, sceneW = 1280) {
 export function drawFull(ctx, name, t = 0) {
   const im = ART[name];
   if (!im) return false;
-  const k = Math.max(1280 / im.width, 720 / im.height) * (1.04 + 0.02 * Math.sin(t * 0.25));
+  const k =
+    Math.max(1280 / im.width, 720 / im.height) *
+    (1.04 + 0.02 * Math.sin(t * 0.25));
   const w = im.width * k;
   const h = im.height * k;
   ctx.drawImage(im, (1280 - w) / 2, (720 - h) / 2, w, h);
