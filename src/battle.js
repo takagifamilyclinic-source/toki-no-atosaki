@@ -162,7 +162,7 @@ export const FOES = {
   // 凍った葉が寄り集まった獣。速く、数で来る。ハミではないので、光は効きすぎない
   koriba: {
     name: "コオリバ",
-    hp: 2650,
+    hp: 3310,
     atk: 84,
     def: 26,
     spd: 1.6,
@@ -175,7 +175,7 @@ export const FOES = {
   // 霜をかぶったハミ。固く、溜めて噛む。光に弱い
   shimohami: {
     name: "シモハミ",
-    hp: 2400,
+    hp: 3000,
     atk: 82,
     def: 58,
     spd: 0.85,
@@ -190,8 +190,8 @@ export const FOES = {
   // 7章前半の主。火の抜けた跡に、凍った樹皮が寄り集まった
   uronushi: {
     name: "ウロヌシ",
-    hp: 10400,
-    atk: 118,
+    hp: 13000,
+    atk: 122,
     def: 56,
     spd: 1.0,
     kind: "hami",
@@ -209,8 +209,8 @@ export const FOES = {
   // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
   kagerou: {
     name: "カゲロウ",
-    hp: 1900,
-    atk: 72,
+    hp: 2130,
+    atk: 76,
     def: 20,
     spd: 1.6,
     kind: "hami",
@@ -222,8 +222,8 @@ export const FOES = {
   // 塩の殻をかぶったハミ。固く、溜めて噛む
   shiohami: {
     name: "シオハミ",
-    hp: 2400,
-    atk: 82,
+    hp: 2690,
+    atk: 87,
     def: 60,
     spd: 0.85,
     kind: "hami",
@@ -237,8 +237,8 @@ export const FOES = {
   // 6章の主。涸れた泉の残り火の跡を、20年なめて肥えた
   izuminushi: {
     name: "イズミヌシ",
-    hp: 8600,
-    atk: 106,
+    hp: 10750,
+    atk: 110,
     def: 50,
     spd: 1.0,
     kind: "hami",
@@ -382,7 +382,7 @@ export const FOES = {
   sokobi: {
     name: "ソコビ",
     hp: 230,
-    atk: 40,
+    atk: 42,
     def: 6,
     spd: 1.6,
     kind: "hami",
@@ -529,8 +529,11 @@ export const FOES = {
 };
 
 // 心残り：霧の晩、岬の地下の火に寄って上がってくる魚。姿は地下のハミと同じで、ずっと育っている
-FOES.kiriuo = { ...FOES.yuhami, name: "キリハミ", art: "yuhami", hp: 2300, atk: 74, def: 30, exp: 300, gold: 170 };
-FOES.kirikage = { ...FOES.kagehami, name: "キリカゲ", art: "kagehami", hp: 1200, atk: 64, def: 18, spd: 1.36, exp: 240, gold: 130 };
+FOES.kiriuo = { ...FOES.yuhami, name: "キリハミ", art: "yuhami", hp: 2580, atk: 76, def: 30, exp: 300, gold: 170 };
+FOES.kirikage = { ...FOES.kagehami, name: "キリカゲ", art: "kagehami", hp: 1340, atk: 70, def: 18, spd: 1.36, exp: 240, gold: 130 };
+// 寄り道の谷：5章の敵の、少し育ったもの（玉を持っている前提で、5章本編より固く重い）
+FOES.tani_nekui = { ...FOES.nekui, art: "nekui", hp: 2350, atk: 81, exp: 300, gold: 170 };
+FOES.tani_tsubute = { ...FOES.tsubute, art: "tsubute", hp: 1790, atk: 70, exp: 240, gold: 140 };
 
 // コボレビ：常火からこぼれた火のかけら。硬く、すばしこく、すぐ逃げる。倒せば経験が多い
 FOES.koborebi = {
@@ -603,10 +606,10 @@ export const BATTLES = {
   kagiban: { rec: 7, foes: ["sunahami", "kagiban", "sunahami"] },
   // 寄り道
   yumi_kiri: { rec: 14, foes: ["yugehami", "hieiwa", "yugehami"] },
-  tani_kaname: { rec: 18, foes: ["nekui", "tsubute", "nekui"] },
+  tani_kaname: { rec: 18, foes: ["tani_nekui", "tani_tsubute", "tani_nekui"] },
   // 心残り
   n_kiri: { rec: 20, foes: ["kirikage", "kiriuo", "kirikage"] },
-  tani_yobu: { rec: 19, foes: ["nekui", "nekui", "tsubute"] },
+  tani_yobu: { rec: 19, foes: ["tani_nekui", "tani_nekui", "tani_tsubute"] },
   // 5章：磐座の峰
   // 6章：涸れ海
   kare_heat: { rec: 20, foes: ["kagerou", "kagerou", "kagerou"] },

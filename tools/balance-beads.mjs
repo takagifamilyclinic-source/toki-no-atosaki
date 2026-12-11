@@ -1,5 +1,5 @@
 // 玉と二つ名を付けたときの難しさの試算。 node tools/balance-beads.mjs [回数]
-// balance.mjs の表は「玉なし」。こちらは、その章までに手に入る玉を全部通し、
+// balance.mjs の表は「物語で必ず手に入る玉だけ」。こちらは、寄り道の玉（潮玉・笛）も通し、
 // 5章のあとは二つ名（攻め寄りの組）も付けた顔ぶれで、同じ戦いを回す。
 import { createBattle, tick, act, BATTLES } from "../src/battle.js";
 import { statsOf, setFuta } from "../src/data/rpg.js";
@@ -60,7 +60,7 @@ function rate(id, lv, policy, on, n) {
 
 const n = Number(process.argv[2]) || 40;
 const pct = (x) => String(Math.round(x * 100)).padStart(4) + "%";
-console.log(`各${n}回。左＝玉なし／右＝玉と二つ名あり`);
+console.log(`各${n}回。左＝物語で手に入る玉だけ（balance.mjs と同じ）／右＝寄り道の玉と二つ名も付けた`);
 console.log("id             種類     推奨   力押し@推奨      力押し@−2     目安(−2)");
 for (const id of Object.keys(KIND)) {
   const rec = BATTLES[id].rec;

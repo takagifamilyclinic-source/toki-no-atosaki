@@ -89,7 +89,29 @@ export function gearFor(rec) {
   return [];
 }
 
-// Lv と装備をそろえた3人（全快）
+// 物語の途中で必ず手に入る玉。[玉, 通す人, 手に入ったあとの推奨Lv]
+// 寄り道の玉（潮玉・笛）と二つ名は入れない（balance-beads.mjs で別に見る）
+export const STORY_BEADS = [
+  ["kai", "nagi", 3],
+  ["issen", "nagi", 8],
+  ["kugi", "hayase", 11],
+  ["suzu", "sayo", 14],
+  ["yuno", "sayo", 17],
+  ["neishi", "hayase", 20],
+  ["shio", "nagi", 23],
+];
+// 玉の育ち：手に入れてから推奨Lvが3上がれば中、9上がれば大とみなす
+export function storyBeads(heroes, rec) {
+  for (const [id, who, at] of STORY_BEADS) {
+    if (rec < at) continue;
+    const st = heroes[who];
+    if (!st.beads) st.beads = [];
+    const slots = st.lv >= 24 ? 4 : st.lv >= 12 ? 3 : 2;
+    if (st.beads.length < slots) st.beads.push({ id, pts: rec - at >= 9 ? 36 : rec - at >= 3 ? 12 : 0 });
+  }
+}
+
+// Lv と装備をそろえた3人（全快）。その章までの玉を通してある
 export function makeParty(lv, rec) {
   const s = { party: PARTY.slice(), heroes: {}, items: {}, flags: {} };
   for (const id of PARTY) {
@@ -98,6 +120,7 @@ export function makeParty(lv, rec) {
   }
   for (const k of gearFor(rec)) s.items[k] = 1;
   equipBest(s);
+  storyBeads(s.heroes, rec);
   for (const id of PARTY) {
     const m = statsOf(id, s.heroes[id]);
     s.heroes[id].hp = m.maxHp;
@@ -313,7 +336,7 @@ function table(n) {
     x === null ? "  —" : String(Math.round(x * 100)).padStart(3) + "%";
   const lines = [];
   lines.push(
-    `各${n}回。装備＝その時点で店で買える物。道具＝干し魚2・潮飴1・気つけ草1・火薬玉1・煙玉1`,
+    `各${n}回。装備＝その時点で店で買える物。玉＝その章までに物語で手に入る物。道具＝干し魚2・潮飴1・気つけ草1・火薬玉1・煙玉1`,
   );
   lines.push(
     "id             種類     推奨  力押し@推奨  力押し@−2  役割@−2   判定",
