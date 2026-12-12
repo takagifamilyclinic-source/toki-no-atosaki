@@ -232,7 +232,7 @@ export const CH7B_PLACES = [
 
 export const CH7B_SEA_AT = { chinto_now: "chinto" };
 // 絵がそろうまで、入口を閉じておく
-export const CH7B_OPEN = false;
+export const CH7B_OPEN = true;
 export const CH7B_SEA_PORTS = [
   {
     id: "chinto",
