@@ -1,5 +1,6 @@
 // 内海の図。港を押すと、アトサキ号が航路をたどって進む（入り江の全体図のように自由には歩かない）。
 // 出来事の ["sea"] で開き、着いた港を dest に入れて閉じる。そのあと ["seago"] が港の出来事を起こす。
+import { drawAmbient } from "./ambient.js";
 import { W, H } from "./data/world.js";
 import { SEA_PORTS as PORTS2, SEA_AT } from "./data/ch2.js";
 import { CH3_SEA_PORTS } from "./data/ch3.js";
@@ -69,8 +70,10 @@ export function createSea(s) {
   };
   m.draw = (ctx, t, quiet = false) => {
     const im = ART.bg_sea_map;
-    if (im && im.complete && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
-    else {
+    if (im && im.complete && im.naturalWidth) {
+      ctx.drawImage(im, 0, 0, W, H);
+      drawAmbient(ctx, "sea_map", 0, t);
+    } else {
       ctx.fillStyle = "#2f6f9c";
       ctx.fillRect(0, 0, W, H);
     }

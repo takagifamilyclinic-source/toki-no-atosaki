@@ -1,0 +1,523 @@
+// 背景に重ねる小さな動き（水のきらめき・鳥・ちり・雪・火の粉・しずく・灯のゆらぎ）。
+// 絵は描き直さない。1コマに足すのは、小さな四角と線が数十個、ぼかしの絵が数枚まで。
+// 置き場所は絵の名前ごとに下の表で決める。x は場面の中の位置、y は画面の高さ。
+
+const W = 1280;
+const TAU = Math.PI * 2;
+
+// 決まった数をいつも返す、ばらつきの元（同じ i と s なら同じ値）
+function rnd(i, s) {
+  const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+function wrap(v, span) {
+  return ((v % span) + span) % span;
+}
+
+// ---- 表を書くための短い形 ----
+const glint = (x0, x1, y0, y1, n, o = {}) => ({
+  k: "glint",
+  x0,
+  x1,
+  y0,
+  y1,
+  n,
+  ...o,
+});
+const stars = (x0, x1, y0, y1, n) => ({
+  k: "glint",
+  x0,
+  x1,
+  y0,
+  y1,
+  n,
+  fixed: true,
+  a: 0.9,
+});
+const birds = (y0, y1, n = 4, col = "rgba(40,48,58,0.7)") => ({
+  k: "birds",
+  y0,
+  y1,
+  n,
+  col,
+});
+const glow = (x, y, r, col, a = 0.5) => ({ k: "glow", x, y, r, col, a });
+const ember = (x, y, n = 8, h = 170, sp = 60) => ({
+  k: "ember",
+  x,
+  y,
+  n,
+  h,
+  sp,
+});
+const drip = (x, y1, y0 = 0, per = 3.4) => ({ k: "drip", x, y0, y1, per });
+const rays = (x, y, len, ang, n = 3) => ({ k: "rays", x, y, len, ang, n });
+// 漂うもの。front は人より手前に描く
+const DRIFT = {
+  dust: {
+    n: 14,
+    col: "255,244,220",
+    size: 2,
+    vx: 5,
+    vy: -4,
+    sway: 10,
+    a: 0.4,
+    blink: 1,
+  },
+  pollen: {
+    n: 10,
+    col: "255,255,232",
+    size: 2,
+    vx: 14,
+    vy: -3,
+    sway: 14,
+    a: 0.55,
+    blink: 1,
+  },
+  snow: {
+    n: 34,
+    col: "255,255,255",
+    size: 3,
+    vx: -14,
+    vy: 46,
+    sway: 12,
+    a: 0.85,
+  },
+  ash: { n: 20, col: "58,30,26", size: 2, vx: 46, vy: 9, sway: 8, a: 0.55 },
+  spray: {
+    n: 16,
+    col: "236,244,246",
+    size: 2,
+    vx: -120,
+    vy: 14,
+    sway: 4,
+    a: 0.5,
+  },
+  leaf: { n: 6, col: "150,170,84", size: 3, vx: 16, vy: 26, sway: 22, a: 0.8 },
+};
+const drift = (kind, o = {}) => ({
+  k: "drift",
+  ...DRIFT[kind],
+  front: true,
+  ...o,
+});
+
+const WARM = "255,170,80";
+const RED = "255,80,50";
+
+const AMB = {
+  // 序章の岬と港
+  home_now: [drift("dust", { x0: 1040, x1: 1560, y0: 240, y1: 620, n: 12 })],
+  home_now_taken: [
+    drift("dust", { x0: 1040, x1: 1480, y0: 240, y1: 620, n: 12 }),
+  ],
+  port_now: [
+    glint(1300, 2740, 290, 360, 12),
+    glint(2060, 2740, 360, 468, 10),
+    birds(30, 200, 4),
+  ],
+  port_now_pile: [glint(1300, 2000, 290, 360, 10), birds(30, 180, 4)],
+  port_now_dawn: [
+    glint(1640, 1800, 292, 362, 12, { col: "255,226,170" }),
+    birds(40, 170, 3),
+  ],
+  hill_now: [
+    glint(0, 470, 135, 330, 12),
+    glint(470, 1150, 135, 175, 6),
+    glint(1750, 2020, 140, 270, 6),
+    glint(2020, 2560, 135, 170, 4),
+    glint(2560, 2840, 150, 370, 8),
+    birds(20, 110, 4),
+    drift("pollen"),
+  ],
+  hillcellar_now: [
+    glow(512, 382, 150, RED, 0.45),
+    glow(737, 232, 90, WARM, 0.4),
+    glow(1162, 232, 90, WARM, 0.4),
+    drift("dust", { n: 10 }),
+  ],
+  cellar2_now: [
+    drip(880, 646),
+    drip(1900, 648, 0, 4.3),
+    drip(2650, 644, 0, 5.1),
+    drift("dust", { col: "200,240,232" }),
+  ],
+  cellar3_now: [
+    drip(1010, 566, 360, 2.9),
+    drip(1312, 412, 0, 4.1),
+    drift("dust", { col: "200,240,232", n: 10 }),
+  ],
+  lhtop_now: [drift("dust", { x0: 80, x1: 700, y0: 120, y1: 560, n: 10 })],
+  shrine_now: [glint(400, 700, 285, 368, 8), drift("leaf")],
+  // 300年前
+  hill_past: [
+    glint(0, 540, 135, 320, 10, { a: 0.6 }),
+    glint(1980, 2680, 135, 300, 10, { a: 0.6 }),
+    glint(1480, 1780, 130, 180, 4, { a: 0.6 }),
+    glow(225, 505, 110, WARM, 0.5),
+    ember(225, 495, 5, 110, 26),
+    birds(20, 110, 3),
+  ],
+  port_past: [
+    glint(600, 930, 170, 290, 7, { a: 0.6 }),
+    glint(1000, 1450, 150, 188, 5, { a: 0.6 }),
+    glint(1520, 2900, 200, 290, 14, { a: 0.6 }),
+    birds(20, 90, 3),
+  ],
+  iso_past: [drift("spray", { y0: 150, y1: 520 }), birds(20, 130, 5)],
+  isodo_past: [
+    glow(412, 220, 120, WARM, 0.5),
+    glow(1100, 220, 120, WARM, 0.5),
+    drip(637, 512, 0, 3.1),
+    drift("dust", { n: 8 }),
+  ],
+  sea_past: [glint(0, 1600, 380, 700, 20, { a: 0.6 })],
+  // 暮れ残り（海が干上がった先の時代）
+  port_dusk: [drift("ash")],
+  hill_dusk: [drift("ash")],
+  shrine_dusk: [drift("ash", { n: 14 })],
+  kane_dusk: [drift("ash", { n: 14 })],
+  // 2章から先
+  seto_now: [
+    glint(0, 1600, 590, 700, 12, { col: "220,255,250" }),
+    drip(700, 600, 0, 3.7),
+    drift("dust", { col: "220,255,250", n: 10 }),
+  ],
+  mio_now: [glint(560, 1600, 400, 505, 10, { a: 0.6 }), birds(20, 120, 3)],
+  mio_past: [glint(960, 1540, 200, 430, 9, { a: 0.5 }), birds(30, 150, 4)],
+  mio_sail: [glint(1040, 1280, 200, 470, 8, { a: 0.7 }), birds(20, 200, 5)],
+  dock_sail: [
+    glint(1130, 1600, 470, 556, 8),
+    glint(1200, 1500, 110, 230, 5, { a: 0.6 }),
+    birds(10, 110, 4),
+  ],
+  dock_under: [
+    drip(1050, 606, 400),
+    drip(1700, 604, 420, 4.4),
+    drift("dust", { col: "200,240,232", n: 10 }),
+  ],
+  shiro_now: [
+    glint(180, 1150, 474, 520, 8, { a: 0.6, col: "226,250,220" }),
+    glow(1555, 470, 90, WARM, 0.45),
+    birds(10, 90, 3),
+  ],
+  chika_now: [
+    rays(800, 0, 330, 0, 2),
+    drift("dust", { x0: 640, x1: 960, y0: 20, y1: 420, n: 10 }),
+  ],
+  saka_now: [glint(0, 400, 330, 440, 7, { a: 0.5 })],
+  saka_now_dan: [glint(0, 400, 330, 440, 7, { a: 0.5 })],
+  saka_past: [
+    glint(0, 250, 330, 420, 4, { a: 0.5 }),
+    glow(1275, 400, 120, RED, 0.5),
+    ember(1270, 410, 8, 190, 70),
+  ],
+  kako_now: [glint(120, 1380, 290, 470, 9, { a: 0.4 })],
+  kako_oya: [
+    glow(1125, 457, 190, RED, 0.5),
+    ember(1125, 450, 12, 220, 150),
+    glint(1010, 1110, 240, 262, 4, { col: "255,190,110" }),
+  ],
+  iwa_now: [birds(30, 130, 3)],
+  iwa_now_ok: [birds(30, 130, 3)],
+  iwa_sail: [birds(30, 130, 4)],
+  tou_now: [
+    glint(200, 1000, 200, 318, 9, { a: 0.6 }),
+    birds(20, 180, 4),
+    drift("pollen", { n: 8 }),
+  ],
+  tou_oya: [
+    stars(0, 440, 0, 150, 9),
+    glint(300, 400, 222, 268, 5, { col: "200,220,255" }),
+    ember(840, 440, 7, 230, 110),
+  ],
+  kare_now: [drift("snow", { n: 26 })],
+  kare_now_ok: [drift("snow", { n: 20 }), glow(475, 427, 60, WARM, 0.5)],
+  kare_kodai: [
+    glint(0, 980, 250, 312, 8),
+    glint(0, 1050, 520, 580, 8),
+    glint(1465, 1560, 330, 450, 9, { col: "255,244,190" }),
+    birds(30, 200, 5),
+  ],
+  hinowa: [glint(520, 1340, 325, 465, 14), birds(30, 220, 4)],
+  toki_now: [drift("snow", { n: 24 })],
+  toki_now_ok: [drift("snow", { n: 16 })],
+  toki_sail: [
+    glint(0, 450, 420, 540, 7, { col: "230,255,250" }),
+    glint(1100, 1600, 420, 540, 7, { col: "230,255,250" }),
+    drift("leaf", { n: 7 }),
+  ],
+  uro_now: [drift("snow", { x0: 0, x1: 560, y0: 60, y1: 620, n: 14 })],
+  uro_oya: [
+    glow(800, 520, 260, WARM, 0.4),
+    ember(800, 470, 10, 300, 70),
+    stars(150, 380, 180, 330, 5),
+  ],
+  uro_oya_ato: [stars(150, 380, 180, 330, 5)],
+  // 7章後半
+  chinto_now: [glint(0, 1600, 425, 515, 16, { a: 0.7 }), birds(60, 300, 4)],
+  shin_now: [
+    rays(130, 90, 560, 0.5, 3),
+    glint(200, 1000, 600, 700, 12, { col: "226,246,255" }),
+    drift("dust", {
+      x0: 40,
+      x1: 620,
+      y0: 100,
+      y1: 560,
+      n: 12,
+      col: "230,246,255",
+    }),
+  ],
+  nagisa_taiko: [
+    glint(0, 1600, 360, 440, 14),
+    glint(200, 1250, 470, 590, 7, { a: 0.5 }),
+    birds(60, 280, 4),
+  ],
+  nagisa_taiko_yoru: [
+    stars(0, 1250, 0, 320, 16),
+    glint(430, 545, 345, 450, 10, { col: "214,232,255" }),
+    glint(0, 1600, 360, 440, 6, { a: 0.4, col: "214,232,255" }),
+  ],
+  // 全体図と内海の図（画面にそのまま置く）
+  map_now: [
+    glint(540, 700, 0, 300, 8, { a: 0.6 }),
+    glint(560, 760, 410, 720, 9, { a: 0.6 }),
+  ],
+  map_past: [
+    glint(540, 700, 0, 300, 8, { a: 0.6 }),
+    glint(560, 760, 410, 720, 9, { a: 0.6 }),
+  ],
+  sea_map: [glint(330, 980, 180, 500, 22, { a: 0.6 })],
+};
+
+// ---- 重さの見張り。コマが落ちているあいだは、数を半分にする ----
+let last = 0;
+let slow = 0; // コマの間隔のならし（ミリ秒）
+let q = 1;
+function watch() {
+  const now = typeof performance !== "undefined" ? performance.now() : 0;
+  const d = now - last;
+  last = now;
+  if (d <= 0 || d > 200) return; // 画面を離れていたあいだは数えない
+  slow = slow ? slow * 0.97 + d * 0.03 : d;
+  if (q === 1 && slow > 30) q = 0.5;
+  else if (q < 1 && slow < 19) q = 1;
+}
+export function ambientLoad() {
+  return { ms: slow, q };
+}
+
+// ---- ぼかしの絵（最初に1回だけ作る） ----
+const sprites = {};
+function glowSprite(col) {
+  if (sprites[col]) return sprites[col];
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  gr.addColorStop(0, `rgba(${col},0.9)`);
+  gr.addColorStop(0.4, `rgba(${col},0.32)`);
+  gr.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return (sprites[col] = c);
+}
+function raySprite() {
+  if (sprites.ray) return sprites.ray;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext("2d");
+  const v = g.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, "rgba(255,255,255,0)");
+  v.addColorStop(0.16, "rgba(255,255,255,0.85)");
+  v.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = v;
+  g.fillRect(0, 0, 64, 256);
+  // 左右の縁をぼかす
+  g.globalCompositeOperation = "destination-in";
+  const h = g.createLinearGradient(0, 0, 64, 0);
+  h.addColorStop(0, "rgba(0,0,0,0)");
+  h.addColorStop(0.5, "rgba(0,0,0,1)");
+  h.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = h;
+  g.fillRect(0, 0, 64, 256);
+  return (sprites.ray = c);
+}
+
+// ---- それぞれの描き方 ----
+function drawGlint(ctx, e, cam, t, idx) {
+  const n = Math.ceil(e.n * q);
+  ctx.fillStyle = `rgb(${e.col || "255,255,255"})`;
+  const amp = e.a ?? 0.85;
+  for (let i = 0; i < n; i++) {
+    const s = idx * 17 + i;
+    const cyc = 1.6 + rnd(s, 1) * 2.6;
+    const tt = t + rnd(s, 2) * cyc;
+    const u = (tt % cyc) / cyc;
+    const gen = e.fixed ? 0 : Math.floor(tt / cyc) % 97;
+    const x = e.x0 + rnd(s, 3 + gen) * (e.x1 - e.x0) - cam;
+    if (x < -20 || x > W + 20) continue;
+    const ky = rnd(s, 5 + gen);
+    const y = e.y0 + ky * (e.y1 - e.y0);
+    const a = Math.sin(u * Math.PI);
+    ctx.globalAlpha = amp * a * a * (e.fixed ? 0.5 + 0.5 * rnd(s, 9) : 1);
+    if (e.fixed) ctx.fillRect(x, y, 2, 2);
+    else {
+      // 遠い水（上）は細く、近い水（下）は長く
+      const w = 5 + ky * Math.min(12, (e.y1 - e.y0) / 9);
+      ctx.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w), 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBirds(ctx, e, cam, t, idx, sceneW) {
+  const n = Math.ceil(e.n * q);
+  const span = sceneW * 0.5 + W + 240;
+  ctx.strokeStyle = e.col;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const s = idx * 31 + i;
+    // 3羽ずつ、ゆるい群れにする（向きと速さは群れでそろえる）
+    const g = idx * 31 + Math.floor(i / 3);
+    const dir = rnd(g, 1) < 0.5 ? -1 : 1;
+    const sp = 16 + rnd(g, 2) * 22;
+    const x = wrap(rnd(g, 3) * span + (i % 3) * 34 + dir * sp * t, span) - 120 - cam * 0.5;
+    if (x < -20 || x > W + 20) continue;
+    const y = e.y0 + rnd(g, 4) * (e.y1 - e.y0) + (i % 3) * 9 + Math.sin(t * 0.5 + s) * 6;
+    const size = 4 + rnd(s, 5) * 3;
+    // はばたきと、すべるような間を混ぜる
+    const beat = Math.sin(t * (5.5 + rnd(s, 6) * 2) + s);
+    const flap = Math.sin(t * 0.6 + s * 2) > 0.2 ? beat : 0.35;
+    ctx.moveTo(x - size, y - flap * size * 0.6);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + size, y - flap * size * 0.6);
+  }
+  ctx.stroke();
+}
+
+function drawDrift(ctx, e, cam, t, idx) {
+  const n = Math.ceil(e.n * q);
+  const area = e.x0 !== undefined;
+  const xs = area ? e.x1 - e.x0 : W + 80;
+  const y0 = e.y0 ?? 0;
+  const ys = (e.y1 ?? 700) - y0;
+  ctx.fillStyle = `rgb(${e.col})`;
+  for (let i = 0; i < n; i++) {
+    const s = idx * 53 + i;
+    const k = 0.6 + rnd(s, 1) * 0.8;
+    const sway = Math.sin(t * (0.5 + rnd(s, 2)) + s) * e.sway;
+    let x = wrap(
+      rnd(s, 3) * xs + e.vx * k * t + sway - (area ? 0 : cam * 1.15),
+      xs,
+    );
+    x = area ? e.x0 + x - cam : x - 40;
+    if (x < -10 || x > W + 10) continue;
+    const y = y0 + wrap(rnd(s, 4) * ys + e.vy * k * t, ys);
+    let a = e.a;
+    if (e.blink)
+      a *= 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * (0.6 + rnd(s, 5)) + s * 3));
+    // 決めた範囲の縁では、ふっと消える
+    if (area)
+      a *= Math.min(1, (x + cam - e.x0) / 60, (e.x0 + xs - x - cam) / 60);
+    a *= Math.min(1, (y - y0) / 40, (y0 + ys - y) / 40);
+    if (a <= 0.02) continue;
+    ctx.globalAlpha = a;
+    const size = e.size > 2 && rnd(s, 6) < 0.5 ? e.size - 1 : e.size;
+    ctx.fillRect(Math.round(x), Math.round(y), size, size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawEmber(ctx, e, cam, t, idx) {
+  const n = Math.ceil(e.n * q);
+  for (let i = 0; i < n; i++) {
+    const s = idx * 71 + i;
+    const cyc = 2.2 + rnd(s, 1) * 2.4;
+    const u = ((t + rnd(s, 2) * cyc) % cyc) / cyc;
+    const x =
+      e.x + (rnd(s, 3) - 0.5) * e.sp + Math.sin(u * 7 + s) * 10 + u * 24 - cam;
+    if (x < -10 || x > W + 10) continue;
+    const y = e.y - u * e.h * (0.6 + rnd(s, 4) * 0.4);
+    ctx.globalAlpha = (1 - u) * 0.9;
+    ctx.fillStyle = u < 0.4 ? "#ffd27a" : "#ff8a3c";
+    ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGlow(ctx, e, cam, t, idx) {
+  const x = e.x - cam;
+  if (x < -e.r || x > W + e.r) return;
+  // 火のゆらぎ：速さのちがう波を重ねる
+  const f =
+    0.78 + 0.12 * Math.sin(t * 9.1 + idx) + 0.1 * Math.sin(t * 14.3 + idx * 2);
+  const r = e.r * (0.96 + 0.05 * Math.sin(t * 6.3 + idx));
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = e.a * f;
+  ctx.drawImage(glowSprite(e.col), x - r, e.y - r, r * 2, r * 2);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function drawRays(ctx, e, cam, t, idx) {
+  const x = e.x - cam;
+  if (x < -e.len || x > W + e.len) return;
+  const im = raySprite();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < e.n; i++) {
+    const a = 0.1 + 0.07 * Math.sin(t * (0.35 + i * 0.13) + i * 2.1 + idx);
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.save();
+    ctx.translate(x + (i - (e.n - 1) / 2) * 46, e.y);
+    ctx.rotate(-e.ang + (i - 1) * 0.07 + 0.02 * Math.sin(t * 0.2 + i));
+    ctx.drawImage(im, -45, 0, 90 + i * 22, e.len);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function drawDrip(ctx, e, cam, t, idx) {
+  const x = e.x - cam;
+  if (x < -40 || x > W + 40) return;
+  const u = (t + rnd(idx, 1) * e.per) % e.per;
+  const fall = Math.sqrt((2 * (e.y1 - e.y0)) / 1500); // 落ちきるまでの秒
+  if (u < fall) {
+    const y = e.y0 + 750 * u * u;
+    ctx.fillStyle = "rgba(214,240,246,0.8)";
+    ctx.fillRect(Math.round(x), Math.round(y - 7), 2, 7);
+  } else if (u < fall + 0.8) {
+    const k = (u - fall) / 0.8;
+    ctx.strokeStyle = `rgba(214,240,246,${0.6 * (1 - k)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, e.y1, 4 + k * 20, 1.5 + k * 4.5, 0, 0, TAU);
+    ctx.stroke();
+  }
+}
+
+const DRAW = {
+  glint: drawGlint,
+  birds: drawBirds,
+  drift: drawDrift,
+  ember: drawEmber,
+  glow: drawGlow,
+  rays: drawRays,
+  drip: drawDrip,
+};
+
+// name は絵の名前から「bg_」を除いたもの。front=false は人の奥、true は人の手前
+export function drawAmbient(ctx, name, cam, t, front = false, sceneW = W) {
+  const list = AMB[name];
+  if (!list) return;
+  if (!front) watch();
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!!e.front !== front) continue;
+    DRAW[e.k](ctx, e, cam, t, i, sceneW);
+  }
+}
+export const AMBIENT_NAMES = Object.keys(AMB);

@@ -3,6 +3,7 @@ import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits } from "./scene.js";
 import { drawArt, drawBg, ART } from "./art.js";
+import { drawAmbient } from "./ambient.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
@@ -178,8 +179,10 @@ export function person(ctx, x, y, color, t, moving, scale = 1) {
 export function drawMap(ctx, s, era, t, actors, roamers = []) {
   const p = PAL[era];
   const im = ART[era === "now" && s.flags.pile ? "bg_map_now_pile" : "bg_map_" + era];
-  if (im) ctx.drawImage(im, 0, 0, W, H);
-  else {
+  if (im) {
+    ctx.drawImage(im, 0, 0, W, H);
+    if (era === "now" || era === "past") drawAmbient(ctx, "map_" + era, 0, t);
+  } else {
     // 絵がまだ読めていないあいだの仮の形
     ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
     ctx.fillRect(0, 0, W, H);
@@ -554,7 +557,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
   const alt = (scene.bgAlt || []).find((v) => test(v.when, s.flags));
-  const painted = drawBg(ctx, "bg_" + (alt ? alt.name : scene.id), cam, scene.width);
+  const bgName = alt ? alt.name : scene.id;
+  const painted = drawBg(ctx, "bg_" + bgName, cam, scene.width);
+  const foggy = scene.fog && test(scene.fog, s.flags);
+  // 絵の上の小さな動き（水のきらめき・鳥・灯）。霧の日は出さない
+  if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, false, scene.width);
   if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;
@@ -672,7 +679,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
     });
   }
-  if (scene.fog && test(scene.fog, s.flags)) fog(ctx, t);
+  // 人より手前を漂うもの（ちり・雪・灰）
+  if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, true, scene.width);
+  if (foggy) fog(ctx, t);
   for (const m of marks) m();
 }
 // 霧。絵の上に白いもやを重ね、帯を横へ流す。足もとは少し見える
