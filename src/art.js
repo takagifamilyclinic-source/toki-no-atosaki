@@ -1,6 +1,27 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 export const HAVE = [
+  "pc_nagi",
+  "st_nagi",
+  "at_nagi",
+  "pc_sayo",
+  "st_sayo",
+  "at_sayo",
+  "pc_hayase",
+  "st_hayase",
+  "at_hayase",
+  "pc_ganji",
+  "st_ganji",
+  "at_ganji",
+  "pc_migiwa",
+  "st_migiwa",
+  "at_migiwa",
+  "pc_tsugumi",
+  "st_tsugumi",
+  "at_tsugumi",
+  "pc_homura",
+  "st_homura",
+  "at_homura",
   "bg_chinto_now",
   "bg_shin_now",
   "bg_nagisa_taiko",
@@ -191,7 +212,7 @@ export function loadArt() {
     im.src =
       "./assets/" +
       name +
-      (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".png");
+      (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at)_/.test(name) ? ".webp" : ".png");
   }
 }
 
@@ -229,11 +250,36 @@ export function drawFull(ctx, name, t = 0) {
   return true;
 }
 
-// 足もと (x, footY) に、高さ h で描く。描けたら true
-export function drawArt(ctx, name, x, footY, h, flip = false) {
+// 絵の形のまま白く光らせる（当たったとき）。白い型は最初の1回だけ作って取っておく
+const WHITE = {};
+export function drawWhite(ctx, name, x, footY, h, alpha) {
+  const im = ART[name];
+  if (!im || typeof document === "undefined") return false;
+  let c = WHITE[name];
+  if (!c) {
+    c = WHITE[name] = document.createElement("canvas");
+    c.width = im.width;
+    c.height = im.height;
+    const g = c.getContext("2d");
+    g.drawImage(im, 0, 0);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+  }
+  const w = (h * im.width) / im.height;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(c, x - w / 2, footY - h, w, h);
+  ctx.restore();
+  return true;
+}
+
+// 足もと (x, footY) に、高さ h で描く。描けたら true。puff＝息づかい（足もとを留めて、縦に少し伸ばす割合）
+export function drawArt(ctx, name, x, footY, h, flip = false, puff = 0) {
   const im = ART[name];
   if (!im) return false;
   const w = (h * im.width) / im.height;
+  h *= 1 + puff;
   if (flip) {
     ctx.save();
     ctx.translate(x, 0);

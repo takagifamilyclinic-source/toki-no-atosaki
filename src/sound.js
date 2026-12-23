@@ -260,6 +260,9 @@ const SFX = {
     tone(master, 110, t, 0.5, "square", 0.16, 0.4);
     tone(master, 1320, t + 0.02, 0.35, "triangle", 0.12);
   },
+  bell: (t) => {
+    [880, 1318, 1764].forEach((f, i) => tone(master, f, t, 1.1 - i * 0.25, "sine", 0.13 - i * 0.03));
+  },
   heal: (t) =>
     [523, 659, 784].forEach((f, i) =>
       tone(master, f, t + i * 0.07, 0.3, "sine", 0.16),

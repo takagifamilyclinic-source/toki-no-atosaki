@@ -2602,3 +2602,140 @@ t("7章後半: 沈塔→糸→刻みを読むまで1万年前へ渡れない→�
   assert.equal(B.trioInfo(["nagi", "sayo", "migiwa"], s.items).name, "追い風");
   assert.equal(B.trioInfo(["nagi", "sayo", "hayase"], {}).name, "海鳴り");
 });
+
+// ---- 人物のコマと、合体技の連携 ----
+t("人物のコマ: 7人の歩き・待ち・攻撃がそろい、絵の大きさが表と合う。どの時刻でもコマ番号が絵の中に収まる", async () => {
+  const fs = await import("node:fs");
+  const { HAVE } = await import("../src/art.js");
+  const { SHEETS } = await import("../src/data/sheets.js");
+  const M = await import("../src/motion.js");
+  const count = { pc: 18, st: 8, at: 10 };
+  for (const id of Object.keys(HEROES))
+    for (const [k, n] of Object.entries(count)) {
+      const name = `${k}_${id}`;
+      const m = SHEETS[name];
+      assert.ok(m, name + " が表に無い");
+      assert.ok(HAVE.includes(name), name + " を読みこんでいない");
+      const b = fs.readFileSync(new URL(`../assets/${name}.webp`, import.meta.url));
+      const vp8x = b.toString("latin1", 12, 16) === "VP8X";
+      const w = vp8x ? b.readUIntLE(24, 3) + 1 : (b.readUInt32LE(21) & 0x3fff) + 1;
+      const h = vp8x ? b.readUIntLE(27, 3) + 1 : ((b.readUInt32LE(21) >> 14) & 0x3fff) + 1;
+      assert.equal(w, m.cols * m.cw, name + " の幅");
+      assert.ok((h / m.ch) * m.cols >= n, `${name} のコマが足りない（高さ ${h}）`);
+    }
+  for (let u = 0; u < 20; u += 0.037) {
+    const i = M.idleCel("nagi", u);
+    assert.ok(i >= 8 && i <= 17);
+    const w = M.walkCel("test", u * 100, 600, true, u);
+    assert.ok(w >= 0 && w <= 7);
+  }
+  for (let ms = 0; ms < 1200; ms += 7) {
+    const c = M.blowCel(ms, 300);
+    assert.ok(c >= 0 && c <= 9);
+  }
+});
+
+t("合体技の連携: 顔ぶれが順に打ち、最後に決まる。踏みこんだ人は必ず元の場所へ戻る", async () => {
+  const L = await import("../src/linkfx.js");
+  for (const ids of [["nagi", "sayo"], ["sayo", "tsugumi"], ["ganji", "migiwa", "homura"]])
+    for (const aim of [{ x: 700, y: 480 }, null]) {
+      const st = { t: 0, ...L.linkPlan(ids, aim) };
+      assert.deepEqual(st.runs.map((r) => r.id), ids);
+      st.runs.forEach((r, k) => k && assert.ok(r.hit > st.runs[k - 1].hit));
+      assert.ok(st.at > st.runs.at(-1).hit && st.dur > st.at && st.dur < 3000, "長さ " + st.dur);
+      for (const r of st.runs) {
+        assert.equal(r.tx === null, !aim || L.SHOOT.has(r.id));
+        for (st.t = 0; st.t <= st.dur; st.t += 5) {
+          const c = L.runCel(r, st);
+          assert.ok(c >= -1 && c <= 9 && Number.isInteger(c));
+          const q = L.runRate(r, st);
+          assert.ok(q >= 0 && q <= 1);
+        }
+        st.t = st.dur;
+        assert.equal(L.runRate(r, st), 0, r.id + " が戻っていない");
+      }
+    }
+});
+
+t("合体技の演出: 2人技も3人技も最後まで流れて次の番が来る。押すと早く終わり、傷の量は変わらない", async () => {
+  const { createSession } = await import("../src/battleui.js");
+  const play = (type, fast) => {
+    const s = newState();
+    for (const id of ["nagi", "sayo", "hayase"]) s.heroes[id] = newHero(id);
+    s.party = s.team = ["nagi", "sayo", "hayase"];
+    const rnd = Math.random;
+    Math.random = () => 0.5;
+    try {
+      const ses = createSession(s, "scouts");
+      const b = ses.battle;
+      for (const f of b.foes) { f.maxHp *= 40; f.hp = f.maxHp; f.gauge = -1e9; }
+      const press = (f) => { const k = ses.buttons().find(f); assert.ok(k, type + " のボタンが無い"); ses.tap(k.x + 5, k.y + 5); };
+      for (let i = 0; i < 600 && !(b.active && ses.buttons().length); i++) ses.update(16);
+      for (const h of b.heroes) h.gauge = 100;
+      if (type === "trio") b.tide = 100;
+      press((k) => k.go === "link");
+      press((k) => k.cmd && k.cmd.type === type);
+      if (ses.pick && ses.pick.side === "foe") ses.tap(ses.foePos(0).x, ses.foePos(0).y - 50);
+      assert.equal(ses.buttons().length, 0, "演出のあいだは選べない");
+      if (fast) ses.tap(640, 200);
+      let ms = 0;
+      while (!(b.active && ses.buttons().length) && ms < 12000) { ses.update(16); ms += 16; }
+      assert.ok(ms < 12000, type + " のあと、番が来ない");
+      return { ms, hp: b.foes.map((f) => f.maxHp - f.hp) };
+    } finally {
+      Math.random = rnd;
+    }
+  };
+  for (const type of ["duo", "trio"]) {
+    const a = play(type, false);
+    const q = play(type, true);
+    assert.ok(a.hp.some((n) => n > 0), type + " が当たっていない");
+    assert.deepEqual(q.hp, a.hp);
+    assert.ok(q.ms <= a.ms, `${type} 早送り ${q.ms} / ふつう ${a.ms}`);
+  }
+});
+
+t("合体技で倒した敵: 当たる瞬間までは画面に立っていて、当たったあとに消える。計算の結果は変わらない", async () => {
+  const { createSession } = await import("../src/battleui.js");
+  for (const [team, hp] of [[["nagi", "sayo", "hayase"], 1], [["sayo", "tsugumi", "nagi"], 9999]]) {
+  const s = newState();
+  for (const id of team) s.heroes[id] = newHero(id);
+  s.party = s.team = team;
+  const ses = createSession(s, "scouts");
+  const b = ses.battle;
+  for (const f of b.foes) { f.maxHp = Math.max(f.maxHp, hp); f.hp = hp; f.gauge = -1e9; }
+  const press = (f) => { const k = ses.buttons().find(f); ses.tap(k.x + 5, k.y + 5); };
+  for (let i = 0; i < 600 && !(b.active && ses.buttons().length); i++) ses.update(16);
+  for (const h of b.heroes) h.gauge = 100;
+  // 名前を書いた敵の数を、画面に出ている敵の数とみなす
+  const seen = (word = b.foes[0].name) => {
+    const words = [];
+    const grad = { addColorStop() {} };
+    const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === "fillText" ? (w) => words.push(w) : k === "measureText" ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => grad : () => {}), set: (o, k, v) => ((o[k] = v), true) });
+    ses.draw(ctx, 0);
+    return words.filter((w) => w === word).length;
+  };
+  assert.equal(seen(), 3);
+  press((k) => k.go === "link");
+  press((k) => k.cmd && k.cmd.type === "duo");
+  if (ses.pick && ses.pick.side === "foe") ses.tap(ses.foePos(0).x, ses.foePos(0).y - 50);
+  if (hp > 1) {
+    // 夕映え：敵を遅らせる。「遅れ」の札も、決まる瞬間まで出ない
+    ses.update(16);
+    assert.ok(b.foes.every((f) => f.slowT > 0));
+    assert.equal(seen("遅れ"), 0, "決まる前に札が出ている");
+    assert.ok(b.foes.every((f) => f.slowT > 0), "描いたあと、遅れが消えている");
+    for (let i = 0; i < 110; i++) ses.update(16);
+    assert.equal(seen("遅れ"), 3);
+    continue;
+  }
+  assert.equal(b.result, "win");
+  ses.update(16);
+  assert.equal(seen(), 3, "打つ前に消えている");
+  assert.equal(b.result, "win", "描いたあと、結果が戻っていない");
+  assert.ok(b.heroes.every((h) => Number.isFinite(h.gauge)), "描いたあと、ゲージが壊れている");
+  assert.ok(b.foes.every((f) => f.hp <= 0));
+  for (let i = 0; i < 150; i++) ses.update(16);
+  assert.equal(seen(), 0, "当たったのに残っている");
+  }
+});

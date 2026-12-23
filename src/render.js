@@ -64,11 +64,12 @@ const NPC_ART = {
   foe_kogashira: "foe_kogashira",
 };
 import { FIELD_H } from "./roam.js";
+import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 230, 566, 560], shimabune: ["obj_fune", 110] };
+const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -278,7 +279,8 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
       ctx.ellipse(a.x, a.y + 2, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       const bob = a.moving ? Math.abs(Math.sin(t * 11 + a.x * 0.05)) * 3 : 0;
-      if (!a.id || !drawArt(ctx, "walk_" + a.id, a.x, a.y + 4 - bob, a.id === "tsugumi" ? 46 : 58, a.dir < 0)) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
+      const mh = a.id === "tsugumi" ? 46 : 58;
+      if (!a.id || !(drawCel(ctx, "pc_" + a.id, walkCel(a.id, a.x, a.y, a.moving, t, 58), a.x, a.y + 4, mh, a.dir < 0) || drawArt(ctx, "walk_" + a.id, a.x, a.y + 4 - bob, mh, a.dir < 0))) person(ctx, a.x, a.y, a.color, t, a.moving, 0.42);
     }
   }
 }
@@ -544,6 +546,14 @@ function prop(ctx, pr, p, cam, era, t) {
 
 // 進む向きの先を広く見せるための、画面のずらし（main が毎コマ決める）
 let lead = 0;
+// 足もとの影（立っている所が分かる）
+function footShade(ctx, x, y, h) {
+  ctx.fillStyle = "rgba(12,14,30,0.26)";
+  ctx.beginPath();
+  ctx.ellipse(x, y, h * 0.27, h * 0.065, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function setLead(v) {
   lead = v;
 }
@@ -617,7 +627,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   for (const d of drawables) {
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
-      if (!d.a.id || !drawArt(ctx, "walk_" + d.a.id, d.a.x - cam, d.a.y + 8 - bob, d.a.id === "tsugumi" ? 102 : 128, d.a.dir < 0))
+      const id = d.a.id;
+      const ah = id === "tsugumi" ? 102 : 128;
+      const ax = d.a.x - cam;
+      if (id) footShade(ctx, ax, d.a.y + 6, ah);
+      if (!id || !(drawCel(ctx, "pc_" + id, walkCel(id, d.a.x, d.a.y, d.a.moving, t), ax, d.a.y + 8, ah, d.a.dir < 0) || drawArt(ctx, "walk_" + id, ax, d.a.y + 8 - bob, ah, d.a.dir < 0)))
         person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
       continue;
     }
@@ -626,7 +640,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const x = r.x - cam;
       const h = FIELD_H[r.foe] || 100;
       const hop = Math.abs(Math.sin(t * 7 + r.home)) * 4;
-      if (!drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0)) blob(ctx, x, r.y, h, t);
+      footShade(ctx, x, r.y + 4, h);
+      if (!drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0, breath(t, r.home, 0.03))) blob(ctx, x, r.y, h, t);
       if (Math.abs(r.x - playerX) < 420) roamTag(ctx, r, x, r.y - h - 8);
       continue;
     }
@@ -639,10 +654,13 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
-        drawArt(ctx, art, x - 46, foot - 4, 84, flip);
-        drawArt(ctx, art, x + 44, foot - 2, 102, flip);
+        drawArt(ctx, art, x - 46, foot - 4, 84, flip, breath(t, 1));
+        drawArt(ctx, art, x + 44, foot - 2, 102, flip, breath(t, 2));
       }
-      if (!art || !drawArt(ctx, art, x, foot, big, flip)) person(ctx, x, foot - 8, o.color, t, false);
+      footShade(ctx, x, foot - 2, Math.min(big, 200));
+      // 仲間になる人は、町に立っているときも同じコマで動く
+      const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
+      if (!art || !((pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (THING_ART[o.id]) {
       // [絵, 高さ, 足もとの高さ, ここより下は描かない（岸壁の向こうに泊まる船）]

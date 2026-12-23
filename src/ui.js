@@ -11,7 +11,12 @@ export function hitWatch(px, py) {
 
 // 月盤の一覧の、押せる行（コントローラで選ぶときに使う）
 export function menuRects() {
-  return ERAS.map((e, i) => ({ x: MENU.x, y: MENU.y + i * MENU.row, w: MENU.w, h: MENU.row - 10 }));
+  return ERAS.map((e, i) => ({
+    x: MENU.x,
+    y: MENU.y + i * MENU.row,
+    w: MENU.w,
+    h: MENU.row - 10,
+  }));
 }
 
 export function hitMenu(px, py) {
@@ -28,11 +33,26 @@ export function hitMenu(px, py) {
   return null;
 }
 
+// 行の頭に置かない字。1字ならはみ出させ、入らなければ前の1字を連れて次の行へ下ろす
+const NO_HEAD = "。、」』）！？…";
 function wrap(ctx, text, maxW) {
   const lines = [];
   let line = "";
   for (const ch of text) {
     if (ctx.measureText(line + ch).width > maxW && line) {
+      if (NO_HEAD.includes(ch)) {
+        if (ctx.measureText(line + ch).width <= maxW + 34) {
+          line += ch;
+          continue;
+        }
+        const cs = [...line];
+        if (cs.length > 1) {
+          const tail = cs.pop();
+          lines.push(cs.join(""));
+          line = tail + ch;
+          continue;
+        }
+      }
       lines.push(line);
       line = ch;
     } else line += ch;
@@ -86,7 +106,38 @@ export function drawMenu(ctx, s) {
 }
 
 // 話し手の色（名札の帯）
-const WHO_COLOR = { てびき: "#e8c56a", ホムラ: "#d08a3a", 灰をかく子: "#d08a3a", ウルイ: "#a08a6a", そりを引く女: "#a08a6a", オモリ: "#7a8a9a", 錘を持った年寄り: "#7a8a9a", 都の人: "#b0a890", ミギワ: "#b8902a", ツグミ: "#b0707e", ハカリ: "#5a6a8a", 島の長: "#8a6a4a", 石工の頭: "#7a7a7a", 弓師: "#6a5a3a", ナズナ: "#a06a5a", 若い母親: "#a06a5a", ナズナの子: "#c08a60", タガネ: "#8a7a5a", 若い石工: "#8a7a5a", 塔の棟梁: "#a05a2a", スミ: "#4a4a6a", 墨を持った娘: "#4a4a6a", カジカ: "#8a3b34", 鯱党の頭目: "#6a3b5a", ナギ: "#2f6fd0", サヨ: "#e0603a", ハヤセ: "#3f8a4f", ガンジ: "#7d8590", トウマ: "#3d5a80", セリ: "#a8587a" };
+const WHO_COLOR = {
+  てびき: "#e8c56a",
+  ホムラ: "#d08a3a",
+  灰をかく子: "#d08a3a",
+  ウルイ: "#a08a6a",
+  そりを引く女: "#a08a6a",
+  オモリ: "#7a8a9a",
+  錘を持った年寄り: "#7a8a9a",
+  都の人: "#b0a890",
+  ミギワ: "#b8902a",
+  ツグミ: "#b0707e",
+  ハカリ: "#5a6a8a",
+  島の長: "#8a6a4a",
+  石工の頭: "#7a7a7a",
+  弓師: "#6a5a3a",
+  ナズナ: "#a06a5a",
+  若い母親: "#a06a5a",
+  ナズナの子: "#c08a60",
+  タガネ: "#8a7a5a",
+  若い石工: "#8a7a5a",
+  塔の棟梁: "#a05a2a",
+  スミ: "#4a4a6a",
+  墨を持った娘: "#4a4a6a",
+  カジカ: "#8a3b34",
+  鯱党の頭目: "#6a3b5a",
+  ナギ: "#2f6fd0",
+  サヨ: "#e0603a",
+  ハヤセ: "#3f8a4f",
+  ガンジ: "#7d8590",
+  トウマ: "#3d5a80",
+  セリ: "#a8587a",
+};
 
 export function drawSay(ctx, view, t) {
   const x = 70;
@@ -145,7 +196,11 @@ export function drawSay(ctx, view, t) {
   for (const line of lines) {
     if (left <= 0) break;
     const chars = [...line];
-    ctx.fillText(left >= chars.length ? line : chars.slice(0, left).join(""), x + 48, ty);
+    ctx.fillText(
+      left >= chars.length ? line : chars.slice(0, left).join(""),
+      x + 48,
+      ty,
+    );
     left -= chars.length;
     ty += lh;
   }
@@ -299,7 +354,11 @@ export function drawTitle(ctx, t, canContinue, version, confirmFresh, art) {
   for (const key of ["cont", "fresh"]) {
     if (key === "cont" && !canContinue) continue;
     const b = TITLE_BTN[key];
-    const label = confirmFresh ? (key === "cont" ? "はい、はじめから" : "やめる") : b.label;
+    const label = confirmFresh
+      ? key === "cont"
+        ? "はい、はじめから"
+        : "やめる"
+      : b.label;
     ctx.fillStyle = "rgba(16,22,34,0.8)";
     ctx.beginPath();
     ctx.roundRect(b.x, b.y, b.w, b.h, 18);

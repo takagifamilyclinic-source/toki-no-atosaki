@@ -9,6 +9,10 @@ import { CH5_EVENTS } from "../src/data/ch5.js";
 import { CH6_EVENTS } from "../src/data/ch6.js";
 import { FINALE_EVENTS } from "../src/data/finale.js";
 import { SIDE_EVENTS } from "../src/data/side.js";
+import { CH7_EVENTS } from "../src/data/ch7.js";
+import { CH7B_EVENTS } from "../src/data/ch7b.js";
+import { KOKORO_EVENTS } from "../src/data/kokoro.js";
+import { TSUTSUMI_EVENTS } from "../src/data/tsutsumi.js";
 
 const out = process.argv[2] || ".";
 const cond = (c) => (typeof c === "string" ? c : JSON.stringify(c));
@@ -41,7 +45,7 @@ function dump(name, evs) {
   writeFileSync(out + "/" + name + ".txt", L.join("\n"), "utf8");
   console.log(name, L.length);
 }
-const known = new Set([CH1_EVENTS, CH2_EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS, FINALE_EVENTS, SIDE_EVENTS].flatMap((e) => Object.keys(e)));
+const known = new Set([CH1_EVENTS, CH2_EVENTS, CH3_EVENTS, CH4_EVENTS, CH5_EVENTS, CH6_EVENTS, FINALE_EVENTS, SIDE_EVENTS, CH7_EVENTS, CH7B_EVENTS, KOKORO_EVENTS, TSUTSUMI_EVENTS].flatMap((e) => Object.keys(e)));
 const base = Object.fromEntries(Object.entries(EVENTS).filter(([k]) => !known.has(k)));
 dump("s0_jo", { ...base, book5: book(false), book4: book(true) });
 dump("s1", Object.fromEntries(Object.keys(CH1_EVENTS).map((k) => [k, EVENTS[k]])));
@@ -52,6 +56,9 @@ dump("s5", CH5_EVENTS);
 dump("s6", CH6_EVENTS);
 dump("s7_fin", FINALE_EVENTS);
 dump("s8_side", SIDE_EVENTS);
+dump("s7a", CH7_EVENTS);
+dump("s7b", CH7B_EVENTS);
+dump("s9_tsutsumi", TSUTSUMI_EVENTS);
 // 心残り：新しい出来事と、心残りが足された既存の出来事（足された分も含めて全部出る）
 const KOKORO_KEYS = ["n_kiri", "n_board", "guard", "kid", "n_hiwa", "fisher", "tg_ko", "ido", "u_dusk", "u_hiwa", "tg_nazuna", "mk_daiku", "k_toumoku", "s_aratame", "i_tagane", "i_sumi", "futa_shrine", "tz_tana", "tz_hako", "m_pilot", "s_ninai"];
 dump("s9_kokoro", Object.fromEntries(KOKORO_KEYS.map((k) => [k, EVENTS[k]])));

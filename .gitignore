@@ -3,3 +3,4 @@ node_modules/
 .superpowers/
 .playwright-mcp/
 art-raw/
+__pycache__/

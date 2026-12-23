@@ -19,7 +19,9 @@ import {
 import { BATTLES } from "./battle.js";
 import { MONEY, TECHS } from "./data/rpg.js";
 import { person, CHARA } from "./render.js";
-import { drawArt } from "./art.js";
+import { drawArt, drawWhite } from "./art.js";
+import { drawCel, blowCel, breath } from "./motion.js";
+import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.js";
 import { W, H } from "./data/world.js";
 
 const heroPos = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
@@ -109,6 +111,7 @@ export function createSession(s, battleId, canLeave = false) {
   let actor = null; // いま動いた人（演出の出どころ）
   // 打つ前の間（踏みこみ・合体技の割りこみ）。at で数字と当たりの演出を出す
   let stage = null;
+  let held = null; // 技が当たるまで画面に出しておく、打つ前の様子
   let lunge = null; // 打ってきた相手の、短い踏みこみ { j, t }
   const ses = {
     done: null,
@@ -220,8 +223,11 @@ export function createSession(s, battleId, canLeave = false) {
     const from = actor
       ? heroPos(b.heroes.findIndex((h) => h.id === actor))
       : null;
-    // 画面ぜんたいの演出は1回だけ
-    if (
+    // 画面ぜんたいの演出は1回だけ（合体技は、一人ずつの演出を重ねてあるので出さない）
+    const linked = stage && stage.type === "link";
+    if (linked) {
+      // 出さない
+    } else if (
       kind === "wave" ||
       kind === "trio" ||
       kind === "quake" ||
@@ -288,6 +294,12 @@ export function createSession(s, battleId, canLeave = false) {
     lock = 560;
   }
 
+  // 相手の体のすぐ前まで、どれだけ離れて立つか
+  function reachOf(j) {
+    const f = b.foes[j];
+    return (ART_H[f.art || f.key] || (f.big ? 230 : 150)) * 0.38 + 60;
+  }
+
   // 近くで打つ人は、相手の前まで踏みこむ。合体技は、打つ前に割りこみの絵を出す
   function setStage(cmd) {
     const named = b.events.find((e) => e.kind === "name");
@@ -301,11 +313,18 @@ export function createSession(s, battleId, canLeave = false) {
       const ids = trio ? b.heroes.map((h) => h.id) : [actor, cmd.partner];
       let cx = 960;
       let cy = 400;
+      let aim = null;
       if (hits.length) {
         cx = hits.reduce((n, e) => n + foePos(e.index).x, 0) / hits.length;
         cy = hits.reduce((n, e) => n + foePos(e.index).y, 0) / hits.length - 60;
+        const near = hits.reduce((a, e) => (foePos(e.index).x < foePos(a.index).x ? e : a));
+        aim = { x: foePos(near.index).x - reachOf(near.index), y: foePos(near.index).y };
+      } else {
+        cx = ids.reduce((n, id) => n + heroPos(b.heroes.findIndex((h) => h.id === id)).x, 0) / ids.length;
+        cy = 400;
       }
-      stage = { type: "link", trio, ids, name: named ? named.text : "", t: 0, at: 900, dur: 1250, cx, cy };
+      // 帯のあと、顔ぶれが順に打ちこみ、最後に全員で決める（数字が出るのは最後の一打）
+      stage = { type: "link", trio, ids, name: named ? named.text : "", t: 0, ...linkPlan(ids, aim), cx, cy, foes: [...new Set(hits.map((e) => e.index))] };
       lock = stage.dur;
       sfx("link");
       return true;
@@ -314,13 +333,18 @@ export function createSession(s, battleId, canLeave = false) {
       cmd.type === "attack"
         ? (PLAIN[actor] || "slash") !== "arrow"
         : kind === "slash2" || kind === "smash" || kind === "smash2";
-    if (ai < 0 || !hits.length || !melee) return false;
+    if (ai < 0 || !hits.length) return false;
+    if (!melee) {
+      // 弓・鐘・大きなわざ：その場で構えてから放つ
+      stage = { type: "act", i: ai, t: 0, at: 300, dur: 640 };
+      lock = stage.dur;
+      if (named) banner = { text: named.text, t: 1100 };
+      return true;
+    }
     // いちばん手前の相手の、すぐ前まで
     const near = hits.reduce((a, e) => (foePos(e.index).x < foePos(a.index).x ? e : a));
-    const f = b.foes[near.index];
-    const artH = ART_H[f.art || f.key] || (f.big ? 230 : 150);
     const p = foePos(near.index);
-    stage = { type: "dash", i: ai, tx: p.x - (artH * 0.38 + 60), ty: p.y, t: 0, at: 190, dur: 590 };
+    stage = { type: "dash", i: ai, tx: p.x - reachOf(near.index), ty: p.y, t: 0, at: 300, dur: 760 };
     lock = stage.dur;
     if (named) banner = { text: named.text, t: 1100 };
     return true;
@@ -328,22 +352,57 @@ export function createSession(s, battleId, canLeave = false) {
 
   // 踏みこんでいる人の、いまのずれ
   function dashOff(i) {
-    if (!stage || stage.type !== "dash" || stage.i !== i) return null;
+    if (!stage) return null;
     const p = heroPos(i);
+    if (stage.type === "link") {
+      const run = stage.runs.find((r) => r.id === b.heroes[i].id);
+      if (!run || run.tx === null) return null;
+      const q = runRate(run, stage);
+      return { x: (run.tx - p.x) * q, y: (run.ty - p.y) * q - Math.sin(q * Math.PI) * 46 };
+    }
+    if (stage.type !== "dash" || stage.i !== i) return null;
     const t = stage.t;
     let q;
-    if (t < stage.at) q = 1 - (1 - t / stage.at) ** 2;
-    else if (t < stage.at + 160) q = 1;
-    else q = Math.max(0, 1 - (t - stage.at - 160) / 220);
+    if (t < stage.at) q = 1 - (1 - Math.min(1, t / (stage.at * 0.72))) ** 2;
+    else if (t < stage.at + 200) q = 1;
+    else q = Math.max(0, 1 - (t - stage.at - 200) / 250);
     return { x: (stage.tx - p.x) * q, y: (stage.ty - p.y) * q - Math.sin(q * Math.PI) * 20 };
+  }
+
+  // いま出すコマ：打っている人は攻撃、ほかは息をして待つ
+  function drawHero(ctx, h, i, x, y, t) {
+    const high = HERO_H[h.id] || 172;
+    let c = -1;
+    if (stage && stage.type === "link") {
+      const run = stage.runs.find((r) => r.id === h.id);
+      if (run) c = runCel(run, stage);
+    } else if (stage && stage.i === i) c = blowCel(stage.t, stage.at);
+    if (c >= 0 && drawCel(ctx, "at_" + h.id, c, x, y, high)) return;
+    if (drawCel(ctx, "st_" + h.id, h.hp > 0 ? Math.floor(t * 6 + i * 3) % 8 : 0, x, y, high)) return;
+    if (!drawArt(ctx, "hero_" + h.id, x, y, high)) person(ctx, x, y - 10, CHARA[h.id] || "#888", t, false, 1);
+  }
+
+  // 数字の計算は技を選んだ時に済んでいる。画面では、当たる瞬間まで打つ前の様子で描く
+  // （そうしないと、打つ前に敵が消えたり、体力の棒や「止め」の札が先に変わったりする）
+  const lookNow = () => ({ foes: b.foes.map((f) => ({ ...f })), heroes: b.heroes.map((h) => ({ ...h, gauge: null })), tide: b.tide, result: b.result });
+  const lookSet = (o, v) => {
+    for (const k of Object.keys(o)) if (!(k in v)) delete o[k]; // 打つ前には無かった印（遅れ・止め）も外す
+    Object.assign(o, v);
+  };
+  function lookPut(v) {
+    v.foes.forEach((f, i) => lookSet(b.foes[i], f));
+    v.heroes.forEach((h, i) => lookSet(b.heroes[i], { ...h, gauge: b.heroes[i].gauge })); // ゲージだけは、選んだ時に空になる
+    b.tide = v.tide;
+    b.result = v.result;
   }
 
   function strike() {
     const st = stage;
+    held = null;
     drain();
-    if (st.type === "dash") lock = Math.max(lock, st.dur - st.at);
+    if (st.type !== "link") lock = Math.max(lock, st.dur - st.at);
     else {
-      spawn("linkhit", st.cx, st.cy, { dur: 1000, trio: st.trio });
+      spawn("linkhit", st.cx, st.cy, { dur: 1000, trio: st.trio, tint: st.ids.map((id) => TINT[id]) });
       shake = st.trio ? 650 : 420;
       lock = 1050;
       banner = null; // 名前は帯に出した
@@ -353,9 +412,11 @@ export function createSession(s, battleId, canLeave = false) {
 
   function doAct(cmd) {
     actor = b.active;
+    const before = lookNow();
     if (act(b, cmd)) {
       page = "root";
-      if (!setStage(cmd)) drain();
+      if (setStage(cmd)) held = before;
+      else drain();
     }
     pick = null;
   }
@@ -372,8 +433,20 @@ export function createSession(s, battleId, canLeave = false) {
     if (banner && (banner.t -= dtMs) <= 0) banner = null;
     if (stage) {
       const was = stage.t;
-      stage.t += dtMs;
+      stage.t += stage.fast ? dtMs * 4 : dtMs;
       const st = stage;
+      // 連携：一人ずつの当たり
+      for (const r of st.runs || [])
+        if (was < r.hit && st.t >= r.hit) {
+          const i = b.heroes.findIndex((h) => h.id === r.id);
+          const own = !st.foes.length; // 相手を打たない技は、自分の足もとで
+          const x = own ? heroPos(i).x : st.cx;
+          const y = own ? heroPos(i).y - 70 : st.cy;
+          spawn("motif", x, y, { id: r.id, dur: 760, gy: y + (own ? 74 : 66), from: heroPos(i) });
+          for (const j of st.foes) flash["foe" + j] = 130;
+          if (!own) shake = 150;
+          sfx(r.id === "tsugumi" ? "bell" : own ? "heal" : "hit");
+        }
       if (was < st.at && st.t >= st.at) strike();
       if (st.t >= st.dur) stage = null;
       if (st.t < st.at) return; // 打つまでは、勝ち負けの知らせも待つ
@@ -393,6 +466,10 @@ export function createSession(s, battleId, canLeave = false) {
   };
 
   ses.tap = (px, py) => {
+    if (stage && stage.type === "link" && stage.t < stage.at) {
+      stage.fast = true; // 合体技の途中で押すと早送り
+      return;
+    }
     if (b.result === "win") {
       if (report && endT > 1300) ses.done = "win";
       return;
@@ -407,6 +484,7 @@ export function createSession(s, battleId, canLeave = false) {
         pops = [];
         fx = [];
         stage = null;
+        held = null;
         lunge = null;
         banner = null;
         pick = null;
@@ -483,19 +561,14 @@ export function createSession(s, battleId, canLeave = false) {
     if (f.kind === "slash" || f.kind === "slash2") {
       const n = f.kind === "slash2" ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        const len = (f.kind === "slash2" ? 150 : 100) * Math.min(1, k * 3);
-        const dir = i ? -1 : 1;
-        ctx.strokeStyle = i ? "#bfe9ff" : "#ffffff";
-        ctx.lineWidth = (f.kind === "slash2" ? 12 : 8) * fade + 1;
-        ctx.beginPath();
-        ctx.moveTo(f.x - 60 * dir, f.y - 60);
-        ctx.quadraticCurveTo(
-          f.x + 30 * dir,
-          f.y - 20,
-          f.x - 60 * dir + len * dir,
-          f.y - 60 + len,
-        );
-        ctx.stroke();
+        // 三日月の太刀筋（2度斬るわざは、返す刀が少し遅れる）
+        const q = Math.min(1, Math.max(0, k * 3.4 - i * 0.6));
+        if (q <= 0) continue;
+        const r = f.kind === "slash2" ? 122 : 94;
+        const a0 = i ? 1.5 : -1.5;
+        const a1 = a0 + (i ? -2.7 : 2.7) * q;
+        crescent(ctx, f.x - 40, f.y, r, a0, a1, r * 0.3 * (1 - k * 0.6), i ? "#8fd3ff" : "#bfe9ff");
+        crescent(ctx, f.x - 40, f.y, r - 4, a0, a1, r * 0.13 * (1 - k * 0.6), "#ffffff");
       }
     } else if (f.kind === "arrow") {
       const sx = f.from ? f.from.x + 30 : f.x - 400;
@@ -581,37 +654,63 @@ export function createSession(s, battleId, canLeave = false) {
       // 左から右へ走る波
       const trio = f.kind === "trio";
       const front = 300 + k * 1100;
-      for (let n = 0; n < (trio ? 3 : 1); n++) {
-        ctx.fillStyle =
-          trio && n === 1 ? "rgba(232,197,106,0.75)" : "rgba(150,215,245,0.75)";
+      // 奥・中・手前の3枚。先が前へ巻いて、泡としぶきが付く
+      for (let n = 2; n >= 0; n--) {
+        const x0 = front - n * 70;
+        const base = 536 - n * 16;
+        const high = (trio ? 235 : 175) - n * 34;
+        const len = 430 - n * 40;
+        const lip = high * 0.34;
+        const g = ctx.createLinearGradient(0, base - high, 0, base);
+        g.addColorStop(0, ["rgba(196,240,255,0.95)", "rgba(120,200,235,0.8)", "rgba(80,160,210,0.6)"][n]);
+        g.addColorStop(1, ["rgba(40,120,180,0.55)", "rgba(30,96,156,0.5)", "rgba(24,72,130,0.4)"][n]);
+        ctx.fillStyle = g;
         ctx.beginPath();
-        const x0 = front - n * 90;
-        ctx.moveTo(x0 - 260, 520);
-        for (let x = x0 - 260; x <= x0; x += 20) {
-          const h = ((x - (x0 - 260)) / 260) ** 2 * (trio ? 230 : 150);
-          ctx.lineTo(x, 520 - h - Math.sin(x * 0.05 + k * 20) * 8);
-        }
-        ctx.lineTo(x0 + 30, 520);
+        ctx.moveTo(x0 - len, base);
+        ctx.bezierCurveTo(x0 - len * 0.5, base - high * 0.12, x0 - len * 0.34, base - high, x0 - 10, base - high);
+        ctx.bezierCurveTo(x0 + 46, base - high, x0 + 74, base - high + lip * 0.7, x0 + 52, base - high + lip * 1.5);
+        ctx.bezierCurveTo(x0 + 40, base - high + lip * 0.8, x0 - 6, base - high + lip * 0.9, x0 - 12, base - high * 0.42);
+        ctx.quadraticCurveTo(x0 - 8, base - 12, x0 + 44, base);
         ctx.closePath();
+        ctx.fill();
+        // 波がしらの泡
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        for (let i = 0; i < 13; i++) {
+          const u = i / 12;
+          const bx = x0 - len * 0.36 + (len * 0.36 + 56) * u;
+          const by = base - high * (0.74 + 0.27 * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.5)) + Math.max(0, u - 0.82) * lip * 5;
+          ctx.beginPath();
+          ctx.arc(bx, by + Math.sin(i * 2.3 + k * 26) * 5, 5 + ((i * 7) % 6) - n, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = "rgba(225,246,255,0.85)";
+      for (let i = 0; i < 20; i++) {
+        const u = (k * 3 + i * 0.137) % 1;
+        ctx.beginPath();
+        ctx.arc(front + 20 + ((i * 41) % 110) * u, 536 - (trio ? 210 : 150) * (1 - u * u) - ((i * 23) % 60), 2 + (i % 3), 0, Math.PI * 2);
         ctx.fill();
       }
       if (trio) {
         ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.max(0, 1 - k * 3)})`;
         ctx.fillRect(0, 0, W, H);
       }
-    } else if (f.kind === "linkhit") {
+    } else if (f.kind === "motif") drawMotif(ctx, f, k);
+    else if (f.kind === "linkhit") {
       // 合体技が当たった所：白い光、交わる2本の太刀筋、広がる輪、光の筋
       const gold = f.trio;
       ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.max(0, 1 - k * 5)})`;
       ctx.fillRect(-20, -20, W + 40, H + 40);
       ctx.globalCompositeOperation = "lighter";
-      const c1 = gold ? "255,214,120" : "150,220,255";
+      const tint = f.tint || [];
+      const c1 = gold ? "255,214,120" : tint[0] || "150,220,255";
+      const c2 = tint[1] || c1;
       const grow = Math.min(1, k * 5);
       for (let i = 0; i < 2; i++) {
         const dir = i ? -1 : 1;
         const len = 330 * grow;
-        ctx.strokeStyle = `rgba(${i ? c1 : "255,255,255"},${Math.max(0, 1 - k * 1.6)})`;
+        ctx.strokeStyle = `rgba(${i ? c2 : c1},${Math.max(0, 1 - k * 1.6)})`;
         ctx.lineWidth = 26 * Math.max(0, 1 - k * 1.4) + 2;
         ctx.beginPath();
         ctx.moveTo(f.x - 165 * dir, f.y - 150);
@@ -632,7 +731,7 @@ export function createSession(s, battleId, canLeave = false) {
         const ang = (i / rays) * Math.PI * 2 + 0.3;
         const r0 = 60 + 500 * k;
         const r1 = r0 + 120 * (1 - k) + ((i * 37) % 60);
-        ctx.strokeStyle = `rgba(${i % 2 ? c1 : "255,255,255"},${Math.max(0, 0.9 - k)})`;
+        ctx.strokeStyle = `rgba(${i % 3 === 0 ? "255,255,255" : i % 3 === 1 ? c1 : c2},${Math.max(0, 0.9 - k)})`;
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(f.x + Math.cos(ang) * r0, f.y + Math.sin(ang) * r0 * 0.7);
@@ -693,7 +792,7 @@ export function createSession(s, battleId, canLeave = false) {
   function drawLink(ctx, st) {
     const t = st.t;
     const gold = st.trio;
-    const a = t < st.at ? Math.min(1, t / 140) : Math.max(0, 1 - (t - st.at) / 220);
+    const a = t < st.band ? Math.min(1, t / 140) : Math.max(0, 1 - (t - st.band) / 180);
     if (a <= 0) return;
     ctx.save();
     ctx.fillStyle = `rgba(4,8,20,${0.62 * a})`;
@@ -719,7 +818,7 @@ export function createSession(s, battleId, canLeave = false) {
     // 帯
     const open = 1 - (1 - Math.min(1, t / 170)) ** 3;
     const mid = 196;
-    const half = 108 * open * (t < st.at ? 1 : a);
+    const half = 108 * open * (t < st.band ? 1 : a);
     const y0 = mid - half;
     const y1 = mid + half;
     ctx.beginPath();
@@ -760,7 +859,9 @@ export function createSession(s, battleId, canLeave = false) {
       const x = 150 + n * 215 - (1 - q) * 520;
       const big = HERO_H[id] ? 330 : 410;
       ctx.globalAlpha = q;
-      if (!drawArt(ctx, "hero_" + id, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big))
+      // 帯の中でも、少しずつ構える
+      const c = Math.max(0, Math.min(4, Math.floor((t - 330 - n * 90) / 105)));
+      if (!drawCel(ctx, "at_" + id, c, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big) && !drawArt(ctx, "hero_" + id, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big))
         person(ctx, x, mid + 100, CHARA[id] || "#888", 0, false, 2.2);
     });
     ctx.globalAlpha = 1;
@@ -827,7 +928,13 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.textAlign = "center";
       ctx.fillText(f.stopT > 0 ? "止め" : "遅れ", p.x, p.y - artH - 19);
     }
-    if (!drawArt(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH)) {
+    if (!f.fly) {
+      ctx.fillStyle = "rgba(10,12,28,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x + dx, p.y + 4, artH * 0.36, artH * 0.075, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!drawArt(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH, false, f.stopT > 0 ? 0 : breath(t, j, 0.035))) {
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
       else if (f.kind === "spark") {
@@ -867,7 +974,8 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.fill();
       }
     }
-    if (hitNow) {
+    // 当たったとき：その姿のまま白く光る（絵の無い敵だけ、丸で光らせる）
+    if (hitNow && !drawWhite(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH, Math.min(0.8, flash["foe" + j] / 160))) {
       ctx.fillStyle = "rgba(255,255,255,0.35)";
       ctx.beginPath();
       ctx.arc(p.x, p.y - 50, 60, 0, Math.PI * 2);
@@ -908,11 +1016,17 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.fillStyle = "rgba(10,14,24,0.22)";
     ctx.fillRect(0, 0, W, H);
     ctx.save();
+    // 連携のあいだは、まわりを少し暗くする
+    if (stage && stage.type === "link" && stage.t > stage.band) {
+      ctx.fillStyle = `rgba(4,8,20,${0.4 * Math.min(1, (stage.t - stage.band) / 160) * Math.max(0, Math.min(1, (stage.at + 250 - stage.t) / 250))})`;
+      ctx.fillRect(0, 0, W, H);
+    }
     if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
     b.foes.forEach((f, j) => f.hp > 0 && drawFoe(ctx, f, j, t));
     // 味方
     const order = b.heroes.map((h, i) => i);
     if (stage && stage.type === "dash") order.push(...order.splice(stage.i, 1));
+    if (stage && stage.type === "link") order.sort((x, y) => (heroPos(x).y + (dashOff(x)?.y || 0)) - (heroPos(y).y + (dashOff(y)?.y || 0)));
     order.forEach((i) => {
       const h = b.heroes[i];
       const off = dashOff(i);
@@ -930,8 +1044,11 @@ export function createSession(s, battleId, canLeave = false) {
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
       const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
-      if (!drawArt(ctx, "hero_" + h.id, p.x + dx, p.y + 10, HERO_H[h.id] || 172))
-        person(ctx, p.x + dx, p.y, CHARA[h.id] || "#888", t, false, 1);
+      ctx.fillStyle = "rgba(10,12,28,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x + dx, p.y + 8, 44, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawHero(ctx, h, i, p.x + dx, p.y + 10, t);
       ctx.globalAlpha = 1;
       if (h.hp > 0 && h.pinT > 0) {
         ctx.fillStyle = "rgba(60,40,90,0.92)";
@@ -1211,5 +1328,16 @@ export function createSession(s, battleId, canLeave = false) {
     }
   };
 
+  const paint = ses.draw;
+  ses.draw = (ctx, t) => {
+    if (!held) return paint(ctx, t);
+    const now = lookNow();
+    lookPut(held);
+    try {
+      paint(ctx, t);
+    } finally {
+      lookPut(now);
+    }
+  };
   return ses;
 }
