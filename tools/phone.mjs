@@ -1,5 +1,5 @@
 // スマホ横（844×390）で本物のページを開き、続きから→歩く→戦う→2人技まで指で操作して撮る。速さも測る
-// 使い方: node tools/phone.mjs <出力先> [cpuの遅さ=1] [walk|duo|fps]（duo=2人技を撮る, fps=撮らずに速さだけ）
+// 使い方: node tools/phone.mjs <出力先> [cpuの遅さ=1] [walk|duo|fps|at:場面:x,x…]（at=その場面のその位置に立って撮る, duo=2人技を撮る, fps=撮らずに速さだけ）
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,7 +8,7 @@ const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/pack
 const root = path.resolve(import.meta.dirname, "..");
 const [out, slow = "1", what = "walk"] = process.argv.slice(2);
 const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html", ".mp4": "video/mp4", ".txt": "text/plain" };
-const b = await chromium.launch({ channel: "chrome" });
+const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
 const cx = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const pg = await cx.newPage();
 let bad = 0;
@@ -34,6 +34,11 @@ await pg.evaluate(async (what) => {
   s.visited = ["now", "past"];
   s.sceneId = "port_now"; s.x = 700; s.y = 640;
   if (what !== "walk") { s.era = "past"; s.sceneId = "port_past"; s.x = 1960; s.flags.pile = true; for (const h of s.party) s.heroes[h] = newHero(h, 12); }
+  if (what.startsWith("at:")) {
+    const { SCENES } = await import("/src/data/scenes.js");
+    const [, id, xs] = what.split(":");
+    s.sceneId = id; s.era = SCENES[id].era; s.x = +xs.split(",")[0]; s.flags.pile = false;
+  }
   localStorage.setItem(KEY, serialize(s));
 }, what);
 await pg.goto("https://ev.test/index.html");
@@ -49,7 +54,19 @@ await shot("title");
 await tap(640, 438);
 await pg.waitForTimeout(1500);
 await shot("scene");
-if (what === "walk") {
+if (what.startsWith("at:")) {
+  const xs = what.split(":")[2].split(",").map(Number);
+  for (let i = 1; i < xs.length; i++) {
+    // 次の位置まで押しつづけて歩く
+    const go = Math.sign(xs[i] - xs[i - 1]);
+    await pg.evaluate(([x, y]) => { const c = document.getElementById("game"); c.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 9, bubbles: true })); }, P(640 + go * 500, 640));
+    await pg.waitForTimeout(Math.abs(xs[i] - xs[i - 1]) * 3.2);
+    await pg.evaluate(([x, y]) => { const c = document.getElementById("game"); for (const w of [c, window]) w.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y, pointerId: 9, bubbles: true })); }, P(640 + go * 500, 640));
+    await pg.waitForTimeout(500);
+    await shot("at" + i);
+  }
+  console.log(what, await fps(1500));
+} else if (what === "walk") {
   await tap(1100, 640);
   console.log("歩き", await fps(1500));
   await shot("walk");

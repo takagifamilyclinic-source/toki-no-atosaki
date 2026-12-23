@@ -1,5 +1,8 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
+import { DEPTHS } from "./data/depths.js";
+import { flat, relief } from "./relief.js";
+
 export const HAVE = [
   "pc_nagi",
   "st_nagi",
@@ -225,15 +228,35 @@ const BORROW = {
   bg_hill_dusk: "bg_port_dusk",
 };
 
-export function drawBg(ctx, name, cam, sceneW = 1280) {
-  const im = ART[name] || ART[BORROW[name]];
+// 奥行きの絵は、その場面を初めて描く時に読みにいく。届くまでは平らなまま描き、届いたら1秒でゆっくり効かせる
+const DP = new Map();
+const HAS_DEPTH = new Set(DEPTHS);
+function depthOf(name) {
+  if (!HAS_DEPTH.has(name)) return null;
+  let d = DP.get(name);
+  if (!d) {
+    d = { dp: new Image(), bk: new Image(), n: 0, at: 0 };
+    d.dp.onload = d.bk.onload = () => { if (++d.n === 2) d.at = performance.now(); };
+    d.dp.src = "./assets/dp_" + name + ".webp";
+    d.bk.src = "./assets/bk_" + name + ".webp";
+    DP.set(name, d);
+  }
+  return d.n === 2 ? d : null;
+}
+export function drawBg(ctx, name, cam, sceneW = 1280, t = 0) {
+  flat();
+  const real = ART[name] ? name : BORROW[name];
+  const im = ART[real];
   if (!im) return false;
   const w = (im.width * 900) / im.height;
   // 絵が場面より短いときは、絵をゆっくり流して、端から端まで1枚でもたせる（くり返さない）
   const span = Math.max(1, sceneW - 1280);
   const k = w >= sceneW ? 1 : Math.max(0, w - 1280) / span;
   const x = -Math.max(0, Math.min(w - 1280, cam * k));
-  ctx.drawImage(im, x, -100, w, 900);
+  const d = depthOf(real.slice(3));
+  const cv = d && relief(im, d.dp, d.bk, w, -x, t, Math.min(1, (performance.now() - d.at) / 1000));
+  if (cv) ctx.drawImage(cv, 0, 0, 1280, 800);
+  else ctx.drawImage(im, x, -100, w, 900);
   return true;
 }
 

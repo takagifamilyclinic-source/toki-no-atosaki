@@ -3,6 +3,7 @@ import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits } from "./scene.js";
 import { drawArt, drawBg, ART } from "./art.js";
+import { shiftAt } from "./relief.js";
 import { drawAmbient } from "./ambient.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
@@ -568,7 +569,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const indoor = !scene.outdoor;
   const alt = (scene.bgAlt || []).find((v) => test(v.when, s.flags));
   const bgName = alt ? alt.name : scene.id;
-  const painted = drawBg(ctx, "bg_" + bgName, cam, scene.width);
+  const painted = drawBg(ctx, "bg_" + bgName, cam, scene.width, t);
   const foggy = scene.fog && test(scene.fog, s.flags);
   // 絵の上の小さな動き（水のきらめき・鳥・灯）。霧の日は出さない
   if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, false, scene.width);
@@ -609,7 +610,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   ctx.textAlign = "center";
   ctx.font = "22px sans-serif";
   for (const e of bare ? [] : visibleExits(scene, s.flags)) {
-    const x = e.x - cam;
+    const x = e.x - cam + shiftAt(e.x, 590);
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.beginPath();
     ctx.roundRect(x - 46, 470, 92, 36, 10);
@@ -646,7 +647,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       continue;
     }
     const o = d.o;
-    const x = o.x - cam;
+    // 絵の中に描いてある物（壁の道具など）の印は、奥行きで動いた絵に合わせる
+    const x = o.x - cam + (o.kind === "person" || THING_ART[o.id] ? 0 : shiftAt(o.x, 570));
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];

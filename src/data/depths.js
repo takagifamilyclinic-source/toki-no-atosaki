@@ -1,0 +1,22 @@
+// 奥行きの絵（dp_*.webp と bk_*.webp）がある背景。tools/depth.py が書き出す
+export const DEPTHS = [
+  "cellar2_now",
+  "cellar3_now",
+  "hill_dusk",
+  "hill_now",
+  "hill_past",
+  "hillcellar_now",
+  "home_now",
+  "home_now_taken",
+  "iso_past",
+  "isodo_past",
+  "lhtop_now",
+  "port_dusk",
+  "port_now",
+  "port_now_dawn",
+  "port_now_pile",
+  "port_past",
+  "sea_past",
+  "seto_now",
+  "shrine_now",
+];

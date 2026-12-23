@@ -2739,3 +2739,31 @@ t("合体技で倒した敵: 当たる瞬間までは画面に立っていて、
   assert.equal(seen(), 0, "当たったのに残っている");
   }
 });
+
+t("奥行きの背景: 一覧の絵がそろっていて、人の立つ高さはずれず、遠い物ほど遅く動く。使えない端末では平らなまま", async () => {
+  const fs = await import("node:fs");
+  const { DEPTHS } = await import("../src/data/depths.js");
+  const { HAVE } = await import("../src/art.js");
+  const { place, viewOf, relief, shiftAt } = await import("../src/relief.js");
+  assert.ok(DEPTHS.length >= 19);
+  for (const n of DEPTHS) {
+    assert.ok(HAVE.includes("bg_" + n), n + " の背景が一覧に無い");
+    for (const k of ["dp_", "bk_"]) assert.ok(fs.existsSync(new URL("../assets/" + k + n + ".webp", import.meta.url)), k + n);
+  }
+  // 足もと（r=0）は、どこへ歩いても今までと同じ所に出る
+  for (const x of [0, 700, 1800]) assert.equal(place(900, x, 0, viewOf(3080, x, 5)), 900 - x);
+  // 同じだけ歩いたとき、遠い物は小さく、近い物は大きく動く
+  const go = (r) => place(1500, 700, r, viewOf(3080, 700, 0)) - place(1500, 1000, r, viewOf(3080, 1000, 0));
+  assert.ok(go(-0.115) < go(0) && go(0) < go(0.08), [go(-0.115), go(0), go(0.08)].join());
+  assert.equal(relief({}, null, null, 3080, 0), null);
+  assert.equal(shiftAt(500, 500), 0);
+});
+
+t("重い端末への備え: 速ければそのまま、重ければ粗く、まだ重ければ平らに。元から30コマの端末では下げない", async () => {
+  const { createGovernor } = await import("../src/relief.js");
+  const run = (cost) => { const g = createGovernor(); for (let i = 0; i < 600; i++) g.push(cost[g.level]); return g.level; };
+  assert.equal(run([16.7, 16.7, 16.7]), 0);
+  assert.equal(run([40, 20, 16.7]), 1);
+  assert.equal(run([60, 50, 16.7]), 2);
+  assert.equal(run([33.3, 33.3, 33.3]), 0);
+});

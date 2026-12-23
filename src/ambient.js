@@ -2,6 +2,8 @@
 // 絵は描き直さない。1コマに足すのは、小さな四角と線が数十個、ぼかしの絵が数枚まで。
 // 置き場所は絵の名前ごとに下の表で決める。x は場面の中の位置、y は画面の高さ。
 
+import { hidden, shiftAt } from "./relief.js";
+
 const W = 1280;
 const TAU = Math.PI * 2;
 
@@ -356,10 +358,12 @@ function drawGlint(ctx, e, cam, t, idx) {
     const tt = t + rnd(s, 2) * cyc;
     const u = (tt % cyc) / cyc;
     const gen = e.fixed ? 0 : Math.floor(tt / cyc) % 97;
-    const x = e.x0 + rnd(s, 3 + gen) * (e.x1 - e.x0) - cam;
-    if (x < -20 || x > W + 20) continue;
+    const X = e.x0 + rnd(s, 3 + gen) * (e.x1 - e.x0);
+    if (X - cam < -120 || X - cam > W + 120) continue;
     const ky = rnd(s, 5 + gen);
     const y = e.y0 + ky * (e.y1 - e.y0);
+    const x = X - cam + shiftAt(X, y + 100);
+    if (hidden(X, y + 100, x)) continue;
     const a = Math.sin(u * Math.PI);
     ctx.globalAlpha = amp * a * a * (e.fixed ? 0.5 + 0.5 * rnd(s, 9) : 1);
     if (e.fixed) ctx.fillRect(x, y, 2, 2);
@@ -433,12 +437,13 @@ function drawDrift(ctx, e, cam, t, idx) {
 
 function drawEmber(ctx, e, cam, t, idx) {
   const n = Math.ceil(e.n * q);
+  const dx = shiftAt(e.x, e.y + 100);
   for (let i = 0; i < n; i++) {
     const s = idx * 71 + i;
     const cyc = 2.2 + rnd(s, 1) * 2.4;
     const u = ((t + rnd(s, 2) * cyc) % cyc) / cyc;
     const x =
-      e.x + (rnd(s, 3) - 0.5) * e.sp + Math.sin(u * 7 + s) * 10 + u * 24 - cam;
+      e.x + (rnd(s, 3) - 0.5) * e.sp + Math.sin(u * 7 + s) * 10 + u * 24 - cam + dx;
     if (x < -10 || x > W + 10) continue;
     const y = e.y - u * e.h * (0.6 + rnd(s, 4) * 0.4);
     ctx.globalAlpha = (1 - u) * 0.9;
@@ -449,7 +454,7 @@ function drawEmber(ctx, e, cam, t, idx) {
 }
 
 function drawGlow(ctx, e, cam, t, idx) {
-  const x = e.x - cam;
+  const x = e.x - cam + shiftAt(e.x, e.y + 100);
   if (x < -e.r || x > W + e.r) return;
   // 火のゆらぎ：速さのちがう波を重ねる
   const f =
@@ -463,7 +468,7 @@ function drawGlow(ctx, e, cam, t, idx) {
 }
 
 function drawRays(ctx, e, cam, t, idx) {
-  const x = e.x - cam;
+  const x = e.x - cam + shiftAt(e.x, e.y + 100);
   if (x < -e.len || x > W + e.len) return;
   const im = raySprite();
   ctx.globalCompositeOperation = "lighter";
@@ -481,7 +486,7 @@ function drawRays(ctx, e, cam, t, idx) {
 }
 
 function drawDrip(ctx, e, cam, t, idx) {
-  const x = e.x - cam;
+  const x = e.x - cam + shiftAt(e.x, e.y1 + 100);
   if (x < -40 || x > W + 40) return;
   const u = (t + rnd(idx, 1) * e.per) % e.per;
   const fall = Math.sqrt((2 * (e.y1 - e.y0)) / 1500); // 落ちきるまでの秒

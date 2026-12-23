@@ -1,0 +1,70 @@
+# 背景の1枚絵から、奥行きの絵（dp_*.webp）と、手前の物の後ろをうめた絵（bk_*.webp）を作る。
+# 使い方: python tools/depth.py 名前…（例 port_now home_now）／ python tools/depth.py --list（一覧 src/data/depths.js を書き直すだけ）
+# 推定は PC の中だけで動く（通信なし）。モデル＝art-raw/depth-model/model.onnx
+#   Depth Anything V2 Small（Apache-2.0）。無くなったら Hugging Face の onnx-community/depth-anything-v2-small から onnx/model.onnx を置く
+# 推定の結果は art-raw/depth/ に控える。背景の絵を描き直したら、その .npy を消してからかけ直す
+import glob, os, sys, time
+import cv2
+import numpy as np
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+REACH = 112  # 後ろの絵を用意しておく幅（絵の高さ900で数えた点。relief.js のずれの最大より大きく）
+THR = 0.05  # これより大きい段差を「手前の物のふち」とみなす
+ker = lambda w, h: cv2.getStructuringElement(cv2.MORPH_RECT, (w, h))
+session = None
+# 推定が苦手な所の手直し。[多角形（高さ900の絵の座標）, 奥行き 0〜1]。斜めに開いた扉は途中で割れるので、1枚の板にする
+FIX = {"home_now": [([(1296, 338), (1392, 316), (1392, 682), (1296, 646)], .47), ([(901, 0), (979, 0), (979, 792), (901, 792)], .9)]}
+FIX["home_now_taken"] = FIX["home_now"]
+
+def estimate(name, im):
+    global session
+    f = f"art-raw/depth/{name}.npy"
+    if os.path.exists(f): return np.load(f)
+    if session is None:
+        import onnxruntime as ort
+        o = ort.SessionOptions(); o.intra_op_num_threads = max(2, (os.cpu_count() or 8) // 4)
+        session = ort.InferenceSession("art-raw/depth-model/model.onnx", o, providers=["CPUExecutionProvider"])
+    h, w = im.shape[:2]; W = int(round(w * 518 / h / 14)) * 14
+    x = cv2.resize(im[..., ::-1], (W, 518), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    x = (x - np.array([.485, .456, .406], np.float32)) / np.array([.229, .224, .225], np.float32)
+    d = session.run(None, {session.get_inputs()[0].name: x.transpose(2, 0, 1)[None].astype(np.float32)})[0].squeeze()
+    lo, hi = np.percentile(d, .5), np.percentile(d, 99.5); d = np.clip((d - lo) / (hi - lo), 0, 1).astype(np.float32)
+    os.makedirs("art-raw/depth", exist_ok=True); np.save(f, d); return d
+
+def sharpen(d):
+    # ふちの中間の値を、手前か奥のどちらかへ寄せる。そのあと手前の物を輪かくの線ごと少し太らせる
+    for _ in range(9):
+        lo, hi = cv2.erode(d, ker(7, 5)), cv2.dilate(d, ker(7, 5)); edge = (hi - lo) > THR
+        d = np.where(edge, np.where(d - lo > (hi - lo) * .42, hi, lo), d).astype(np.float32)
+        d = np.where(edge, cv2.medianBlur(d, 3), d)
+    big = cv2.dilate(d, ker(5, 3)); return np.where(big - d > THR, big, d).astype(np.float32)
+
+def make(name):
+    t = time.time(); im = cv2.imdecode(np.fromfile(f"assets/bg_{name}.jpg", np.uint8), 1)
+    d = estimate(name, im).copy(); h, w = d.shape
+    for pts, v in FIX.get(name, []): cv2.fillPoly(d, [np.round(np.array(pts) * h / 900).astype(np.int32)], v)
+    d = sharpen(d); r = int(REACH * h / 900)
+    # 後ろの奥行き＝左右 REACH のあいだで、いちばん奥の値
+    low = cv2.erode(d, ker(2 * r + 1, 3)); hole = cv2.dilate((d - low > THR).astype(np.uint8), ker(7, 5))
+    back = cv2.inpaint((np.where(hole > 0, low, d) * 255).astype(np.uint8), hole, 3, cv2.INPAINT_TELEA).astype(np.float32) / 255
+    back = np.where(hole > 0, np.minimum(cv2.GaussianBlur(np.minimum(back, low + THR), (0, 0), 2), d), d)
+    # 後ろの色＝半分の大きさで、手前の物を消してまわりからうめる。物の内側の色がにじまないよう、内側へ広めに消す
+    deep = (cv2.dilate(d, ker(3, 3)) - cv2.erode(d, ker(6 * r + 1, 3)) > THR).astype(np.uint8)
+    wide = (cv2.dilate(hole, ker(2 * r + 1, 1)) & deep) | hole
+    H = 450; W = int(im.shape[1] * H / im.shape[0]); m = cv2.resize(wide, (W, H), interpolation=cv2.INTER_NEAREST)
+    fill = cv2.inpaint(cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), m, 4, cv2.INPAINT_TELEA)
+    grain = np.random.default_rng(1).normal(0, 3, (H // 2 + 1, W // 2 + 1, 1)).repeat(2, 0).repeat(2, 1)[:H, :W]
+    fill = np.where(m[..., None] > 0, np.clip(fill + grain, 0, 255), fill).astype(np.uint8)
+    two = (np.vstack([d, back]) * 255).round().clip(0, 255).astype(np.uint8)  # 上半分＝見えている面、下半分＝その後ろ
+    a = cv2.imencode(".webp", two, [cv2.IMWRITE_WEBP_QUALITY, 101])[1]; a.tofile(f"assets/dp_{name}.webp")
+    b = cv2.imencode(".webp", fill, [cv2.IMWRITE_WEBP_QUALITY, 60])[1]; b.tofile(f"assets/bk_{name}.webp")
+    print(name, "奥行き", len(a) // 1024, "KB・後ろの絵", len(b) // 1024, "KB", round(time.time() - t, 1), "秒", flush=True)
+
+def listing():
+    n = sorted(os.path.basename(f)[3:-5] for f in glob.glob("assets/dp_*.webp") if os.path.exists("assets/bk_" + os.path.basename(f)[3:]))
+    with open("src/data/depths.js", "w", encoding="utf-8", newline="") as f:
+        f.write("// 奥行きの絵（dp_*.webp と bk_*.webp）がある背景。tools/depth.py が書き出す\nexport const DEPTHS = [\n" + "".join(f'  "{x}",\n' for x in n) + "];\n")
+    print("一覧", len(n), "枚")
+
+for a in sys.argv[1:]:
+    if a == "--list": listing()
+    else: make(a)
