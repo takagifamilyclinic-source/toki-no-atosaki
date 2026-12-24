@@ -30,7 +30,7 @@ await pg.evaluate(async (what) => {
   const s = newState();
   for (const h of ["nagi", "sayo", "hayase"]) { s.heroes[h] = newHero(h, 4); s.heroes[h].hp = 9999; }
   s.party = ["nagi", "sayo", "hayase"]; s.team = s.party.slice();
-  Object.assign(s.flags, { gone: true, cord: true, wick: true, watch: true, moonwatch: true, end: false, arrived_past: true });
+  Object.assign(s.flags, { intro: true, delivered: true, gone: true, cord: true, wick: true, watch: true, moonwatch: true, end: false, arrived_past: true });
   s.visited = ["now", "past"];
   s.sceneId = "port_now"; s.x = 700; s.y = 640;
   if (what !== "walk") { s.era = "past"; s.sceneId = "port_past"; s.x = 1960; s.flags.pile = true; for (const h of s.party) s.heroes[h] = newHero(h, 12); }

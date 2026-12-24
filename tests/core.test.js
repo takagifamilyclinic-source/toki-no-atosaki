@@ -2745,7 +2745,8 @@ t("奥行きの背景: 一覧の絵がそろっていて、人の立つ高さは
   const { DEPTHS } = await import("../src/data/depths.js");
   const { HAVE } = await import("../src/art.js");
   const { place, viewOf, relief, shiftAt } = await import("../src/relief.js");
-  assert.ok(DEPTHS.length >= 19);
+  // 地図のほかは、どの背景にも奥行きがある（新しい背景を足したら tools/depth.py をかける）
+  for (const n of HAVE.filter((x) => /^bg_/.test(x) && !/_map/.test(x))) assert.ok(DEPTHS.includes(n.slice(3)), n + " に奥行きの絵が無い");
   for (const n of DEPTHS) {
     assert.ok(HAVE.includes("bg_" + n), n + " の背景が一覧に無い");
     for (const k of ["dp_", "bk_"]) assert.ok(fs.existsSync(new URL("../assets/" + k + n + ".webp", import.meta.url)), k + n);
