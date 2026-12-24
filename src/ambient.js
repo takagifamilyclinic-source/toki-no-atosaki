@@ -119,6 +119,8 @@ const AMB = {
     birds(30, 200, 4),
   ],
   port_now_pile: [glint(1300, 2000, 290, 360, 10), birds(30, 180, 4)],
+  // 20年前（8章）
+  port_oya: [glint(1300, 2000, 290, 360, 10), glint(2110, 2260, 400, 520, 6), birds(30, 180, 5)],
   port_now_dawn: [
     glint(1640, 1800, 292, 362, 12, { col: "255,226,170" }),
     birds(40, 170, 3),
@@ -137,6 +139,18 @@ const AMB = {
     glow(737, 232, 90, WARM, 0.4),
     glow(1162, 232, 90, WARM, 0.4),
     drift("dust", { n: 10 }),
+  ],
+  hillcellar_oya: [
+    glow(737, 232, 90, WARM, 0.4),
+    glow(1162, 232, 90, WARM, 0.4),
+    drift("dust", { n: 8 }),
+  ],
+  hillcellar_yu: [
+    glow(150, 200, 170, WARM, 0.35),
+    glow(512, 382, 150, RED, 0.45),
+    glow(737, 232, 90, WARM, 0.4),
+    glow(1162, 232, 90, WARM, 0.4),
+    drift("dust", { n: 12 }),
   ],
   cellar2_now: [
     drip(880, 646),
@@ -179,6 +193,8 @@ const AMB = {
   hill_dusk: [drift("ash")],
   shrine_dusk: [drift("ash", { n: 14 })],
   kane_dusk: [drift("ash", { n: 14 })],
+  kane_oya: [glint(0, 1600, 300, 440, 14, { col: "255,222,170" }), birds(40, 200, 4)],
+  kane_oya_ato: [glint(0, 1600, 300, 440, 12, { col: "255,214,170", a: 0.7 })],
   // 2章から先
   seto_now: [
     glint(0, 1600, 590, 700, 12, { col: "220,255,250" }),

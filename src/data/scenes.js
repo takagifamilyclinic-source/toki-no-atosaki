@@ -6,6 +6,7 @@ import { CH5_SCENES } from "./ch5.js";
 import { CH6_SCENES } from "./ch6.js";
 import { CH7_SCENES } from "./ch7.js";
 import { CH7B_SCENES } from "./ch7b.js";
+import { CH8_SCENES, CH8_OBJS, CH8_ENTER, CH8_BG, CH8_LOCK } from "./ch8.js";
 import { SIDE_OBJS } from "./side.js";
 import { KOKORO_OBJS, KOKORO_ENTER, KOKORO_FOG } from "./kokoro.js";
 import { TSUTSUMI_OBJS } from "./tsutsumi.js";
@@ -599,3 +600,11 @@ for (const [id, objs] of Object.entries(KOKORO_OBJS)) SCENES[id].objs.push(...ob
 for (const [id, en] of Object.entries(KOKORO_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
 for (const [id, when] of Object.entries(KOKORO_FOG)) SCENES[id].fog = when;
 for (const [id, objs] of Object.entries(TSUTSUMI_OBJS)) SCENES[id].objs.push(...objs);
+
+// 8章（ch8.js）。20年前へは、訳が言えてから。港と丘のどの時代からも同じ止めを掛ける
+Object.assign(SCENES, CH8_SCENES);
+for (const [id, objs] of Object.entries(CH8_OBJS)) SCENES[id].objs.push(...objs);
+for (const [id, en] of Object.entries(CH8_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
+for (const [id, bg] of Object.entries(CH8_BG)) SCENES[id].bgAlt = bg.concat(SCENES[id].bgAlt || []);
+for (const sc of Object.values(SCENES))
+  if (sc.outdoor && sc.era !== "oya" && CH8_LOCK[sc.place]) sc.lock = { ...sc.lock, oya: CH8_LOCK[sc.place] };

@@ -1,5 +1,5 @@
 // 合体技の演出。一人ひとりの色と形（MOTIF）を順に重ねるので、組み合わせで見た目が変わる。
-export const TINT = { nagi: "120,200,255", sayo: "255,196,110", hayase: "240,200,140", ganji: "205,216,230", migiwa: "140,240,215", tsugumi: "228,176,255", homura: "255,128,56" };
+export const TINT = { nagi: "120,200,255", sayo: "255,196,110", hayase: "240,200,140", ganji: "205,216,230", migiwa: "140,240,215", tsugumi: "228,176,255", homura: "255,128,56", touma: "255,206,128" };
 // 踏みこまずに、その場から打つ人
 export const SHOOT = new Set(["sayo", "tsugumi"]);
 
@@ -205,6 +205,34 @@ const MOTIF = {
       ctx.stroke();
     }
     glow(ctx, f.x, f.y, 190 * Math.min(1, k * 2), "tsugumi", 0.55 * (1 - k));
+  },
+  // 長い竿の鉤が上から掛かり、手前へ引きはがす。鉤の先に、灯の色が残る
+  touma(ctx, f, k) {
+    const q = Math.min(1, k * 3.2);
+    const pull = Math.max(0, Math.min(1, (k - 0.3) * 3));
+    const a = Math.max(0, 1 - Math.max(0, k - 0.45) * 1.9);
+    const hx = f.x + 70 - 190 * pull;
+    const hy = f.y - 190 + 150 * q + 36 * pull;
+    const sx = f.from.x + 30;
+    const sy = f.from.y - 96;
+    ctx.lineCap = "round";
+    for (const [w, c] of [[15, rgba("touma", 0.45 * a)], [5, white(0.9 * a)]]) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(sx + (hx - sx) * 0.35, sy + (hy - sy) * 0.35 - 40 * (1 - q));
+      ctx.lineTo(hx, hy);
+      ctx.arc(hx - 4, hy + 30, 30, -Math.PI / 2, Math.PI * 0.72);
+      ctx.stroke();
+    }
+    crescent(ctx, f.x - 10, f.y - 20, 175, -0.5, -0.5 + 2.6 * q, 40 * (1 - k * 0.7), rgba("touma", a));
+    glow(ctx, hx, hy + 30, 130 * q, "touma", 0.6 * a);
+    // 引いた跡に、灯の粉がこぼれる
+    for (let i = 0; i < 18; i++) {
+      const u = ((i * 37) % 100) / 100;
+      ctx.fillStyle = i % 3 ? rgba("touma", a * (1 - u * 0.4)) : white(a);
+      ctx.fillRect(hx + u * 210 * pull + Math.sin(i * 2.1) * 26, hy + 20 + u * 60 + (60 + ((i * 29) % 70)) * k * k, 5, 5);
+    }
   },
   // 火の柱
   homura(ctx, f, k) {

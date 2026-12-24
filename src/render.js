@@ -1,7 +1,7 @@
 // 仮の絵。色と形だけ。本番の絵は後で差し替える。
 import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
-import { visibleObjs, visibleExits } from "./scene.js";
+import { visibleObjs, visibleExits, labelOf } from "./scene.js";
 import { drawArt, drawBg, ART } from "./art.js";
 import { shiftAt } from "./relief.js";
 import { drawAmbient } from "./ambient.js";
@@ -63,14 +63,26 @@ const NPC_ART = {
   hayase: "walk_hayase",
   foe_nushi: "foe_shinhami",
   foe_kogashira: "foe_kogashira",
+  // 8章：20年前の港の人は、今ある町の人の絵を使う。昔のツグミとナズナも同じ
+  itahagi: "npc_ninai",
+  takidashi: "npc_uriko",
+  kage_tsugumi: "npc_tsugumi",
+  kage_nazuna: "npc_nazunako",
+  hakari16: "npc_hakari",
+  touma_waka: "npc_touma",
+  seri_waka: "npc_seri",
+  kane_onna: "npc_kane",
+  kane_onna_now: "npc_kane2",
 };
+// 立っている人の絵の高さ（書いていない人は 132）
+const NPC_H = { watariko: 100, wataribaba: 128, ko: 86, nazunako: 96, kage_nazuna: 96, toumoku: 126, foe_funakui: 250, foe_kagiban: 235, machiko: 100, foe_kure: 270, tsugumi: 104, kage_tsugumi: 104, foe_nushi: 230, foe_kogashira: 190, kid: 100, hiwa: 98, murako: 94, soma: 138 };
 import { FIELD_H } from "./roam.js";
 import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo"]);
+const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo", "takidashi", "kage_tsugumi"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
+const THING_ART = { nabe: ["obj_nabe", 128], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -135,7 +147,7 @@ export const PAL = {
   },
 };
 
-export const CHARA = { homura: "#d08a3a", tsugumi: "#b98a92", migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
+export const CHARA = { touma: "#2f4a80", homura: "#d08a3a", tsugumi: "#b98a92", migiwa: "#c9a23a", nagi: "#2f6fd0", sayo: "#e0603a", hayase: "#3f8a4f", ganji: "#7d8590" };
 
 function poly(ctx, pts) {
   ctx.beginPath();
@@ -563,6 +575,31 @@ export function sceneCam(scene, x) {
   return Math.max(0, Math.min(scene.width - W, x - W / 2 + lead));
 }
 
+// 同じ場所の絵を、時刻の色で見せる（bgAlt の tint）。mul＝上から下への色（掛け合わせ）／add＝水平線の明るみ／over＝人の上に薄くかける色
+const TINTS = {
+  yoake: { mul: ["#27305e", "#4a5a92", "#39466f", "#2a3355"], add: [330, 120, "150,178,214", 0.2], over: "rgba(24,32,74,0.26)" },
+  asa: { mul: ["#fff0d8", "#fff4e4", "#fffaf0", "#fff6ea"], add: [300, 170, "255,226,170", 0.2], over: "rgba(255,232,190,0.05)" },
+  yu: { mul: ["#f0a27a", "#ffc08a", "#f2a57c", "#b9786c"], add: [320, 150, "255,170,90", 0.22], over: "rgba(214,96,52,0.13)" },
+  kuchi: { mul: ["#c08488", "#d8a8a4", "#b98f9c", "#7c6480"], add: [372, 110, "226,240,255", 0.34], over: "rgba(96,60,92,0.18)", pulse: true },
+};
+function wash(ctx, tn, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  tn.mul.forEach((c, i) => g.addColorStop([0, 0.42, 0.66, 1][i], c));
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  const [y, r, rgb, a] = tn.add;
+  const k = tn.pulse ? a * (0.72 + 0.28 * Math.sin(t * 0.9)) : a; // 音の消えた海は、底がゆっくり明るむ
+  const b = ctx.createLinearGradient(0, y - r, 0, y + r);
+  b.addColorStop(0, `rgba(${rgb},0)`);
+  b.addColorStop(0.5, `rgba(${rgb},${k})`);
+  b.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = b;
+  ctx.fillRect(0, y - r, W, r * 2);
+  ctx.globalCompositeOperation = "source-over";
+}
+
 export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roamers = []) {
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
@@ -573,6 +610,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const foggy = scene.fog && test(scene.fog, s.flags);
   // 絵の上の小さな動き（水のきらめき・鳥・灯）。霧の日は出さない
   if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, false, scene.width);
+  const tint = painted && alt && TINTS[alt.tint];
+  if (tint) wash(ctx, tint, t);
   if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;
@@ -652,7 +691,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = o.id === "watariko" ? 100 : o.id === "wataribaba" ? 128 : o.id === "ko" ? 86 : o.id === "nazunako" ? 96 : o.id === "toumoku" ? 126 : o.id === "foe_funakui" ? 250 : o.id === "foe_kagiban" ? 235 : o.id === "machiko" ? 100 : o.id === "foe_kure" ? 270 : o.id === "tsugumi" ? 104 : o.id === "foe_nushi" ? 230 : o.id === "foe_kogashira" ? 190 : o.id === "kid" ? 100 : o.id === "hiwa" ? 98 : o.id === "murako" ? 94 : o.id === "soma" ? 138 : 132;
+      const big = NPC_H[o.id] || 132;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
@@ -677,7 +716,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       if (clipY) ctx.restore();
     }
     const near = Math.abs(o.x - playerX) < 240;
-    const top = o.kind === "person" ? foot - (o.id === "nazunako" ? 126 : 168) : 430;
+    const top = o.kind === "person" ? foot - ((NPC_H[o.id] || 132) < 98 ? 126 : 168) : 430;
     // 印と名札は、霧より手前に描く
     marks.push(() => {
     ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
@@ -690,17 +729,23 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     ctx.fill();
     if (near) {
       ctx.fillStyle = "rgba(0,0,0,0.55)";
-      const tw = ctx.measureText(o.label).width + 24;
+      const name = labelOf(o, s.flags);
+      const tw = ctx.measureText(name).width + 24;
       ctx.beginPath();
       ctx.roundRect(x - tw / 2, top - 44 + bounce, tw, 34, 8);
       ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.fillText(o.label, x, top - 20 + bounce);
+      ctx.fillText(name, x, top - 20 + bounce);
     }
     });
   }
   // 人より手前を漂うもの（ちり・雪・灰）
   if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, true, scene.width);
+  // 人にも、同じ時刻の色を薄くかける
+  if (tint) {
+    ctx.fillStyle = tint.over;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (foggy) fog(ctx, t);
   for (const m of marks) m();
 }

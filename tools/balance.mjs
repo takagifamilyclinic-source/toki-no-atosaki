@@ -64,6 +64,9 @@ export const KIND = {
   chin_bi: "雑魚",
   chin_ito: "雑魚",
   tsuribikui: "腕だめし",
+  z_hari: "雑魚",
+  kane_hari: "強め",
+  hari_nushi: "2人",
   scouts: "筋",
   shachi_beach: "雑魚",
   raid_shield: "雑魚",
@@ -103,6 +106,8 @@ export const STORY_BEADS = [
   ["neishi", "hayase", 20],
   ["shio", "nagi", 23],
 ];
+// 顔ぶれの決まった戦い（8章の父とナギ）は、その2人で戦う
+const teamOf = (id) => BATTLES[id].team || PARTY;
 // 玉の育ち：手に入れてから推奨Lvが3上がれば中、9上がれば大とみなす
 export function storyBeads(heroes, rec) {
   for (const [id, who, at] of STORY_BEADS) {
@@ -165,6 +170,19 @@ export function brute(b) {
   return { type: "attack", target: v.foes[0].i };
 }
 
+// 素直：たたかうと、「まつ」→2人技だけ。2人だけの戦い（回復役がいない）は、力押しの代わりにこれで見る
+export function simple(b) {
+  const v = view(b);
+  if (v.down && v.has("kitsuke")) return { type: "item", key: "kitsuke", target: v.at(v.down) };
+  if (ratio(v.worst) < 0.5) {
+    if (v.tech("nigirimeshi")) return { type: "tech", id: "nigirimeshi" };
+    if (v.has("hoshiuo")) return { type: "item", key: "hoshiuo", target: v.at(v.worst) };
+  }
+  if (v.c.duo.length) return { type: "duo", partner: v.c.duo[0].partner, key: v.c.duo[0].key };
+  if (v.c.wait && v.live.some((h) => h !== v.me && h.gauge >= 45 && h.gauge < 100)) return { type: "wait" };
+  return { type: "attack", target: v.foes[0].i };
+}
+
 // 役割を組む：くせに合わせて動く
 export function roles(b) {
   const v = view(b);
@@ -206,6 +224,22 @@ export function roles(b) {
 
   if (c.trio) return { type: "trio" };
 
+  // 硝子の殻：閉じているあいだは2人技を待って割り、割れているあいだに重い一撃
+  const shut = foes.find((x) => x.f.shell);
+  if (shut) {
+    const open = !shut.f.shellOn;
+    const duo = c.duo.find((d) => d.name === "潮あかり");
+    const guard = live.some((h) => h.guard > 0);
+    if (ratio(v.worst) < 0.45 && v.tech("nigirimeshi")) return T("nigirimeshi");
+    if (charger && me.id === "touma" && !guard && v.tech("ban")) return T("ban");
+    if (duo && !open) return { type: "duo", partner: duo.partner, key: duo.key };
+    if (!open && c.wait) return { type: "wait" };
+    if (me.id === "nagi" && open && v.tech("nagibarai")) return T("nagibarai", shut.i);
+    if (me.id === "nagi" && open && v.tech("issen")) return T("issen", shut.i);
+    if (me.id === "touma" && open && v.tech("hikkake")) return T("hikkake", shut.i);
+    if (duo) return { type: "duo", partner: duo.partner, key: duo.key };
+  }
+
   // 弱らせてから重い一撃
   if (
     me.id === "nagi" &&
@@ -237,7 +271,7 @@ export function roles(b) {
       : ["返し波", "潮けむり", "大潮"];
     const pick = order
       .map((name) => c.duo.find((d) => d.name === name))
-      .find(Boolean);
+      .find(Boolean) || c.duo[0];
     return { type: "duo", partner: pick.partner, key: pick.key };
   }
   if (c.wait && live.some((h) => h !== me && h.gauge >= 45 && h.gauge < 100))
@@ -299,7 +333,7 @@ export function roles(b) {
 // 1戦。勝てば "win"。長引いたら負けに数える
 export function fight(id, lv, policy, seed) {
   const rec = BATTLES[id].rec;
-  const b = createBattle(PARTY, id, seeded(seed), makeParty(lv, rec), BAG);
+  const b = createBattle(teamOf(id), id, seeded(seed), makeParty(lv, rec), BAG);
   for (let i = 0; i < 40000 && !b.result; i++) {
     tick(b, 50);
     if (!b.active) continue;
@@ -349,7 +383,7 @@ function table(n) {
     const rec = BATTLES[id].rec;
     const lo = Math.max(1, rec - 2);
     const same = lo === rec; // 推奨Lv1 は、これより下が無い
-    const a = rate(id, rec, brute, n);
+    const a = rate(id, rec, KIND[id] === "2人" ? simple : brute, n);
     const bLow = same ? null : rate(id, lo, brute, n);
     const r = rate(id, lo, roles, n);
     const story = KIND[id] === "筋";

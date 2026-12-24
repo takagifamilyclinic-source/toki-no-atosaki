@@ -4,7 +4,7 @@ import { nearestWalkable } from "./overworld.js";
 import { ERAS } from "./state.js";
 import { test } from "./cond.js";
 
-const MAP_ERAS = ["now", "past", "dusk"]; // 入り江の全体図がある時代
+export const MAP_ERAS = ["now", "past", "dusk"]; // 入り江の全体図がある時代
 
 export const WHY_TEXT = {
   same: "いまいる時代",
@@ -28,9 +28,10 @@ export function canSwitch(s, toEra) {
   }
   // 知っている時代へは、訳が言えてから渡る（場面ごとの lock）
   if (s.mode === "scene") {
-    const lk = (SCENES[s.sceneId].lock || {})[toEra];
-    if (lk && !test(lk.unless, s.flags))
-      return { ok: false, why: "stuck", text: lk.why };
+    // 1つでも、順に見る並びでもよい（「まだ訳が無い」「もう過ぎた」のように、止める訳が変わる所）
+    for (const lk of [].concat((SCENES[s.sceneId].lock || {})[toEra] || []))
+      if (!test(lk.unless, s.flags))
+        return { ok: false, why: "stuck", text: lk.why };
   }
   if (s.mode === "scene" && !SCENES[s.sceneId].outdoor)
     return { ok: false, why: "indoor" };
@@ -41,7 +42,11 @@ export function canSwitch(s, toEra) {
     // 全体図の無い時代（帆の時代）へは、その時代の場面がある土地からだけ
     if (!MAP_ERAS.includes(toEra) && !(place && place.scene[toEra]))
       return { ok: false, why: "far" };
-  } else if (!MAP_ERAS.includes(toEra)) return { ok: false, why: "far" };
+  } else if (!MAP_ERAS.includes(toEra)) {
+    // 全体図からは渡れない時代。入り江の20年前に用があるあいだは、渡り口を教える
+    const port = toEra === "oya" && s.flags.z_hanashi && !s.flags.z_modoru;
+    return { ok: false, why: "far", ...(port ? { text: "20年前へは、港の浜から渡る。" } : {}) };
+  }
   return { ok: true };
 }
 

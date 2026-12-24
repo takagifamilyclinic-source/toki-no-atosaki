@@ -9,7 +9,7 @@ import {
   placeAt,
   nearestWalkable,
 } from "../src/overworld.js";
-import { canSwitch, switchEra } from "../src/era.js";
+import { canSwitch, switchEra, MAP_ERAS } from "../src/era.js";
 import { createRunner, KNOWN } from "../src/events.js";
 import { EVENTS } from "../src/data/script.js";
 import { SCENES } from "../src/data/scenes.js";
@@ -95,8 +95,9 @@ t("全体図: 歩ける所", () => {
   assert.equal(walkable("now", {}, -5, 300), false);
   assert.equal(walkable("now", {}, NaN, 300), false);
   // 入り江の外の土地（far）は全体図に無いので除く
+  // 20年前の入り江には全体図が無い（浜から渡り、出口を伝って歩く）ので、全体図のある時代だけを見る
   for (const p of PLACES.filter((q) => !q.far))
-    for (const era of Object.keys(p.scene))
+    for (const era of Object.keys(p.scene).filter((e) => MAP_ERAS.includes(e)))
       assert.equal(walkable(era, {}, p.x, p.y), true, p.id + era);
 });
 
@@ -1158,7 +1159,7 @@ t("回復わざ: 覚えた頃のわざの力の最大で、2〜3回しか使え�
   let seen = 0;
   for (const [who, list] of Object.entries(TECHS))
     for (const tech of list) {
-      if (!tech.eff.heal) continue;
+      if (!tech.eff.heal || tech.eff.once) continue; // 1回きりの物（客の握り飯）は別
       seen++;
       const st = newHero(who);
       st.lv = tech.lv;
@@ -1328,7 +1329,7 @@ t("引き返す: 出来事を途中でやめると、戦いの後の旗は立た
     const cmds = flat(EVENTS[id]);
     const at = cmds.findIndex((c) => c[0] === "battle");
     assert.ok(at >= 0, id);
-    for (const c of cmds.slice(0, at)) assert.ok(c[0] === "say" || c[0] === "if", id + " " + c[0]);
+    for (const c of cmds.slice(0, at)) assert.ok(["say", "if", "bgm", "snd"].includes(c[0]), id + " " + c[0]);
   }
 });
 
@@ -1400,7 +1401,7 @@ t("1章: 入り江を出てから一の輪・母の紐まで通る。遠い土�
   for (const id of ["m_kui", "m_kagiban"]) {
     const cmds = EVENTS[id];
     const at = cmds.findIndex((c) => c[0] === "battle");
-    for (const c of cmds.slice(0, at)) assert.equal(c[0], "say", id);
+    for (const c of cmds.slice(0, at)) assert.ok(["say", "bgm", "snd"].includes(c[0]), id);
   }
 });
 
@@ -2610,7 +2611,8 @@ t("人物のコマ: 7人の歩き・待ち・攻撃がそろい、絵の大き�
   const { SHEETS } = await import("../src/data/sheets.js");
   const M = await import("../src/motion.js");
   const count = { pc: 18, st: 8, at: 10 };
-  for (const id of Object.keys(HEROES))
+  // 客（その戦いだけ加わる人）は、絵ができるまでは描いた形で出す
+  for (const id of Object.keys(HEROES).filter((h) => !HEROES[h].guest || HAVE.includes("hero_" + h)))
     for (const [k, n] of Object.entries(count)) {
       const name = `${k}_${id}`;
       const m = SHEETS[name];
@@ -2767,4 +2769,344 @@ t("重い端末への備え: 速ければそのまま、重ければ粗く、ま
   assert.equal(run([40, 20, 16.7]), 1);
   assert.equal(run([60, 50, 16.7]), 2);
   assert.equal(run([33.3, 33.3, 33.3]), 0);
+});
+
+// ---- 名札と、8章 ----
+t("名札: 名のる前は見たままの呼び方、名のったあとは名前で出る。表の旗は、どれも本当に立つ", async () => {
+  const { KNOWN_AS } = await import("../src/data/known.js");
+  const { labelOf } = await import("../src/scene.js");
+  const raised = new Set();
+  const walk = (cmds) => {
+    for (const c of cmds || []) {
+      if (c[0] === "flag") raised.add(c[1]);
+      if (c[0] === "if") { walk(c[2]); walk(c[3]); }
+      if (c[0] === "choice") for (const o of c[2]) walk(o[1]);
+    }
+  };
+  Object.values(EVENTS).forEach(walk);
+  const people = Object.values(SCENES).flatMap((sc) => (sc.objs || []).filter((o) => o.kind === "person"));
+  for (const [id, [flag, name]] of Object.entries(KNOWN_AS)) {
+    assert.ok(raised.has(flag), flag);
+    const o = people.find((p) => p.id === id);
+    assert.ok(o, id);
+    assert.equal(labelOf(o, {}), o.label);
+    assert.equal(labelOf(o, { [flag]: true }), name);
+  }
+  // 名札（しゃべる人）と、頭の上の名前がそろう
+  const said = new Set();
+  const says = (cmds) => {
+    for (const c of cmds || []) {
+      if (c[0] === "say" && c[1]) said.add(c[1]);
+      if (c[0] === "if") { says(c[2]); says(c[3]); }
+      if (c[0] === "choice") for (const o of c[2]) says(o[1]);
+    }
+  };
+  Object.values(EVENTS).forEach(says);
+  for (const [, name] of Object.values(KNOWN_AS)) assert.ok(said.has(name), name);
+});
+
+// 8章を、はじめから終わりまで歩く。tell＝若い父に「言う」か
+async function walkCh8(tell, light = false) {
+  const { hiddenIds, isHush, isQuiet } = await import("../src/scene.js");
+  const { teamFor } = await import("../src/battle.js");
+  const s = newState();
+  const heard = [];
+  const r = createRunner(s, { snd: (n) => heard.push(n) });
+  const said = [];
+  const teams = {};
+  let pick = 0;
+  const run = (id) => {
+    assert.ok(r.start(EVENTS[id]), id);
+    const from = said.length;
+    let last = null;
+    for (let i = 0; i < 1500 && r.busy; i++) {
+      if (r.view && r.view !== last && r.view.kind === "say") said.push(`${r.view.who}：${r.view.text}`);
+      last = r.view;
+      if (r.view && r.view.kind === "battle") {
+        teams[r.view.id] = teamFor(s, r.view.id);
+        if (r.view.id === "hari_nushi" && light) s.flags.z_hikari = true;
+        r.resolve("win");
+      } else if (r.view && r.view.kind === "choice") r.choose(pick);
+      else r.tap();
+      r.tick(5000);
+    }
+    assert.equal(r.busy, false, id);
+    return said.slice(from).join("\n");
+  };
+  const see = (id) => visibleObjs(SCENES[s.sceneId], s.flags).some((o) => o.id === id);
+  const go = (id) => { s.sceneId = id; s.era = SCENES[id].era; };
+  // 着いたとたんに起きる出来事を、起きなくなるまで進める
+  const settleIn = () => {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      const ev = enterEvent(SCENES[s.sceneId], s.flags);
+      if (!ev) break;
+      out.push(ev);
+      run(ev);
+    }
+    return out;
+  };
+  for (const f of ["intro", "gone", "cord", "sayo", "watch", "hayase", "pile", "end", "m_end", "s_end", "t_end", "t_promise", "t_bell", "k_end", "i_end", "r_end", "w_end1", "q_cho", "kokoro", "ch8", "kure", "uro", "note"]) s.flags[f] = true;
+  for (const id of ["sayo", "hayase", "ganji", "migiwa", "tsugumi", "homura"]) join(s, id);
+  s.team = ["nagi", "sayo", "tsugumi"];
+  s.visited = ["now", "oya", "sail", "past", "dusk", "kodai", "taiko"];
+  s.items.cord = 2;
+  s.mode = "scene";
+  go("port_now");
+  return { s, r, run, see, go, settleIn, said, heard, teams, setPick: (n) => (pick = n), hidden: () => hiddenIds(SCENES[s.sceneId], s.flags), hush: () => isHush(SCENES[s.sceneId], s.flags), quiet: () => isQuiet(SCENES[s.sceneId], s.flags), tell };
+}
+
+for (const tell of [true, false])
+  t(`8章: 絵本の話→20年前の夜明け前→朝→昼→夕方→音の無い浜→現在→帳面→ハカリ（父に${tell ? "言う" : "言わない"}）`, async () => {
+    const w = await walkCh8(tell, !tell);
+    const { s, run, see, go, settleIn } = w;
+    // 7章の終わりを見るまで、話は始まらない。訳が無いうちは渡れない
+    assert.doesNotMatch(run("kid"), /つぎの日は/);
+    assert.equal(canSwitch(s, "oya").ok, false);
+    s.flags.w_end2 = true;
+    assert.match(run("kid"), /つぎの日は/);
+    assert.ok(s.flags.z_hanashi);
+    assert.deepEqual(canSwitch(s, "oya"), { ok: true });
+    s.sceneId = "hill_now";
+    assert.match(canSwitch(s, "oya").text, /港の浜から/); // はじめて渡るのは港から
+    s.sceneId = "port_now";
+    switchEra(s, "oya");
+    assert.equal(s.sceneId, "port_oya");
+    assert.deepEqual(settleIn(), ["z_tsuku"]);
+    assert.deepEqual(w.hidden(), []); // 夜明け前は、だれも起きていない
+    go("hill_oya");
+    assert.deepEqual(settleIn(), ["z_oka"]);
+    go("hillcellar_oya");
+    assert.equal(see("touma_waka"), false);
+    assert.deepEqual(settleIn(), ["z_utsushi", "z_asa"]); // 見終わると、朝の丘へ出る
+    assert.equal(s.sceneId, "hill_oya");
+    assert.ok(w.heard.includes("kane"));
+    go("port_oya");
+    assert.deepEqual(settleIn(), ["z_hiru"]);
+    assert.deepEqual(w.hidden().sort(), ["ganji", "homura", "tsugumi"]);
+    assert.equal(see("seri_waka"), false); // 子どもの影ふみと、ハカリに会ってから
+    for (const id of ["z_otoko", "z_takidashi", "z_nabe", "z_neya", "z_yoro", "z_tsuka", "z_hakari16", "z_nazuna"]) run(id);
+    assert.equal(see("hakari16"), false);
+    assert.equal(see("seri_waka"), true);
+    run("z_meshi");
+    assert.equal(see("itahagi"), false); // 夕方は、みんな家の中
+    assert.equal(visibleExits8("hill_oya", s).includes("hillcellar_oya"), true);
+    go("hill_oya");
+    assert.deepEqual(settleIn(), ["z_yuoka"]);
+    go("hillcellar_oya");
+    assert.deepEqual(settleIn(), []);
+    assert.equal(w.hidden().length, 6); // ナギひとりで下りる
+    assert.equal(w.quiet(), false);
+    w.setPick(tell ? 0 : 1);
+    run("z_touma");
+    assert.deepEqual(w.teams.hari_nushi, ["nagi", "touma"]);
+    assert.ok(tell ? s.flags.z_iu && !s.flags.z_iwanai : s.flags.z_iwanai && !s.flags.z_iu);
+    assert.ok([...s.beadBox, ...Object.values(s.heroes).flatMap((h) => h.beads)].some((b) => b.id === "kagi"));
+    assert.ok(w.heard.includes("hush"));
+    assert.equal(s.sceneId, "hill_oya");
+    assert.deepEqual(settleIn(), ["z_shizuka"]); // 外へ出ると、音が無い
+    assert.equal(w.hush(), true);
+    go("port_oya");
+    assert.deepEqual(settleIn(), []);
+    assert.equal(w.hush(), true);
+    go("kane_oya");
+    assert.deepEqual(settleIn(), ["z_hama"]);
+    assert.equal(canSwitch(s, "now").ok, false); // 鐘が鳴るまで帰れない
+    const talk = run("z_kane");
+    assert.ok(!w.teams.kane_hari.includes("tsugumi"));
+    assert.equal(w.teams.kane_hari.length, 3);
+    assert.match(talk, /「?あしたも、撞いてね/);
+    assert.equal(s.sceneId, "port_now"); // 現在の港へ帰る
+    assert.equal(w.hush(), false);
+    assert.equal(canSwitch(s, "oya").ok, false); // もう過ぎた日
+    assert.equal(see("kane_onna_now"), true);
+    assert.match(run("z_haha"), /ツグミ。……いい名だね/);
+    go("lhtop_now");
+    const note = run("note");
+    assert.match(note, /おれだった/);
+    assert.match(note, tell ? /帰るまで、番をする/ : /何か言いかけて、やめた/);
+    assert.match(note, tell ? /願わずに済んだ夜。1つ/ : /願った数は、もう数えない/); // 父が芯に願ったかどうか
+    go("kane_dusk");
+    assert.equal(see("hakari"), true);
+    assert.match(run("z_hakari"), tell ? /恨む相手が、また1人、減りました/ : /言わなくて、正解です/);
+    assert.ok(s.flags.z_end);
+    // 言わなかったことが、言った時だけの行に混ざらない
+    assert.equal(w.said.some((x) => /undefined/.test(x)), false);
+  });
+
+const visibleExits8 = (id, s) => (SCENES[id].exits || []).filter((e) => test(e.when, s.flags)).map((e) => e.to);
+
+t("8章: 紐は、4人のうち2人まで。結んだ人が、その場所に現れる", async () => {
+  for (const [a, b] of [["mother", "uro"], ["father", "misago"], ["mother", "father"], ["uro", "misago"]]) {
+    const w = await walkCh8(true);
+    const { s, run, see, go } = w;
+    for (const f of ["w_end2", "z_hanashi", "z_modoru", "z_haha", "z_note", "z_end", "q_misago", "q_te"]) s.flags[f] = true;
+    const at = { mother: ["home_now", "mother"], father: ["lhtop_now", "isu"], uro: ["hill_dusk", "uro"], misago: ["nagisa_taiko", "q_misago"] };
+    w.setPick(0);
+    for (const k of [a, b]) {
+      go(at[k][0]);
+      run(at[k][1]);
+      assert.ok(s.flags["tie_" + k], k);
+    }
+    assert.equal(s.items.cord || 0, 0, `${a}・${b}`);
+    // 3人めには、結ぶかどうかを聞かれない
+    for (const k of Object.keys(at).filter((x) => x !== a && x !== b)) {
+      go(at[k][0]);
+      run(at[k][1]);
+      assert.ok(!s.flags["tie_" + k], k);
+    }
+    go("lhtop_now");
+    assert.equal(see("father"), !!s.flags.tie_father);
+    go("port_now");
+    assert.equal(see("uro"), !!s.flags.tie_uro);
+    assert.equal(s.r, undefined);
+  }
+});
+
+t("8章の戦い: 殻は「潮あかり」で割れて、しばらくすると張り直す。父の握り飯は1度きり。父の光は、ホムラの回数に足さない", async () => {
+  const B = await import("../src/battle.js");
+  const s = newState();
+  while (s.heroes.nagi.lv < 30) { s.heroes.nagi.lv += 1; }
+  s.heroes.nagi.hp = 9999;
+  s.heroes.nagi.tp = 999;
+  const b = B.createBattle(["nagi", "touma"], "hari_nushi", () => 0.5, s.heroes, s.items);
+  const f = b.foes[0];
+  assert.equal(f.shellOn, true);
+  const [nagi, touma] = b.heroes;
+  assert.equal(touma.id, "touma");
+  assert.ok(Math.abs(touma.lv - 30) <= 2);
+  const turn = (h, cmd) => { b.active = h.id; return B.act(b, cmd); };
+  // 殻のあいだは、はじかれる。光はもっと通らない
+  f.def = 0;
+  const hit = (h, cmd) => { const was = f.hp; h.tp = 99; assert.ok(turn(h, cmd)); return was - f.hp; };
+  const kaminari = { type: "tech", id: touma.techs.find((x) => x.eff.light).id, target: 0 };
+  const shut = [hit(nagi, { type: "attack", target: 0 }), hit(touma, kaminari)];
+  f.shellOn = false;
+  const open = [hit(nagi, { type: "attack", target: 0 }), hit(touma, kaminari)];
+  f.shellOn = true;
+  assert.ok(shut[0] < open[0] * 0.5, "殻にはじかれる");
+  assert.ok(shut[1] < open[1] * 0.15, "光は、殻に吸われる");
+  assert.equal(b.light || 0, 0);
+  assert.equal(b.guestLight, "z_hikari");
+  // 握り飯は1度きり
+  const nigiri = touma.techs.find((x) => x.eff.once);
+  nagi.hp = 1;
+  assert.ok(turn(touma, { type: "tech", id: nigiri.id }));
+  assert.ok(nagi.hp > 1);
+  b.active = "touma";
+  assert.equal(B.commands(b).techs.find((x) => x.id === nigiri.id).ok, false);
+  assert.equal(B.act(b, { type: "tech", id: nigiri.id }), false);
+  // 「潮あかり」で割れる
+  nagi.gauge = 100;
+  touma.gauge = 100;
+  b.active = "nagi";
+  const duo = B.commands(b).duo.find((d) => d.partner === "touma" && d.name === "潮あかり");
+  assert.ok(duo);
+  assert.ok(B.act(b, { type: "duo", partner: "touma", key: duo.key }));
+  assert.equal(f.shellOn, false);
+  // 張り直す
+  for (const h of b.heroes) { h.maxHp = h.hp = 1e6; }
+  for (let i = 0; i < 40000 && !f.shellOn; i++) { b.active = null; for (const h of b.heroes) h.gauge = 0; B.tick(b, 100); }
+  assert.equal(f.shellOn, true);
+  assert.equal(b.result, null);
+  // 勝つと、記録には「父が芯に願った」ことだけが残る
+  f.hp = 0;
+  b.result = "win";
+  B.settle(b, s);
+  assert.equal(s.light || 0, 0);
+  assert.equal(s.flags.z_hikari, true);
+  assert.equal(s.heroes.touma, undefined);
+});
+
+// ---- 音 ----
+t("sound: every song, ambience and effect that is asked for exists", async () => {
+  const { existsSync, readdirSync, readFileSync } = await import("node:fs");
+  const { BGM, AMB, SE } = await import("../src/data/sounds.js");
+  const T = await import("../src/data/tunes.js");
+  const { BATTLES } = await import("../src/battle.js");
+  const { CUE_MISSED } = await import("../src/data/script.js");
+  const { CUES } = await import("../src/data/cues.js");
+  assert.deepEqual(CUE_MISSED, [], "合図の出だしが、台本と合わない");
+  // 場面・図・題
+  const used = new Set();
+  const want = (q) => {
+    const n = T.bgmFor({ flags: {}, ...q });
+    if (n !== null) {
+      assert.ok(BGM[n], n + " " + JSON.stringify(q));
+      used.add(n);
+    }
+    const a = T.ambFor(q);
+    if (a) assert.ok(AMB[a], a);
+  };
+  want({ title: true });
+  for (const [id, sc] of Object.entries(SCENES)) want({ sceneId: id, era: sc.era });
+  for (const era of ["now", "oya", "sail", "past", "kodai", "taiko", "dusk"]) for (const k of ["map", "sea"]) want({ [k]: true, era });
+  // 戦い
+  for (const [id, b] of Object.entries(BATTLES)) {
+    want({ battleId: id, rec: b.rec });
+    want({ battleId: id, rec: b.rec, win: true });
+    assert.equal(T.bgmFor({ battleId: id, rec: b.rec, lose: true }), null);
+  }
+  for (const id of T.BOSS) assert.ok(BATTLES[id], id);
+  // 話の中の曲と音
+  for (const L of Object.values(CUES)) for (const [, bgm, se] of L) {
+    if (bgm) used.add(bgm);
+    assert.ok(!bgm || BGM[bgm], bgm);
+    assert.ok(!se || SE[se], se);
+  }
+  const walk = (cmds) => {
+    for (const c of cmds || []) {
+      if (c[0] === "snd") assert.ok(SE[c[1]], c[1]);
+      if (c[0] === "bgm" && c[1]) assert.ok(BGM[c[1]], c[1]);
+      if (c[0] === "if") { walk(c[2]); walk(c[3]); }
+      if (c[0] === "choice") for (const o of c[2]) walk(o[1]);
+    }
+  };
+  Object.values(EVENTS).forEach(walk);
+  // 戦いの音
+  for (const v of [...Object.values(T.HIT_SE), ...Object.values(T.KIND_SE), ...Object.keys(T.LEAD)]) assert.ok(!v || SE[v], v);
+  // 画面の音（コードの中の sfx("…")）
+  for (const f of readdirSync("src").filter((n) => n.endsWith(".js"))) {
+    const src = readFileSync("src/" + f, "utf8");
+    for (const m of src.matchAll(/\b(?:sfx|ring)\("([a-z0-9]+)"/g)) assert.ok(SE[m[1]], f + " " + m[1]);
+  }
+  // ファイルと、くり返す所
+  for (const [n, b] of Object.entries(BGM)) {
+    assert.ok(existsSync(`assets/bgm_${n}.mp3`), n);
+    assert.ok(b.title, n);
+    if (b.loop) assert.ok(b.loop[0] >= 0 && b.loop[1] > b.loop[0] + 5 && b.loop[1] <= b.sec, n);
+  }
+  for (const [n, a] of Object.entries(AMB)) {
+    assert.ok(existsSync(`assets/amb_${n}.mp3`), n);
+    assert.ok(a.loop[1] > a.loop[0] + 5, n);
+  }
+  assert.ok(existsSync("assets/se.mp3"));
+  const S = Object.values(SE).sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < S.length; i++) assert.ok(S[i][0] >= S[i - 1][0] + S[i - 1][1], "効果音が重なっている");
+});
+
+t("sound: a cue changes the song at its line and the scene's song comes back", async () => {
+  const { bgmFor, songsIn } = await import("../src/data/tunes.js");
+  const s = newState();
+  const heard = [];
+  const r = createRunner(s, { snd: (n) => heard.push(n) });
+  // 地下で、はじめて獣に会う所
+  assert.ok(r.start(EVENTS.watch));
+  const at = {};
+  for (let i = 0; i < 200 && r.busy; i++) {
+    if (r.view.kind === "say") at[r.view.text.slice(0, 8)] = r.bgm;
+    if (r.view.kind === "battle") r.resolve("win");
+    else r.tap();
+  }
+  assert.equal(at["棚に、円い盤が置"], undefined);
+  assert.equal(at["ナギ、うしろ！"], "kage");
+  assert.equal(at["なんだ、今の。"], undefined);
+  assert.equal(r.bgm, undefined);
+  assert.deepEqual(songsIn(EVENTS.watch, {}, () => 1), ["kage", "battle"]);
+  // 父が消えた家は、波の音だけ
+  assert.equal(bgmFor({ sceneId: "home_now", era: "now", flags: {} }), "port");
+  assert.equal(bgmFor({ sceneId: "home_now", era: "now", flags: { gone: true } }), null);
+  assert.equal(bgmFor({ sceneId: "home_now", era: "now", flags: { gone: true, cord: true } }), "port");
+  // 話の中の無音は、場面の曲より強い
+  assert.equal(bgmFor({ sceneId: "home_now", era: "now", over: null }), null);
 });

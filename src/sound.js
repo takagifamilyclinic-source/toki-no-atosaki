@@ -1,172 +1,121 @@
-// 音。効果音と曲を、ブラウザの機能だけで鳴らす（音のファイルは要らない）。
-// assets/bgm_<名前>.mp3 が置いてあれば、その曲は置いたファイルを鳴らす（置くだけで差し替わる）。
-// iPad は、画面に一度触れるまで音が出せない。最初に押されたときに unlock() を呼ぶ。
+// 音。曲・環境音・効果音のファイルを読んで鳴らす。
+// 曲は tools/music/ の楽譜から書き出した assets/bgm_<名前>.mp3、環境音は assets/amb_<名前>.mp3。
+// 効果音は assets/se.mp3 の1本にまとめてある。くり返す所や、何秒めに何があるかは data/sounds.js。
+// どの場面で何を鳴らすかは data/tunes.js。
+// iPhone・iPad は、画面に一度触れるまで音が出せない。最初に押されたときに unlock() を呼ぶ。
+import { BGM, AMB, SE } from "./data/sounds.js";
 
 const KEY = "toki-sound-off";
-const has =
-  typeof window !== "undefined" &&
-  (window.AudioContext || window.webkitAudioContext);
+const has = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+
+// 全体の大きさ。最後に置いた「つぶれ止め」が 4dB ほど持ち上げるので、その分だけ低くしてある
+const LEVEL = { bgm: 0.66, amb: 0.8, se: 0.95 };
+const KEEP = 3; // 読みおえた曲を、いくつまで持っておくか（1曲で35MBほど使う）
 
 let ac = null;
-let master = null;
+let out = null; // { master, bgm, amb, se }
 let off = false;
 try {
-  off =
-    typeof localStorage !== "undefined" && localStorage.getItem(KEY) === "1";
+  off = typeof localStorage !== "undefined" && localStorage.getItem(KEY) === "1";
 } catch {
   off = false;
 }
 
-// ---- 曲 ----
-// 1小節 = 8（8分音符が8つ）。chords は小節ごとの和音。lead は「音名:長さ」、- は休み。
-const TUNES = {
-  title: {
-    bpm: 76,
-    wave: "triangle",
-    chords: "Am F C G Am F G Am",
-    lead: "A4:3 B4:1 C5:4 | C5:3 A4:1 F4:4 | E5:3 D5:1 C5:4 | B4:3 C5:1 D5:4 | E5:3 A5:1 E5:4 | F5:2 E5:2 C5:4 | D5:3 B4:1 G4:4 | A4:8",
-  },
-  now: {
-    bpm: 96,
-    wave: "triangle",
-    chords: "C G Am F C G F C",
-    lead: "E5:2 G5:2 E5:2 C5:2 | D5:2 G4:2 B4:4 | C5:2 E5:2 A4:4 | A4:2 C5:2 F4:4 | E5:2 G5:2 C6:2 G5:2 | D5:3 E5:1 D5:4 | A4:2 C5:2 F5:2 A4:2 | C5:8",
-  },
-  cellar: {
-    bpm: 66,
-    wave: "sine",
-    sparse: true,
-    chords: "Dm Dm Bb A Dm Gm A Dm",
-    lead: "D4:4 -:2 F4:2 | E4:6 -:2 | D4:4 -:2 Bb4:2 | A4:6 -:2 | F4:4 E4:4 | D4:4 G4:4 | E4:4 C#4:4 | D4:8",
-  },
-  past: {
-    bpm: 88,
-    wave: "triangle",
-    chords: "Em D Em A Em D C Em",
-    lead: "E4:2 G4:2 B4:4 | A4:2 F#4:2 D4:4 | E4:2 G4:1 A4:1 B4:4 | C#5:2 B4:2 A4:4 | B4:2 D5:2 E5:4 | D5:2 A4:2 F#4:4 | E4:2 G4:2 C5:2 B4:2 | E4:8",
-  },
-  dusk: {
-    bpm: 60,
-    wave: "sine",
-    sparse: true,
-    chords: "Fm Db Fm Eb Fm Db C C",
-    lead: "C5:6 -:2 | Ab4:4 F4:4 | C5:4 Eb5:4 | Bb4:6 -:2 | Ab4:4 C5:4 | Db5:4 Ab4:4 | G4:6 -:2 | E4:8",
-  },
-  battle: {
-    bpm: 132,
-    wave: "square",
-    drive: true,
-    chords: "Am Am F G Am Am F E",
-    lead: "A4:1 C5:1 E5:2 A4:1 C5:1 E5:2 | E5:2 D5:2 C5:2 B4:2 | A4:1 C5:1 F5:2 A4:1 C5:1 F5:2 | G5:2 F5:2 D5:2 B4:2 | A4:1 C5:1 E5:2 A5:2 E5:2 | A5:2 G5:2 E5:2 C5:2 | F5:2 A5:2 F5:2 C5:2 | E5:4 G#4:4",
-  },
-  boss: {
-    bpm: 144,
-    wave: "square",
-    drive: true,
-    chords: "Dm Dm Bb C Dm Dm Gm A",
-    lead: "D5:1 D5:1 F5:2 D5:1 D5:1 A5:2 | G5:2 F5:2 E5:2 D5:2 | Bb4:1 D5:1 F5:2 Bb5:4 | C5:1 E5:1 G5:2 C6:4 | D5:1 D5:1 F5:2 D5:1 D5:1 A5:2 | A5:2 G5:2 F5:2 E5:2 | G5:2 Bb5:2 G5:2 D5:2 | A5:4 C#5:4",
-  },
-};
+const raw = {}; // 起動のときに先に取っておいた中身（まだ音にしていない）
+const bufs = {}; // 読みおえた音 { 名前: {buf, at} }
+const wait = {}; // 読んでいる途中
+const bad = {}; // 読めなかった時刻。しばらく待ってから、もう一度だけ試す
 
-const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
-function semitone(name) {
-  let n = SEMI[name[0]];
-  if (name[1] === "#") n += 1;
-  if (name[1] === "b") n -= 1;
-  return n;
-}
-
-// 音名（A4 など）→ 周波数
-export function freqOf(note) {
-  const oct = Number(note[note.length - 1]);
-  const n = semitone(note.slice(0, -1)) + (oct - 4) * 12 - 9;
-  return 440 * Math.pow(2, n / 12);
-}
-
-// 曲を「何拍目に何を鳴らすか」の表にする。steps[i] = [{f, len, voice}]
-export function compile(tune) {
-  const chords = tune.chords.split(" ");
-  const steps = Array.from({ length: chords.length * 8 }, () => []);
-  let at = 0;
-  for (const tok of tune.lead.split(/[\s|]+/).filter(Boolean)) {
-    const [name, len] = tok.split(":");
-    if (name !== "-")
-      steps[at].push({ f: freqOf(name), len: Number(len), voice: "lead" });
-    at += Number(len);
-  }
-  chords.forEach((c, bar) => {
-    const minor = c.endsWith("m");
-    const root = semitone(minor ? c.slice(0, -1) : c);
-    const f = (semi, oct) =>
-      440 * Math.pow(2, (root + semi + (oct - 4) * 12 - 9) / 12);
-    const third = minor ? 3 : 4;
-    const base = bar * 8;
-    if (tune.drive) {
-      // 戦い：低い音を刻む
-      for (let i = 0; i < 8; i++)
-        steps[base + i].push({
-          f: f(i % 4 === 3 ? 7 : 0, 2),
-          len: 1,
-          voice: "bass",
-        });
-      [0, 3, 6].forEach((i) =>
-        steps[base + i].push({ f: f(third, 4), len: 1, voice: "arp" }),
-      );
-    } else if (tune.sparse) {
-      steps[base].push({ f: f(0, 2), len: 8, voice: "bass" });
-      steps[base + 4].push({ f: f(7, 3), len: 4, voice: "arp" });
-    } else {
-      steps[base].push({ f: f(0, 2), len: 4, voice: "bass" });
-      steps[base + 4].push({ f: f(7, 2), len: 4, voice: "bass" });
-      [0, 7, 12, third + 12, 12, 7, third, 7].forEach((semi, i) =>
-        steps[base + i].push({ f: f(semi, 3), len: 1, voice: "arp" }),
-      );
-    }
-  });
-  return { steps, sec: 30 / tune.bpm, wave: tune.wave };
-}
-
-const SONGS = {};
-for (const k of Object.keys(TUNES)) SONGS[k] = compile(TUNES[k]);
-const FILES = {}; // 置いてある曲のファイル
-
-let want = null; // 鳴らしたい曲
-let cur = null; // {name, song, gain, step, next} | {name, audio}
+const now = () => ac.currentTime;
 
 function ensure() {
   if (!has || ac) return;
-  ac = new (window.AudioContext || window.webkitAudioContext)();
-  master = ac.createGain();
-  master.gain.value = off ? 0 : 1;
-  const soft = ac.createBiquadFilter();
-  soft.type = "lowpass";
-  soft.frequency.value = 3600;
-  master.connect(soft);
-  soft.connect(ac.destination);
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+  } catch {
+    return;
+  }
+  const g = (v, to) => {
+    const n = ac.createGain();
+    n.gain.value = v;
+    n.connect(to);
+    return n;
+  };
+  // 大きな音が重なっても割れないように、最後で押さえる
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -8;
+  comp.knee.value = 6;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.16;
+  comp.connect(ac.destination);
+  const master = g(off ? 0 : 1, comp);
+  out = { master, bgm: g(LEVEL.bgm, master), amb: g(LEVEL.amb, master), se: g(LEVEL.se, master) };
+  load("se");
 }
 
-// 最初に押されたときに呼ぶ
+const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+
+// 押されるたびに呼ぶ。止まっていたら動かす
 export function unlock() {
   ensure();
-  if (ac && ac.state === "suspended") ac.resume();
-  if (cur && cur.audio && !off && cur.audio.paused)
-    cur.audio.play().catch(() => {});
+  if (ac && ac.state !== "running" && visible()) ac.resume().catch(() => {});
 }
 
-// 置いてある曲があるか、起動のときに一度だけ確かめる
+if (has && typeof document !== "undefined") {
+  // iPhone は「指を離したとき」でないと音を出させてくれないことがある
+  for (const ev of ["touchend", "pointerup", "keydown"]) document.addEventListener(ev, unlock, { capture: true, passive: true });
+  // 画面を離れたら止め、戻ったら続きから鳴らす
+  document.addEventListener("visibilitychange", () => {
+    if (!ac) return;
+    if (visible()) ac.resume().catch(() => {});
+    else ac.suspend().catch(() => {});
+  });
+}
+
+const grab = (name) =>
+  fetch("assets/" + name + ".mp3").then((r) => {
+    if (!r.ok) throw new Error(name + " " + r.status);
+    return r.arrayBuffer();
+  });
+
+// 起動のときに、いちばん先に要るものだけ取っておく
 export function loadSound() {
-  if (typeof document === "undefined") return;
-  for (const name of Object.keys(TUNES)) {
-    const a = new Audio();
-    a.loop = true;
-    a.preload = "auto";
-    a.addEventListener("canplaythrough", () => (FILES[name] = a), {
-      once: true,
+  if (!has || off) return;
+  for (const n of ["se", "bgm_title"]) raw[n] = grab(n).catch(() => null);
+}
+
+function load(name) {
+  if (!ac || bufs[name] || wait[name]) return;
+  if (bad[name] && Date.now() - bad[name] < 15000) return;
+  const got = raw[name] ? raw[name].then((b) => b || grab(name)) : grab(name);
+  delete raw[name];
+  wait[name] = got
+    .then((b) => new Promise((ok, ng) => {
+      const p = ac.decodeAudioData(b, ok, ng); // 古い Safari は約束（Promise）を返さない
+      if (p && p.then) p.then(ok, ng);
+    }))
+    .then((buf) => {
+      bufs[name] = { buf, at: Date.now() };
+      if (name === "se") findHead(buf);
+      trim();
+    })
+    .catch(() => {
+      bad[name] = Date.now();
+    })
+    .finally(() => {
+      delete wait[name];
     });
-    a.addEventListener("error", () => {});
-    a.src = "assets/bgm_" + name + ".mp3";
-  }
+}
+
+// 持ちすぎた曲を、使っていない古い順に手放す
+function trim() {
+  const L = Object.keys(bufs).filter((n) => n.startsWith("bgm_") && !pins.includes(n) && !(cur && "bgm_" + cur.name === n) && n !== "bgm_" + want);
+  L.sort((a, b) => bufs[a].at - bufs[b].at);
+  while (L.length > KEEP - 1) delete bufs[L.shift()];
+  const M = Object.keys(bufs).filter((n) => n.startsWith("amb_") && !(air && "amb_" + air.name === n));
+  M.sort((a, b) => bufs[a].at - bufs[b].at);
+  while (M.length > 4) delete bufs[M.shift()];
 }
 
 export const isMuted = () => off;
@@ -178,204 +127,192 @@ export function toggleMute() {
   } catch {
     // 覚えられなくても鳴らす・消すはできる
   }
-  if (master) master.gain.setTargetAtTime(off ? 0 : 1, ac.currentTime, 0.05);
-  if (cur && cur.audio) {
-    if (off) cur.audio.pause();
-    else cur.audio.play().catch(() => {});
-  }
+  if (out) out.master.gain.setTargetAtTime(off ? 0 : 1, now(), 0.05);
   return off;
 }
 
-function tone(out, f, t, dur, type, vol, slide) {
-  const o = ac.createOscillator();
-  const g = ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f, t);
-  if (slide)
-    o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g);
-  g.connect(out);
-  o.start(t);
-  o.stop(t + dur + 0.03);
+// ---- 効果音 ----
+// mp3 は機種によって頭が少しずれる。頭に入れてある合図の音をさがして、ずれを直す
+let shift = 0;
+function findHead(buf) {
+  const d = buf.getChannelData(0);
+  const n = Math.min(d.length, Math.floor(buf.sampleRate * 0.4));
+  for (let i = 0; i < n; i++)
+    if (Math.abs(d[i]) > 0.2) {
+      shift = i / buf.sampleRate - 0.1;
+      return;
+    }
 }
 
-function noise(out, t, dur, vol, freq) {
-  const n = Math.floor(ac.sampleRate * dur);
-  const buf = ac.createBuffer(1, n, ac.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+// 音の消えた場面。曲も効果音も鳴らさない（話の中の鐘だけは force で通す）
+let hushed = false;
+export function setHush(on) {
+  hushed = !!on;
+}
+
+const last = {}; // 音ごとの、さいごに鳴らした時刻
+let heard = null; // 確かめるとき、鳴らした名を控える
+// opts：force＝音の消えた場面でも鳴らす／delay＝何秒あとに／rate＝高さ／vol＝大きさ
+export function sfx(name, opts = {}) {
+  if (opts === true) opts = { force: true };
+  if (!ac || off || !SE[name] || !bufs.se || ac.state !== "running" || (hushed && !opts.force)) return;
+  // 同じ音が一度に重なったら、1つだけ鳴らす
+  const t0 = now() + Math.max(0, opts.delay || 0);
+  if (last[name] != null && Math.abs(t0 - last[name]) < 0.055) return;
+  last[name] = t0;
+  if (heard) heard.push(name);
+  const [at, sec] = SE[name];
+  const src = ac.createBufferSource();
+  src.buffer = bufs.se.buf;
+  src.playbackRate.value = opts.rate || 1;
+  let to = out.se;
+  if (opts.vol != null && opts.vol !== 1) {
+    to = ac.createGain();
+    to.gain.value = opts.vol;
+    to.connect(out.se);
+  }
+  src.connect(to);
+  src.start(now() + 0.003 + Math.max(0, opts.delay || 0), at + shift, sec + 0.02);
+  if (to !== out.se) src.onended = () => to.disconnect();
+}
+
+// 大きな見せ場のあいだ、曲を引っこめる
+let duckT = 0;
+export function duck(to = 0.35, sec = 1.2) {
+  if (!ac || !out) return;
+  out.bgm.gain.setTargetAtTime(LEVEL.bgm * to, now(), 0.05);
+  duckT = now() + sec;
+}
+
+// ---- 曲と環境音 ----
+let want = null; // 鳴らしたい曲
+let cur = null; // いま鳴っている曲 {name, src, g, t0, from}
+let wantAir = null;
+let air = null;
+const left = {}; // 途中で止めた曲の続き { 名前: {pos, at} }
+
+export function setBgm(name) {
+  want = name && BGM[name] ? name : null;
+}
+export function setAmb(name) {
+  wantAir = name && AMB[name] ? name : null;
+}
+// いつ要るか分からない曲（戦い・勝ち）。先に読んで、手放さない
+let pins = [];
+export function pinBgm(...names) {
+  pins = names.filter((n) => BGM[n]).map((n) => "bgm_" + n);
+  preload(...names);
+}
+// 次に要りそうな曲を、先に読んでおく
+export function preload(...names) {
+  if (off) return;
+  for (const n of names) if (BGM[n]) load("bgm_" + n);
+}
+
+// いま曲のどこを鳴らしているか（秒）
+function posOf(p, loop) {
+  let t = p.from + (now() - p.t0);
+  if (loop && t > loop[1]) t = loop[0] + ((t - loop[0]) % (loop[1] - loop[0]));
+  return t;
+}
+
+function begin(name, buf, loop, bus, from, fadeIn) {
   const src = ac.createBufferSource();
   src.buffer = buf;
-  const fl = ac.createBiquadFilter();
-  fl.type = "bandpass";
-  fl.frequency.value = freq;
-  const g = ac.createGain();
-  g.gain.value = vol;
-  src.connect(fl);
-  fl.connect(g);
-  g.connect(out);
-  src.start(t);
-}
-
-// ---- 効果音 ----
-const SFX = {
-  ok: (t) => {
-    tone(master, 660, t, 0.07, "triangle", 0.2);
-    tone(master, 990, t + 0.06, 0.1, "triangle", 0.18);
-  },
-  next: (t) => tone(master, 520, t, 0.05, "triangle", 0.12),
-  type: (t) => tone(master, 880, t, 0.018, "sine", 0.035),
-  no: (t) => tone(master, 180, t, 0.16, "square", 0.1, 0.7),
-  door: (t) => {
-    noise(master, t, 0.18, 0.25, 500);
-    tone(master, 196, t, 0.2, "sine", 0.18, 0.6);
-  },
-  era: (t) => {
-    [523, 659, 784, 1047, 1319].forEach((f, i) =>
-      tone(master, f, t + i * 0.09, 0.5, "sine", 0.12),
-    );
-    noise(master, t, 0.7, 0.08, 2400);
-  },
-  hit: (t) => {
-    noise(master, t, 0.11, 0.4, 1400);
-    tone(master, 220, t, 0.1, "square", 0.12, 0.5);
-  },
-  hurt: (t) => {
-    noise(master, t, 0.16, 0.4, 420);
-    tone(master, 130, t, 0.18, "sawtooth", 0.14, 0.5);
-  },
-  miss: (t) => noise(master, t, 0.12, 0.14, 3200),
-  // 合体技：せり上がる和音と、当たりの重い音
-  link: (t) => {
-    [392, 523, 659, 784, 1046].forEach((f, i) =>
-      tone(master, f, t + i * 0.11, 0.5 - i * 0.05, "triangle", 0.16),
-    );
-    noise(master, t, 0.7, 0.05, 5200);
-  },
-  linkhit: (t) => {
-    noise(master, t, 0.55, 0.3, 900);
-    tone(master, 110, t, 0.5, "square", 0.16, 0.4);
-    tone(master, 1320, t + 0.02, 0.35, "triangle", 0.12);
-  },
-  bell: (t) => {
-    [880, 1318, 1764].forEach((f, i) => tone(master, f, t, 1.1 - i * 0.25, "sine", 0.13 - i * 0.03));
-  },
-  heal: (t) =>
-    [523, 659, 784].forEach((f, i) =>
-      tone(master, f, t + i * 0.07, 0.3, "sine", 0.16),
-    ),
-  tech: (t) => {
-    tone(master, 392, t, 0.09, "square", 0.1);
-    tone(master, 587, t + 0.08, 0.09, "square", 0.1);
-    tone(master, 784, t + 0.16, 0.22, "square", 0.1);
-  },
-  encounter: (t) => {
-    [330, 262, 330, 262].forEach((f, i) =>
-      tone(master, f, t + i * 0.07, 0.07, "square", 0.12),
-    );
-  },
-  win: (t) => {
-    [523, 523, 523, 659, 784].forEach((f, i) =>
-      tone(
-        master,
-        f,
-        t + [0, 0.12, 0.24, 0.36, 0.56][i],
-        i === 4 ? 0.6 : 0.11,
-        "triangle",
-        0.2,
-      ),
-    );
-  },
-  get: (t) =>
-    [784, 988, 1175, 1568].forEach((f, i) =>
-      tone(master, f, t + i * 0.06, 0.18, "triangle", 0.15),
-    ),
-};
-
-export function sfx(name) {
-  if (!ac || off || !SFX[name]) return;
-  SFX[name](ac.currentTime + 0.005);
-}
-
-// ---- 曲を鳴らす ----
-export function setBgm(name) {
-  want = name;
-}
-
-function stopCur() {
-  if (!cur) return;
-  if (cur.audio) cur.audio.pause();
-  else {
-    cur.gain.gain.setTargetAtTime(0, ac.currentTime, 0.12);
-    const g = cur.gain;
-    setTimeout(() => g.disconnect(), 900);
+  if (loop) {
+    src.loop = true;
+    src.loopStart = loop[0];
+    src.loopEnd = Math.min(loop[1], buf.duration);
   }
-  cur = null;
+  const g = ac.createGain();
+  const t = now() + 0.02;
+  g.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : 1, t);
+  if (fadeIn > 0) g.gain.linearRampToValueAtTime(1, t + fadeIn);
+  src.connect(g);
+  g.connect(bus);
+  src.start(t, from);
+  return { name, src, g, t0: t, from };
 }
 
-const VOL = { lead: 0.085, bass: 0.1, arp: 0.035 };
+function end(p, sec) {
+  const t = now();
+  p.g.gain.cancelScheduledValues(t);
+  p.g.gain.setTargetAtTime(0, t, sec / 4);
+  try {
+    p.src.stop(t + sec + 0.1);
+  } catch {
+    // もう終わっている
+  }
+  p.src.onended = () => p.g.disconnect();
+}
 
-// 毎コマ呼ぶ。少し先の分まで音を予約していく
+const FAST = new Set(["battle", "battle2", "boss", "isari", "win"]);
+let gapT = 0; // 前の曲が引くのを待つ
+let wokeT = 0;
+
+// 毎コマ呼ぶ。鳴らしたい曲と、いまの曲が違えば入れかえる
 export function updateSound() {
   if (!ac) return;
-  const now = ac.currentTime;
-  if (
-    (cur ? cur.name : null) !== want ||
-    (cur && !cur.audio && FILES[cur.name])
-  ) {
-    stopCur();
-    if (want && FILES[want]) {
-      cur = { name: want, audio: FILES[want] };
-      cur.audio.currentTime = 0;
-      cur.audio.volume = 0.5;
-      if (!off) cur.audio.play().catch(() => {});
-    } else if (want && SONGS[want]) {
-      const gain = ac.createGain();
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(1, now + 0.6);
-      gain.connect(master);
-      cur = { name: want, song: SONGS[want], gain, step: 0, next: now + 0.25 };
+  if (ac.state !== "running") {
+    // 電話などで止められたあと、戻れるなら戻る
+    if (visible() && Date.now() - wokeT > 1500) {
+      wokeT = Date.now();
+      ac.resume().catch(() => {});
+    }
+    return;
+  }
+  const t = now();
+  if (duckT && t > duckT) {
+    duckT = 0;
+    out.bgm.gain.setTargetAtTime(LEVEL.bgm, t, 0.35);
+  }
+  const w = off || hushed ? null : want;
+  if (cur && cur.name !== w) {
+    const lp = BGM[cur.name].loop;
+    left[cur.name] = { pos: posOf(cur, lp), at: t };
+    const quick = FAST.has(w) ? 0.18 : hushed ? 0.3 : FAST.has(cur.name) ? 0.5 : 1.1;
+    end(cur, quick);
+    cur = null;
+    gapT = t + (FAST.has(w) ? 0.05 : quick * 0.55);
+  }
+  if (w && !cur) {
+    const b = bufs["bgm_" + w];
+    if (!b) load("bgm_" + w);
+    else if (t >= gapT) {
+      b.at = Date.now();
+      // 戦いなどで途切れた曲は、続きから。間があいたら頭から
+      const q = left[w];
+      const go = q && t - q.at < 100 && !FAST.has(w) && BGM[w].loop;
+      cur = begin(w, b.buf, BGM[w].loop, out.bgm, go ? q.pos : 0, go ? 0.9 : 0);
+      delete left[w];
     }
   }
-  if (!cur || cur.audio) return;
-  if (cur.next < now) cur.next = now + 0.05; // 画面を離れて戻ったとき
-  const { song } = cur;
-  while (cur.next < now + 0.3) {
-    for (const n of song.steps[cur.step]) {
-      const dur = n.len * song.sec;
-      if (n.voice === "lead")
-        tone(
-          cur.gain,
-          n.f,
-          cur.next,
-          dur * 0.95,
-          song.wave,
-          song.wave === "square" ? 0.05 : VOL.lead,
-        );
-      else if (n.voice === "bass")
-        tone(cur.gain, n.f, cur.next, dur * 0.9, "triangle", VOL.bass);
-      else
-        tone(
-          cur.gain,
-          n.f,
-          cur.next,
-          Math.max(0.18, dur * 0.9),
-          "sine",
-          VOL.arp,
-        );
+  const a = off || hushed ? null : wantAir;
+  if (air && air.name !== a) {
+    end(air, hushed ? 0.3 : 1.4);
+    air = null;
+  }
+  if (a && !air) {
+    const b = bufs["amb_" + a];
+    if (!b) load("amb_" + a);
+    else {
+      b.at = Date.now();
+      const [s0, s1] = AMB[a].loop;
+      air = begin(a, b.buf, AMB[a].loop, out.amb, s0 + Math.random() * (s1 - s0), 1.6);
     }
-    cur.step = (cur.step + 1) % song.steps.length;
-    cur.next += song.sec;
   }
 }
 
-// いまの様子から、鳴らす曲を決める
-export function pickBgm({ title, battleId, strong, sceneId, era }) {
-  if (title) return "title";
-  if (battleId) return strong ? "boss" : "battle";
-  if (sceneId && /cellar|isodo/.test(sceneId)) return "cellar";
-  return era === "past" ? "past" : era === "dusk" ? "dusk" : "now";
+// 確かめるための窓口
+export function soundHeard() {
+  const L = heard || [];
+  heard = [];
+  return L;
 }
+export function soundTap() {
+  const a = ac.createAnalyser();
+  a.fftSize = 32768;
+  out.master.connect(a);
+  return a;
+}
+export const soundState = () => ({ ctx: ac && ac.state, bgm: cur && cur.name, want, amb: air && air.name, wantAir, hushed, off, loaded: Object.keys(bufs), shift, bad: Object.keys(bad) });

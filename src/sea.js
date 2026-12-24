@@ -11,6 +11,7 @@ import { CH7_SEA_PORTS, CH7_SEA_AT } from "./data/ch7.js";
 import { CH7B_SEA_PORTS, CH7B_SEA_AT } from "./data/ch7b.js";
 import { test } from "./cond.js";
 import { ART, drawArt } from "./art.js";
+import { sfx } from "./sound.js";
 
 const BACK = { x: W - 250, y: 24, w: 226, h: 54 };
 const SAIL_S = 2.6; // 1つの航路にかかる秒
@@ -50,6 +51,7 @@ export function createSea(s) {
     }
     to = p;
     k = 0;
+    sfx("fune");
     face = p.x >= here.x ? 1 : -1;
     return true;
   };

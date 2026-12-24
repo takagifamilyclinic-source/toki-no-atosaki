@@ -201,6 +201,10 @@ export const HAVE = [
   "walk_ganji",
   "walk_migiwa",
   "bg_home_now_taken",
+  "bg_port_oya",
+  "bg_hillcellar_oya",
+  "bg_hillcellar_yu",
+  "op_kage5",
 ];
 
 export const ART = {};

@@ -2,6 +2,7 @@
 import { W, H } from "./data/world.js";
 import { CHARA } from "./render.js";
 import { drawArt } from "./art.js";
+import { sfx } from "./sound.js";
 import {
   GEAR,
   ITEMS,
@@ -138,6 +139,7 @@ export function createBag(s) {
     if (tb) {
       sel = tb.id;
       note = "";
+      sfx("next");
       return;
     }
     for (let i = 0; i < SLOTS.length; i++) {
@@ -145,6 +147,7 @@ export function createBag(s) {
         const kind = SLOTS[i];
         const before = s.heroes[sel][kind];
         equipNext(s, sel, kind);
+        sfx(s.heroes[sel][kind] === before ? "no" : "equip");
         note =
           s.heroes[sel][kind] === before ? "替えの装備を持っていない" : GEAR[s.heroes[sel][kind]].name + "に持ち替えた";
         return;
@@ -156,11 +159,13 @@ export function createBag(s) {
     }
     if (inRect(BEST, px, py)) {
       equipBest(s);
+      sfx("equip");
       note = "全員、手持ちでいちばん強い装備にした";
       return;
     }
     const it = itemRows().find((r) => inRect(r, px, py));
-    if (it)
+    const had = it ? s.items[it.key] || 0 : 0;
+    if (it) {
       note = ITEMS[it.key].battleOnly
         ? "これは戦闘用。戦いの中で使おう"
         : ITEMS[it.key].fieldOnly && !confirmEat(it.key)
@@ -168,6 +173,8 @@ export function createBag(s) {
           : useItem(s, it.key, sel)
           ? HERO_BASE[sel].name + "に" + ITEMS[it.key].name + "を使った"
           : "いまは使っても効果がない";
+      sfx((s.items[it.key] || 0) < had ? "heal" : "no");
+    }
   };
 
   m.draw = (ctx, t) => {
@@ -325,6 +332,7 @@ export function createShop(s, shopId) {
     if (!r) return;
     const g = GEAR[r.key] || ITEMS[r.key];
     const res = buy(s, r.key);
+    sfx(res === "ok" ? "coin" : "no");
     note =
       res === "ok"
         ? talk.ok +

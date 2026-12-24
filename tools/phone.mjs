@@ -25,7 +25,8 @@ await pg.route("https://ev.test/**", (r) => {
 await pg.goto("https://ev.test/blank");
 await pg.evaluate(async (what) => {
   const { newState } = await import("/src/state.js");
-  const { newHero } = await import("/src/data/rpg.js");
+  const { newHero: hero0, gainExp, expNeed } = await import("/src/data/rpg.js");
+  const newHero = (h, lv) => { const st = hero0(h); while (st.lv < lv) gainExp(h, st, expNeed(st.lv) - st.exp); return st; };
   const { KEY, serialize } = await import("/src/save.js");
   const s = newState();
   for (const h of ["nagi", "sayo", "hayase"]) { s.heroes[h] = newHero(h, 4); s.heroes[h].hp = 9999; }

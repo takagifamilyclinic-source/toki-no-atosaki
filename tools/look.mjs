@@ -25,7 +25,8 @@ await Promise.all(jobs.map(async (job, n) => {
     const A = await import("/src/art.js");
     const R = await import("/src/render.js");
     const { newState } = await import("/src/state.js");
-    const { newHero } = await import("/src/data/rpg.js");
+    const { newHero: hero0, gainExp, expNeed } = await import("/src/data/rpg.js");
+    const newHero = (h, lv) => { const st = hero0(h); while (st.lv < lv) gainExp(h, st, expNeed(st.lv) - st.exp); return st; };
     const { SCENES } = await import("/src/data/scenes.js");
     A.loadArt();
     const need = A.HAVE.filter((x) => /^(pc|st|at|foe|npc|walk|hero)_|bg_(port|mio|hill|iso)_/.test(x));

@@ -1,6 +1,7 @@
 // 結び玉の画面。舫い紐の穴に玉を通す・外す。
 import { W } from "./data/world.js";
 import { CHARA } from "./render.js";
+import { sfx } from "./sound.js";
 import { panel, box, CLOSE } from "./menu.js";
 import { BEADS, BEAD_STEP, BEAD_STAGE, beadStage, beadSlots, putBead, takeBead, statsOf, HERO_BASE } from "./data/rpg.js";
 
@@ -62,12 +63,14 @@ export function createBeads(s) {
     if (tb) {
       sel = tb.id;
       note = "";
+      sfx("next");
       return;
     }
     const st = s.heroes[sel];
     const sr = slotRows().find((r) => inRect(r, px, py));
     if (sr) {
       const bd = (st.beads || [])[sr.i];
+      sfx(bd ? "equip" : "no");
       if (bd) {
         takeBead(s, sel, bd.id);
         note = BEADS[bd.id].name + "を外した";
@@ -77,6 +80,7 @@ export function createBeads(s) {
     const br = boxRows().find((r) => inRect(r, px, py));
     if (br) {
       const res = putBead(s, sel, br.b.id);
+      sfx(res === "ok" ? "equip" : "no");
       const d = BEADS[br.b.id];
       note =
         res === "ok"

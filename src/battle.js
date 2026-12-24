@@ -8,6 +8,7 @@ import {
   techsOf,
   beadFx,
   gainExp,
+  guestHero,
 } from "./data/rpg.js";
 
 export const HEROES = HERO_BASE;
@@ -251,6 +252,45 @@ export const FOES = {
     chargeMul: 1.5,
     burst: "丸のみ",
     allMul: 1.3,
+  },
+  // ---- 8章：夜の日を移した、つぎの日の潮待 ----
+  // 割れた硝子の海のかけらを背負った獣。刀と槌の「たたかう」で打つと、硝子で手を切る
+  harihami: {
+    name: "ハリハミ",
+    hp: 4700,
+    atk: 97,
+    def: 44,
+    spd: 1.15,
+    kind: "hami",
+    color: "#bcdce6",
+    exp: 640,
+    gold: 340,
+    thorn: 22,
+    thornName: "硝子",
+    pattern: ["hit", "hit", "all"],
+    all: "硝子しぶき",
+    allMul: 0.62,
+  },
+  // 8章の主。背負った波が殻になる。殻のあいだは、ふつうの攻めも光も通りにくい。
+  // 父とナギの「潮あかり」で割れ、しばらくすると張り直す
+  harinushi: {
+    name: "ハリヌシ",
+    hp: 8400,
+    atk: 112,
+    def: 54,
+    spd: 1.0,
+    kind: "hami",
+    color: "#a8d0e0",
+    exp: 6000,
+    gold: 3400,
+    big: true,
+    all: "割れ波",
+    pattern: ["hit", "all", "hit", "charge"],
+    chargeMul: 1.5,
+    chargeText: "波が、せり上がった",
+    burst: "波くずれ",
+    allMul: 1.05,
+    shell: { cut: 0.45, light: 0.1, again: 3, text: "硝子の波が、また閉じた" },
   },
   // ---- 6章：涸れ海 ----
   // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
@@ -671,6 +711,10 @@ export const BATTLES = {
   chin_bi: { rec: 26, foes: ["ushiobi", "ushiobi", "ushiobi"] },
   chin_ito: { rec: 26, foes: ["itohami", "ushiobi", "ushiobi"] },
   tsuribikui: { rec: 28, foes: ["tsuribikui"] },
+  // 8章：20年前の潮待。team＝顔ぶれの決まった戦い／without＝出さない人（ひかえが代わりに出る）
+  z_hari: { rec: 29, foes: ["harihami", "harihami", "harihami"] },
+  hari_nushi: { rec: 30, foes: ["harinushi"], team: ["nagi", "touma"], hint: "「まつ」で2人のゲージをそろえると、れんけいで殻が割れる" },
+  kane_hari: { rec: 29, foes: ["harihami", "harihami", "harihami"], without: ["tsugumi"] },
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
   iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },
@@ -704,6 +748,7 @@ export function isariGrowth(light) {
 }
 
 const DUO = {
+  "akari+hiki": { name: "潮あかり", note: "敵全体に大ダメージ。硝子の殻を割り、傷を受けやすくする" },
   "hiki+nagi": { name: "凪待ち", note: "敵全体を斬り、しばらく止める" },
   "michi+nagi": { name: "夕映え", note: "味方の体力を回復し、敵全体を遅らせる" },
   "nagi+shibuki": { name: "鐘割り", note: "敵全体に大ダメージ。以後、受けるダメージが増える" },
@@ -825,6 +870,16 @@ export function reach(b, heroIndex, target, eff) {
   return out;
 }
 
+// その戦いに出る顔ぶれ
+export function teamFor(s, battleId) {
+  const def = BATTLES[battleId] || {};
+  if (def.team) return def.team.slice();
+  if (!def.without) return s.team;
+  const out = s.team.filter((id) => !def.without.includes(id));
+  for (const id of s.party) if (out.length < s.team.length && !out.includes(id) && !def.without.includes(id)) out.push(id);
+  return out;
+}
+
 export function createBattle(
   partyIds,
   battleId,
@@ -836,7 +891,7 @@ export function createBattle(
   const heroes = partyIds
     .filter((id) => HEROES[id])
     .map((id) => {
-      const st = (roster && roster[id]) || newHero(id);
+      const st = (roster && roster[id]) || (HEROES[id].guest ? guestHero(id, ((roster && roster.nagi) || {}).lv) : newHero(id));
       const m = statsOf(id, st);
       return {
         id,
@@ -873,6 +928,7 @@ export function createBattle(
     hurtMul: 1,
     charging: false,
     cover: !!FOES[key].cover,
+    shellOn: !!FOES[key].shell,
   }));
   return {
     id: battleId,
@@ -908,7 +964,8 @@ function vary(b) {
 function hitFoe(b, index, power, type, pierce = false, covered = false) {
   const f = b.foes[index];
   if (!f || f.hp <= 0) return;
-  const res = (RESIST[f.kind] && RESIST[f.kind][type]) || 1;
+  let res = (RESIST[f.kind] && RESIST[f.kind][type]) || 1;
+  if (f.shellOn) res *= type === "hikari" ? f.shell.light : f.shell.cut;
   const cut = pierce ? 0 : f.def / 2;
   const amount = f.hard
     ? pierce
@@ -927,7 +984,13 @@ function hitFoe(b, index, power, type, pierce = false, covered = false) {
     weak: res > 1,
     dull: res < 1,
     covered,
+    shell: !!f.shellOn,
   });
+  if (f.shellOn && type === "hikari") b.events.push({ kind: "name", text: "硝子が、光を吸った" });
+  else if (f.shellOn && !f.shellSaid) {
+    f.shellSaid = true;
+    b.events.push({ kind: "name", text: "硝子の殻に、はじかれた" });
+  }
 }
 
 // 敵を止める。大きな相手には短くしか効かない（効かないのではなく、短い）
@@ -1006,6 +1069,17 @@ function foeTurn(b, f) {
   }
   const targets = alive(b.heroes);
   if (!targets.length) return;
+  // 割れた殻は、しばらくすると張り直す（その手は打ってこない）
+  if (f.shell && !f.shellOn) {
+    f.shellT = (f.shellT || 0) + 1;
+    if (f.shellT > f.shell.again) {
+      f.shellOn = true;
+      f.hurtMul = 1;
+      b.events.push({ kind: "name", text: f.shell.text });
+      b.events.push({ kind: "shell", side: "foe", index: b.foes.indexOf(f), up: true });
+      return;
+    }
+  }
   f.turns = (f.turns || 0) + 1;
   const mates = b.foes.filter((x) => x !== f && x.hp > 0);
   // 鼓手：味方の敵がいるあいだは太鼓だけ叩く。攻めと速さを少しずつ上げる
@@ -1069,7 +1143,7 @@ function foeTurn(b, f) {
   }
   if (step === "charge") {
     f.charging = true;
-    b.events.push({ kind: "name", text: CHARGE_TEXT });
+    b.events.push({ kind: "name", text: f.chargeText || CHARGE_TEXT });
     return;
   }
   if (step === "ebb") {
@@ -1183,7 +1257,7 @@ export function commands(b) {
       name: t.name,
       tp: t.tp,
       note: t.note,
-      ok: me.tp >= t.tp,
+      ok: me.tp >= t.tp && !(t.eff.once && me.spent && me.spent.includes(t.id)),
       needsTarget: !!(t.eff.one || t.eff.line || t.eff.area),
     })),
     items: Object.keys(ITEMS)
@@ -1211,9 +1285,9 @@ export function commands(b) {
   };
 }
 
-// いまの攻め（攻めを下げられているあいだは弱い）
+// いまの攻め（攻めを下げられているあいだは弱い。鉤の玉は、「まつ」のあとの一手を重くする）
 function pow(h) {
-  return h.atk * (h.atkDown > 0 ? WEAK_MUL : 1);
+  return h.atk * (h.atkDown > 0 ? WEAK_MUL : 1) * (h.poised && h.fx ? 1 + (h.fx.wait || 0) : 1);
 }
 
 // 盾持ちが立っているあいだ、ほかの敵への単体攻撃は盾持ちが受ける
@@ -1332,6 +1406,7 @@ export function act(b, cmd) {
     // 手を出さずに仲間のゲージを待つ。そのあいだ、敵は動く
     if (!c.wait) return false;
     me.hold = true;
+    me.poised = true;
     b.active = null;
     return true;
   }
@@ -1345,7 +1420,10 @@ export function act(b, cmd) {
     for (const f of b.foes) f.gauge = 0;
     for (const h of b.heroes) h.gauge = ti.tail;
     if (ti.stop) for (const f of b.foes) stopFoe(f, ti.stop);
-    for (const h of b.heroes) if (h !== me && h.atkDown > 0) h.atkDown -= 1;
+    for (const h of b.heroes) {
+      if (h !== me && h.atkDown > 0) h.atkDown -= 1;
+      h.poised = false;
+    }
     b.tide = 0;
   } else if (
     cmd.type === "duo" &&
@@ -1356,7 +1434,22 @@ export function act(b, cmd) {
     const key = pickD.key;
     const sum = (pow(me) + pow(mate)) * duoBoost(me, mate, key);
     b.events.push({ kind: "name", text: DUO[key].name });
-    if (key === "hiki+nagi") {
+    if (key === "akari+hiki") {
+      // 潮あかり：父の鉤が殻を引きはがし、ナギが潮で打つ
+      let broke = false;
+      b.foes.forEach((f, i) => {
+        if (f.hp <= 0 || !f.shellOn) return;
+        f.shellOn = false;
+        f.shellT = 0;
+        f.charging = false;
+        f.gauge = 0;
+        broke = true;
+        b.events.push({ kind: "shell", side: "foe", index: i, up: false });
+      });
+      hitAllFoes(b, sum * 1.1, "all");
+      for (const f of b.foes) f.hurtMul = Math.max(f.hurtMul, 1.3);
+      if (broke) b.events.push({ kind: "name", text: "硝子の殻が、割れた" });
+    } else if (key === "hiki+nagi") {
       hitAllFoes(b, sum * 0.9, "all");
       for (const f of b.foes) stopFoe(f, 3500);
     } else if (key === "michi+nagi") {
@@ -1379,14 +1472,22 @@ export function act(b, cmd) {
       for (const f of b.foes) f.miss = true;
     }
     mate.gauge = 0;
+    mate.poised = false;
     if (mate.atkDown > 0) mate.atkDown -= 1;
     b.tide = Math.min(100, b.tide + TIDE.duo);
   } else if (cmd.type === "tech") {
     const t = me.techs.find((x) => x.id === cmd.id) || me.techs[0];
     if (!t || me.tp < t.tp) return false;
+    if (t.eff.once) {
+      // 1つの戦いで1度きりのわざ
+      if (me.spent && me.spent.includes(t.id)) return false;
+      me.spent = (me.spent || []).concat(t.id);
+    }
     useTech(b, me, t, cmd.target);
     if (t.eff.light) {
-      b.light = (b.light || 0) + 1;
+      // 客の光は、記録の回数には足さない（使ったことだけを覚えておく）
+      if (HEROES[me.id].guest) b.guestLight = HEROES[me.id].lightFlag || true;
+      else b.light = (b.light || 0) + 1;
       me.keep = LIGHT_GAUGE;
     }
     b.tide = Math.min(100, b.tide + TIDE.tech);
@@ -1414,7 +1515,7 @@ export function act(b, cmd) {
             index: b.heroes.indexOf(me),
             amount,
             by: j.index,
-            thorn: true,
+            thorn: f.thornName || "とげ",
           });
         }
       }
@@ -1422,6 +1523,7 @@ export function act(b, cmd) {
     b.tide = Math.min(100, b.tide + TIDE.attack);
   }
   if (me.atkDown > 0) me.atkDown -= 1;
+  me.poised = false;
   me.gauge = me.keep || 0;
   me.keep = 0;
   b.active = null;
@@ -1433,6 +1535,7 @@ export function act(b, cmd) {
 export function settle(b, s) {
   if (b.result !== "win") return [];
   s.light = (s.light || 0) + (b.light || 0);
+  if (typeof b.guestLight === "string") s.flags[b.guestLight] = true;
   s.gold = (s.gold || 0) + b.reward.gold;
   for (const k of Object.keys(ITEMS))
     if (k in s.items || k in b.bag) s.items[k] = b.bag[k] || 0;

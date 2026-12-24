@@ -1,3 +1,4 @@
+import { applyCues } from "./cues.js";
 import { CH1_EVENTS, wrapMother } from "./ch1.js";
 import { CH2_EVENTS, wrapMother2, wrapElder2 } from "./ch2.js";
 import { CH3_EVENTS, wrapTsugumi3, wrapMother3, wrapBoat3 } from "./ch3.js";
@@ -6,6 +7,7 @@ import { CH5_EVENTS } from "./ch5.js";
 import { CH6_EVENTS } from "./ch6.js";
 import { CH7_EVENTS } from "./ch7.js";
 import { CH7B_EVENTS } from "./ch7b.js";
+import { CH8_EVENTS, wrapHama8, wrapNote8, wrapMother8, wrapIsu8, wrapFather8, wrapUro8, wrapMisago8 } from "./ch8.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
 import { TSUTSUMI_EVENTS, wrapPilotT, wrapNinaiT } from "./tsutsumi.js";
 import { KOKORO_EVENTS, wrapFisherK, wrapKidK, wrapGuardK, wrapIdoK, wrapKoK, wrapNazunaK, wrapToumokuK, wrapAratameK, wrapTaganeK, wrapSumiK, wrapKadoK, wrapClaimK } from "./kokoro.js";
@@ -802,3 +804,17 @@ EVENTS.claim_hammer = wrapClaimK(EVENTS.claim_hammer);
 Object.assign(EVENTS, TSUTSUMI_EVENTS);
 EVENTS.m_pilot = wrapPilotT(EVENTS.m_pilot);
 EVENTS.s_ninai = wrapNinaiT(EVENTS.s_ninai);
+
+// 8章（ch8.js）。絵本のつぎの日を聞くところから始まり、終わると紐を結ぶ相手を選べる
+Object.assign(EVENTS, CH8_EVENTS);
+EVENTS.kid = wrapHama8(EVENTS.kid);
+EVENTS.granny = wrapHama8(EVENTS.granny);
+EVENTS.note = wrapNote8(EVENTS.note);
+EVENTS.mother = wrapMother8(EVENTS.mother);
+EVENTS.isu = wrapIsu8(EVENTS.isu);
+EVENTS.father_top = wrapFather8(EVENTS.father_top);
+EVENTS.uro = wrapUro8(EVENTS.uro);
+EVENTS.q_misago = wrapMisago8(EVENTS.q_misago);
+
+// 話の途中で変わる曲と音（cues.js）。台本に見つからなかった合図を控えておく（試験で空か見る）
+export const CUE_MISSED = applyCues(EVENTS);

@@ -738,6 +738,7 @@ export const BEADS = {
   suzu: { name: "鈴の玉", kind: "kamae", note: "打たれたとき、ときどき相手の足が止まる", counter: [0.2, 0.25, 0.3] },
   yuno: { name: "湯の花の玉", kind: "kamae", note: "自分の番が来るたび、体力が少し戻る", regen: [0.03, 0.04, 0.05] },
   neishi: { name: "根石の玉", kind: "kamae", note: "溜めた一撃と、全体への攻めの傷を減らす", brace: [0.2, 0.25, 0.3] },
+  kagi: { name: "鉤の玉", kind: "kamae", note: "「まつ」のあとの一手が、重くなる", wait: [0.3, 0.4, 0.5] },
   shio: { name: "塩の玉", kind: "kamae", note: "わざに使う力が減る", save: [1, 1, 2] },
   s_michi: { name: "満ちの潮玉", kind: "shio", note: "型「満ち」が付く。組める2人技が増える", type: "michi", duo: [0, 0.05, 0.1] },
   s_hiki: { name: "引きの潮玉", kind: "shio", note: "型「引き」が付く。組める2人技が増える", type: "hiki", duo: [0, 0.05, 0.1] },
@@ -755,12 +756,12 @@ export function beadSlots(lv) {
 }
 // 通してある玉の効き目を、ひとまとめにする
 export function beadFx(st) {
-  const fx = { hpPct: 0, start: 0, counter: 0, regen: 0, brace: 0, save: 0, types: [], duo: {}, techs: [] };
+  const fx = { hpPct: 0, start: 0, counter: 0, regen: 0, brace: 0, save: 0, wait: 0, types: [], duo: {}, techs: [] };
   for (const bd of (st && st.beads) || []) {
     const d = BEADS[bd.id];
     if (!d) continue;
     const g = beadStage(bd.pts || 0);
-    for (const k of ["hpPct", "start", "counter", "regen", "brace", "save"]) if (d[k]) fx[k] += d[k][g];
+    for (const k of ["hpPct", "start", "counter", "regen", "brace", "save", "wait"]) if (d[k]) fx[k] += d[k][g];
     if (d.type) {
       fx.types.push(d.type);
       fx.duo[d.type] = d.duo[g];
@@ -1196,3 +1197,41 @@ HERO_PROFILE.homura = {
 Object.assign(GEAR_LORE, {
   yari0: "塔の火床の灰をかく道具。穂先は焼けて黒い",
 });
+
+// ---- 8章：若いトウマ。その戦いだけ並ぶ客で、記録には残らない（Lvはナギにそろえる） ----
+HERO_BASE.touma = {
+  name: "トウマ",
+  guest: true,
+  lightFlag: "z_hikari", // 光の技を使って勝つと立つ旗
+  type: "akari",
+  arm: "灯掛けの竿",
+  hp: 128,
+  tp: 16,
+  atk: 23,
+  def: 7,
+  spd: 0.95,
+  grow: { hp: 14, tp: 2, atk: 3, def: 1, spd: 0.015 },
+};
+TECHS.touma = [
+  { id: "hikkake", lv: 1, name: "引っ掛け", tp: 5, note: "敵1体｜竿の鉤で足をさらう。敵の出足が遅れる", eff: { one: 1.6, type: "plain", slow: 30 } },
+  { id: "saobarai", lv: 1, name: "竿払い", tp: 6, note: "敵全体｜長い竿で払う。敵の出足が遅れる", eff: { all: 0.9, type: "plain", slow: 30 } },
+  { id: "nigirimeshi", lv: 1, name: "残りの1つ", tp: 0, note: "味方全体｜最後の握り飯を、半分ずつかじる。固い。1度だけ、体力を大きく回復", eff: { heal: 0.6, once: true } },
+  { id: "ban", lv: 1, name: "番", tp: 5, note: "守り｜前に立って、敵の攻撃を一身に引き受ける。ダメージ半減", eff: { guard: 3 } },
+  { id: "shinrai", lv: 1, name: "芯の雷", tp: 4, note: "光｜芯の火に願って打つ。すぐ次が打てる", eff: { one: 2.6, type: "hikari", light: true } },
+];
+Object.assign(GEAR, {
+  sao0: { kind: "weapon", who: "touma", rank: 4, name: "灯掛けの竿", atk: 34, price: 0 },
+});
+START_WEAPON.touma = "sao0";
+Object.assign(GEAR_LORE, {
+  sao0: "高い所の灯を掛け外しする竿。先に鉄の鉤が付いている",
+});
+// 客の育ち。並ぶ相手とLvをそろえ、全快で出てくる
+export function guestHero(id, lv) {
+  const st = newHero(id);
+  st.lv = Math.max(1, Math.min(MAX_LV, lv || 1));
+  const m = statsOf(id, st);
+  st.hp = m.maxHp;
+  st.tp = m.maxTp;
+  return st;
+}

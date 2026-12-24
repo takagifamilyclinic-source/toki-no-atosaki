@@ -4,6 +4,7 @@ import { W, H } from "./data/world.js";
 import { TEAM_MAX } from "./state.js";
 import { HERO_BASE, HERO_PROFILE, PIP_NAME, FUTA, statsOf } from "./data/rpg.js";
 import { drawArt } from "./art.js";
+import { sfx } from "./sound.js";
 import { CHARA } from "./render.js";
 
 export const TEAM_BTN = { x: 24, y: 136, w: 150, h: 50 };
@@ -61,6 +62,7 @@ export function createTeam(s) {
     }
     const t = teamRects().find((r) => inRect(r, px, py));
     const r = resRects().find((q) => inRect(q, px, py));
+    if (r || t) sfx(t && t.id === "nagi" && !r ? "no" : "ok");
     if (r) {
       if (s.team.length < TEAM_MAX) {
         s.team.push(r.id);

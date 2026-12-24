@@ -6,7 +6,7 @@ import { EVENTS } from "./data/script.js";
 import { placeAt, nearestWalkable, findPath, afloat } from "./overworld.js";
 import { spawn, alive, stepScene, stepMap } from "./roam.js";
 import { BATTLES } from "./battle.js";
-import { canSwitch, switchEra, WHY_TEXT } from "./era.js";
+import { canSwitch, switchEra, WHY_TEXT, MAP_ERAS } from "./era.js";
 import { createRunner } from "./events.js";
 import {
   nearObj,
@@ -15,6 +15,9 @@ import {
   enterEvent,
   visibleObjs,
   visibleExits,
+  hiddenIds,
+  isHush,
+  isQuiet,
 } from "./scene.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
 import * as ui from "./ui.js";
@@ -26,9 +29,11 @@ import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
-import { unlock, loadSound, sfx, setBgm, updateSound, pickBgm, toggleMute, isMuted } from "./sound.js";
+import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard } from "./sound.js";
+import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
 import { KOKORO_OPEN } from "./data/kokoro.js";
+import { CH8_OPEN } from "./data/ch8.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
 const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
@@ -75,7 +80,12 @@ function getStorage() {
   }
 }
 const storage = getStorage();
-const GUARD = { guardMs: 280, typing: true };
+const GUARD = {
+  guardMs: 280,
+  typing: true,
+  snd: (name, force) => sfx(name, { force }),
+  begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0))),
+};
 
 let s = newState();
 let runner = createRunner(s, GUARD);
@@ -119,7 +129,7 @@ let seaStill = null; // 会話の後ろに出す、動かない海の図
 let roamers = []; // いまの場面を歩いている敵
 let roamKey = "";
 // 負けたときに「引き返す」を選べる、調べて始まる戦い（戦いの後にしか旗が立たない出来事）
-const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui"]);
+const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui", "hari_nushi", "kane_hari"]);
 let fighting = null; // 触れて戦っている相手
 let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
 let face = 1; // 向き
@@ -218,7 +228,7 @@ function mapBtn() {
   if (!s || s.mode !== "scene") return null;
   const sc = SCENES[s.sceneId];
   const place = sc && PLACES.find((p) => p.id === sc.place);
-  if (!place || place.far) return null;
+  if (!place || place.far || !MAP_ERAS.includes(sc.era)) return null; // 20年前の入り江にも、全体図は無い
   return { x: 24, y: hasReserve(s) ? 196 : 136, w: 150, h: 50 };
 }
 
@@ -237,7 +247,8 @@ function drawMapBtn(ctx) {
 
 function exitTo(exit) {
   const sc = SCENES[s.sceneId];
-  sfx("door");
+  const to = SCENES[exit.to];
+  sfx(sc.outdoor && (!to || to.outdoor) ? "walk" : "door");
   if (exit.to === "map") {
     const place = PLACES.find((p) => p.id === sc.place);
     s.mode = "map";
@@ -264,6 +275,8 @@ function begin(fresh) {
   // 心残り（寄り道）が開いている版かどうか。版が変われば付け直す
   if (KOKORO_OPEN) s.flags.kokoro = true;
   else delete s.flags.kokoro;
+  if (CH8_OPEN) s.flags.ch8 = true;
+  else delete s.flags.ch8;
   // 7: 地形が変わった後の古い記録でも、立てる所から始める
   if (s.mode === "map") {
     const p = nearestWalkable(s.era, s.flags, s.x, s.y);
@@ -281,6 +294,7 @@ function begin(fresh) {
   wasBusy = false;
   fade = null;
   afterArrive();
+  pinBgm("win", battleTune("", s.heroes.nagi ? s.heroes.nagi.lv : 1));
 }
 
 function onDown(ev) {
@@ -330,6 +344,7 @@ function down(px, py, id) {
   if (bag) {
     bag.tap(px, py);
     if (bag.closed) {
+      sfx("close");
       bag = null;
       save();
     }
@@ -344,7 +359,10 @@ function down(px, py, id) {
         sfx("no");
         say(c.text || WHY_TEXT[c.why]);
       }
-    } else menuOpen = false;
+    } else {
+      sfx("close");
+      menuOpen = false;
+    }
     return;
   }
   if (inBtn(SND_PLAY, px, py)) {
@@ -353,14 +371,14 @@ function down(px, py, id) {
     return;
   }
   if (hitBeadBtn(s, px, py)) {
-    sfx("ok");
+    sfx("open");
     bag = createBeads(s);
     target = null;
     pending = null;
     return;
   }
   if (hitTeamBtn(s, px, py)) {
-    sfx("ok");
+    sfx("open");
     bag = createTeam(s);
     target = null;
     pending = null;
@@ -374,14 +392,14 @@ function down(px, py, id) {
     return;
   }
   if (hitBagBtn(px, py)) {
-    sfx("ok");
+    sfx("open");
     bag = createBag(s);
     target = null;
     pending = null;
     return;
   }
   if (s.flags.watch && ui.hitWatch(px, py)) {
-    sfx("ok");
+    sfx("open");
     menuOpen = true;
     target = null;
     pending = null;
@@ -460,7 +478,7 @@ function nearAct() {
 
 function doAct(a) {
   if (a.place) {
-    sfx("door");
+    sfx(isAfloat() ? "fune" : "walk");
     enterScene(a.place.scene[s.era]);
     return;
   }
@@ -555,7 +573,7 @@ function arrive() {
   if (!p) return;
   if (p.place) {
     if (Math.hypot(p.place.x - s.x, p.place.y - s.y) <= p.place.r + 12) {
-      sfx("door");
+      sfx(isAfloat() ? "fune" : "walk");
       enterScene(p.place.scene[s.era]);
     }
   } else if (p.obj) {
@@ -568,15 +586,26 @@ function arrive() {
 function update(dt) {
   time += dt;
   const bid = battle && runner.view && runner.view.kind === "battle" ? runner.view.id : null;
-  setBgm(
-    pickBgm({
-      title: screen === "title" || !!runner.pic,
-      battleId: bid,
-      strong: !!bid && /nushi|kogashira|kure|kagiban|boss|last/.test(bid),
-      sceneId: s.mode === "scene" ? s.sceneId : null,
-      era: s.era,
-    }),
-  );
+  // 音の消えた場面（8章の夕方）
+  const here = screen === "play" && s.mode === "scene" ? SCENES[s.sceneId] : null;
+  setHush(here && isHush(here, s.flags));
+  const q = {
+    title: screen === "title",
+    battleId: bid,
+    rec: bid ? BATTLES[bid].rec : 0,
+    win: !!bid && !!battle.report,
+    lose: !!bid && battle.battle.result === "lose",
+    over: runner.bgm,
+    pic: runner.pic,
+    quiet: here && isQuiet(here, s.flags),
+    sceneId: here ? s.sceneId : null,
+    map: s.mode === "map",
+    sea: !!sea || (!!s.seaAt && runner.busy),
+    era: s.era,
+    flags: s.flags,
+  };
+  setBgm(bgmFor(q));
+  setAmb(ambFor(q));
   updateSound();
   if (toast && (toast.t -= dt) <= 0) toast = null;
   if (screen !== "play") return;
@@ -585,7 +614,10 @@ function update(dt) {
   // 字が出るたびに小さく鳴らす（3字に1回）
   if (runner.view && runner.view.kind === "say" && runner.view.typed) {
     runner.view.typed = false;
-    if (runner.view.shown % 3 === 1) sfx("type");
+    if (runner.view.shown % 3 === 1) {
+      const v = voiceOf(runner.view.who);
+      sfx("type", { rate: v.rate * (0.97 + Math.random() * 0.06), vol: v.vol });
+    }
   }
   if (runner.view && runner.view.kind === "battle") {
     if (!battle) {
@@ -595,7 +627,6 @@ function update(dt) {
     battle.update(dt * 1000);
     if (battle.done === "win" || battle.done === "leave") {
       leftFight = battle.done === "leave";
-      if (!leftFight) sfx("win");
       battle = null;
       // 調べて始まる強い相手から引き返したときは、出来事ごとやめる（倒したことにしない）
       if (leftFight && !fighting) {
@@ -612,12 +643,15 @@ function update(dt) {
     }
   } else shop = null;
   if (runner.view && runner.view.kind === "sea") {
-    if (!sea) sea = createSea(s);
+    if (!sea) {
+      sea = createSea(s);
+      sfx("open");
+    }
     sea.update(dt);
     if (sea.closed) {
       s.seaDest = sea.dest;
+      sfx(sea.dest === sea.here ? "close" : "splash");
       sea = null;
-      sfx("door");
       runner.resolve("close");
     }
   } else sea = null;
@@ -735,7 +769,8 @@ function actors() {
   const list = [];
   if (battle) return list; // 戦闘中は battleui が描く
   if (isAfloat()) return [{ x: s.x, y: s.y, boat: true, dir: face, moving }];
-  s.team.forEach((id, i) => {
+  const away = s.mode === "scene" ? hiddenIds(SCENES[s.sceneId], s.flags) : [];
+  s.team.filter((id) => !away.includes(id)).forEach((id, i) => {
     const p =
       i === 0
         ? s
@@ -954,6 +989,7 @@ function pollPad() {
     } else if (r.b) {
       if (bag) {
         bag = null;
+        sfx("close");
         save();
       } else if (shop) press(W - 107, 51);
       else if (menuOpen) menuOpen = false;
@@ -970,7 +1006,7 @@ function pollPad() {
   if (bag) return;
   // 上のボタン＝もちもの、L＝なかま、R＝結び玉
   if (r.bag || (r.team && hasReserve(s)) || (r.bead && hasBeads(s))) {
-    sfx("ok");
+    sfx("open");
     bag = r.bag ? createBag(s) : r.team ? createTeam(s) : createBeads(s);
     target = null;
     pending = null;
@@ -983,7 +1019,7 @@ function pollPad() {
       doAct(a);
     }
   } else if (r.start && s.flags.watch) {
-    sfx("ok");
+    sfx("open");
     menuOpen = true;
     target = null;
     pending = null;
@@ -1017,6 +1053,9 @@ window.__toki = {
     return runner.view;
   },
   tap: () => runner.tap(),
+  sound: () => soundState(),
+  soundTap: () => soundTap(),
+  heard: () => soundHeard(),
   choose: (i) => runner.choose(i),
   get state() {
     return s;

@@ -1,4 +1,5 @@
 import { test } from "./cond.js";
+import { KNOWN_AS } from "./data/known.js";
 
 export function visibleObjs(scene, flags) {
   return (scene.objs || []).filter((o) => test(o.when, flags));
@@ -39,4 +40,22 @@ export function clampToBand(scene, x, y, flags) {
 export function enterEvent(scene, flags) {
   for (const e of scene.enter || []) if (test(e.when, flags)) return e.event;
   return null;
+}
+
+// 頭の上に出す名前。名のる前は見たままの呼び方、名のったあとは名前
+export function labelOf(o, flags) {
+  const k = o.kind === "person" && KNOWN_AS[o.id];
+  return k && test(k[0], flags) ? k[1] : o.label;
+}
+
+// いま、この場面で姿を見せていない仲間（昔の自分がいる港では、隠れて動く）
+export function hiddenIds(scene, flags) {
+  return (scene.hide || []).filter((h) => test(h.when, flags)).flatMap((h) => h.ids);
+}
+// 音の消えた場面か。hush＝何も聞こえない／quiet＝曲だけが止まる
+export function isHush(scene, flags) {
+  return !!scene.hush && test(scene.hush, flags);
+}
+export function isQuiet(scene, flags) {
+  return isHush(scene, flags) || (!!scene.quiet && test(scene.quiet, flags));
 }

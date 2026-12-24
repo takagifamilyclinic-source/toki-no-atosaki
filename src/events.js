@@ -53,6 +53,8 @@ export const KNOWN = [
   "choice",
   "sea",
   "seago",
+  "snd",
+  "bgm",
 ];
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
@@ -61,15 +63,19 @@ export function createRunner(s, opts = {}) {
   let lastWho = null;
   const guardMs = opts.guardMs || 0; // say が出てからこの時間は送らない（歩く連打での読み飛ばし防止）
   let queue = [];
+  const ring = (name) => opts.snd && opts.snd(name, false);
   const r = {
     busy: false,
     view: null,
+    bgm: undefined, // 話の中で決めた曲。undefined＝場面の曲のまま、null＝無音
     pic: null, // 画面いっぱいの一枚絵（導入など）。["pic", 名前] で出し、["pic", null] で消す
     start(cmds) {
       if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
       queue = cmds.slice();
       s.seaAt = null; // 海の上の居場所は、1つの出来事の中だけで持つ
+      r.bgm = undefined;
       r.busy = true;
+      if (opts.begin) opts.begin(cmds);
       advance();
       return true;
     },
@@ -89,6 +95,7 @@ export function createRunner(s, opts = {}) {
       r.view = null;
       r.busy = false;
       r.pic = null;
+      r.bgm = undefined;
     },
     // 選択肢を選ぶ。選んだ側の出来事を、続きの前に差しこむ
     choose(i) {
@@ -157,15 +164,24 @@ export function createRunner(s, opts = {}) {
           break;
         case "pic":
           r.pic = c[1] || null;
+          if (r.pic && r.pic.startsWith("bk_")) ring("page"); // 絵本をめくる
+          break;
+        case "bgm":
+          r.bgm = c.length > 1 ? c[1] : undefined;
+          break;
+        case "snd": // 話の中で鳴る音（鐘など）
+          if (opts.snd) opts.snd(c[1], true);
           break;
         case "rest":
           restAll(s);
+          ring("heal");
           break;
         case "gold":
           s.gold = Math.max(0, (s.gold || 0) + (c[1] || 0));
           break;
         case "flash":
           r.view = { kind: "flash", era: c[1], ms: c[2] || 1800, t: 0 };
+          ring("era");
           return;
         case "flag":
           setFlag(s, c[1]);
@@ -176,16 +192,20 @@ export function createRunner(s, opts = {}) {
           const st = s.heroes[c[1]];
           const want = c[2] ? Math.max(c[2], ((s.heroes.nagi && s.heroes.nagi.lv) || 1) - 1) : 0;
           while (st && st.lv < want) gainExp(c[1], st, expNeed(st.lv) - st.exp);
+          ring("level");
           break;
         }
         case "bead": // 結び玉を手に入れる
           if (giveBead(s, c[1]) && c[2] && s.heroes[c[2]]) putBead(s, c[2], c[1]);
+          ring("get");
           break;
         case "futa": // 二つ名を付ける
           setFuta(s, c[1], c[2]);
+          ring("level");
           break;
         case "item":
           addItem(s, c[1], c[2] || 1);
+          ring("get");
           break;
         case "visit":
           visit(s, c[1]);
@@ -209,6 +229,7 @@ export function createRunner(s, opts = {}) {
           break;
         case "era":
           switchEra(s, c[1]);
+          ring("era");
           break;
         case "if":
           queue = (test(c[1], s.flags) ? c[2] || [] : c[3] || []).concat(queue);
@@ -219,6 +240,7 @@ export function createRunner(s, opts = {}) {
     }
     r.busy = false;
     r.pic = null;
+    r.bgm = undefined;
   }
 
   return r;

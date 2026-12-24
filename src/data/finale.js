@@ -6,7 +6,8 @@ const S = "サヨ";
 const H = "ハヤセ";
 const K = "砦の頭";
 const TSU = "鈴を持った子";
-const URO = "渡し守の年寄り";
+const URO0 = "渡し守の年寄り"; // 名のるまで
+const URO = "ウロ";
 const T = "トウマ";
 
 const BAND = [560, 700];
@@ -101,7 +102,7 @@ export const FINALE_OBJS = {
     },
   ],
   lhtop_now: [
-    { id: "isu", kind: "thing", x: 930, label: "机の椅子", when: { all: ["cord_a", { not: "used_a" }] }, event: "isu" },
+    { id: "isu", kind: "thing", x: 930, label: "机の椅子", when: { all: ["cord_a", { not: "used_a" }, { not: "tie_father" }] }, event: "isu" },
     { id: "father", kind: "person", color: "#3d5a80", x: 960, label: "父", when: "tie_father", event: "father_top" },
   ],
   port_dusk: [
@@ -431,8 +432,8 @@ export const FINALE_EVENTS = {
       "uro",
       [["say", URO, "柱は見たか。……見たら、また来な。舟は出せんが、話はできる。"]],
       [
-        ["say", URO, "驚いた。あれを起こして、立って帰ってきたか。"],
-        ["say", URO, "……影が動いとるな。朝のある所から来たな、おまえさんたち。"],
+        ["say", URO0, "驚いた。あれを起こして、立って帰ってきたか。"],
+        ["say", URO0, "……影が動いとるな。朝のある所から来たな、おまえさんたち。"],
         ["say", N, "あなたは。"],
         ["say", URO, "ウロ。渡し守だ。海が無いのに、と笑うなよ。"],
         ["say", H, "笑わねえけど。客は来るのか。"],

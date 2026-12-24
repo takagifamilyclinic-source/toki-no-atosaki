@@ -1,5 +1,6 @@
 // 戦闘の絵と操作。計算は battle.js。場面の絵の上に重ねて描く。
-import { sfx } from "./sound.js";
+import { sfx, duck } from "./sound.js";
+import { HIT_SE, KIND_SE, LEAD } from "./data/tunes.js";
 // 画面の下に窓を置く：左が命令、右が仲間の体力・わざの力・ゲージ。
 import {
   createBattle,
@@ -15,6 +16,7 @@ import {
   HEROES,
   formOf,
   reach,
+  teamFor,
 } from "./battle.js";
 import { BATTLES } from "./battle.js";
 import { MONEY, TECHS } from "./data/rpg.js";
@@ -60,6 +62,13 @@ const FX = {
   早潮の薬: "buff",
   なぎ払い: "claw",
   大口: "claw",
+  潮あかり: "wave",
+  引っ掛け: "slash2",
+  竿払い: "swirl",
+  残りの1つ: "heal",
+  番: "guard",
+  芯の雷: "bolt",
+  稲光: "bolt",
 };
 FX[TRIO_NAME] = "trio";
 for (const k of Object.keys(TRIOS)) FX[TRIOS[k].name] = "trio";
@@ -69,8 +78,8 @@ for (const n of ["凪待ち", "夕映え", "鐘割り"]) FX[n] = "wave";
 // 子どもは小さく描く
 const HERO_H = { tsugumi: 138 };
 // 絵の高さ（画面の単位）
-const ART_H = { sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, tsuribikui: 320, itohami: 170, ushiobi: 120, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
-const PLAIN = { homura: "slash", tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
+const ART_H = { harihami: 150, harinushi: 330, sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, tsuribikui: 320, itohami: 170, ushiobi: 120, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
+const PLAIN = { touma: "slash", homura: "slash", tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {
   const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
@@ -92,8 +101,9 @@ function win(ctx, r) {
 
 // s: 記録。勝ったときだけ、体力・経験・お金・持ち物を書き戻す
 export function createSession(s, battleId, canLeave = false) {
+  const team = teamFor(s, battleId);
   const fresh = () =>
-    createBattle(s.team, battleId, Math.random, s.heroes, s.items);
+    createBattle(team, battleId, Math.random, s.heroes, s.items);
   let b = fresh();
   let lock = 0; // 打った・打たれた直後の短い間
   let pops = []; // 浮かぶ数字
@@ -113,6 +123,11 @@ export function createSession(s, battleId, canLeave = false) {
   let stage = null;
   let held = null; // 技が当たるまで画面に出しておく、打つ前の様子
   let lunge = null; // 打ってきた相手の、短い踏みこみ { j, t }
+  let swung = false; // 打つ音を、踏みこみに合わせて先に鳴らした
+  let told = false; // わざの名の音も、もう鳴らした
+  let turnOf = null; // いま番が来ている人（番が来た音を1度だけ鳴らす）
+  const standing = () => ({ f: b.foes.map((f) => f.hp > 0), h: b.heroes.map((h) => h.hp > 0) });
+  let live = standing(); // さっきまで立っていた人・敵（倒れた音のため）
   const ses = {
     done: null,
     get battle() {
@@ -253,16 +268,35 @@ export function createSession(s, battleId, canLeave = false) {
     for (const e of b.events) {
       if (e.kind === "name") {
         banner = { text: e.text, t: 1100 };
-        sfx("tech");
+        // こちらのわざは明るく、相手のわざは低く。力をためる手は、うなる
+        if (/溜め|ため|構え|息を|吸いこ|力をた/.test(e.text) && !actor) sfx("tame");
+        else if (!told && !linked) sfx("tech", { rate: actor ? 1 : 0.62 });
+        told = false;
         continue;
       }
-      sfx(e.kind === "heal" ? "heal" : e.kind === "miss" ? "miss" : e.kind === "hit" ? (e.side === "hero" ? "hurt" : "hit") : "");
+      // 硝子の殻が割れる／閉じる
+      if (e.kind === "shell") {
+        const q = foePos(e.index);
+        spawn(e.up ? "glassup" : "shatter", q.x, q.y - 150, { dur: e.up ? 620 : 1000 });
+        sfx(e.up ? "glassup" : "glass");
+        if (!e.up) shake = 320;
+        continue;
+      }
+      if (e.kind === "heal") sfx("heal");
+      else if (e.kind === "miss") sfx("miss");
+      else if (e.kind === "hit" && e.side === "hero") sfx(e.covered ? "guard" : "hurt");
+      else if (e.kind === "hit") {
+        if (!swung && !linked) sfx(hitSound(actor, kind));
+        if (e.weak) sfx("weak");
+      }
       const p = e.side === "foe" ? foePos(e.index) : heroPos(e.index);
       if (e.kind === "heal") spawn("heal", p.x, p.y, { dur: 700 });
       else if (e.kind === "hit") {
         flash[e.side + e.index] = 220;
         if (e.side === "hero") spawn("claw", p.x, p.y - 60);
-        else if (kind === "boom" || kind === "fire") spawn(kind, p.x, p.y - 50);
+        else if (kind === "boom" || kind === "fire" || kind === "bolt") {
+          spawn(kind, p.x, p.y - 50, kind === "bolt" ? { dur: 420 } : undefined);
+        }
         else if (kind === "slash2" || kind === "smash" || kind === "smash2")
           spawn(kind, p.x, p.y - 50);
         else if (!kind) spawn(PLAIN[actor] || "slash", p.x, p.y - 50, { from });
@@ -272,7 +306,7 @@ export function createSession(s, battleId, canLeave = false) {
       const text =
         e.kind === "miss"
           ? "はずれ"
-          : (e.covered ? "盾 " : e.thorn ? "とげ " : "") + (e.kind === "heal" ? "+" : "") + e.amount + (e.weak ? "！" : "");
+          : (e.covered ? "盾 " : e.thorn ? e.thorn + " " : e.shell ? "殻 " : "") + (e.kind === "heal" ? "+" : "") + e.amount + (e.weak ? "！" : "");
       const color =
         e.kind === "heal"
           ? "#8fe3a0"
@@ -289,9 +323,38 @@ export function createSession(s, battleId, canLeave = false) {
         t: 0,
       });
     }
+    // 演出だけのわざ（潮けむり・追い潮など）
+    if (actor && kind && KIND_SE[kind] && !swung && !linked && !b.events.some((e) => e.kind === "hit" && e.side === "foe")) sfx(KIND_SE[kind]);
     b.events.length = 0;
     actor = null;
+    swung = false;
     lock = 560;
+    fell();
+  }
+
+  // 打つ音。わざの演出に決まった音があればそれ、無ければその人の打ちかた
+  function hitSound(id, kind) {
+    return (kind && KIND_SE[kind]) || HIT_SE[id] || "slash";
+  }
+  // 踏みこみに合わせて、当たる瞬間に音の山が来るように鳴らす
+  function swing(kind, hits, named) {
+    if (named) sfx("tech");
+    told = named;
+    if (hits.every((e) => e.kind === "miss")) return; // 空振りは、当たる瞬間に「はずれ」の音だけ
+    const name = hitSound(actor, kind);
+    const delay = stage.at / 1000 - (LEAD[name] || 0);
+    sfx(name, { delay });
+    if (kind === "slash2") sfx(name, { delay: delay + 0.13, rate: 1.14, vol: 0.85 });
+    swung = true;
+  }
+  // 倒れた相手・仲間がいたら、その音
+  function fell() {
+    const on = standing();
+    if (live.f.length === on.f.length) {
+      if (on.f.some((v, i) => !v && live.f[i])) sfx("down", { delay: 0.16 });
+      if (on.h.some((v, i) => !v && live.h[i])) sfx("fall", { delay: 0.12 });
+    }
+    live = on;
   }
 
   // 相手の体のすぐ前まで、どれだけ離れて立つか
@@ -327,6 +390,7 @@ export function createSession(s, battleId, canLeave = false) {
       stage = { type: "link", trio, ids, name: named ? named.text : "", t: 0, ...linkPlan(ids, aim), cx, cy, foes: [...new Set(hits.map((e) => e.index))] };
       lock = stage.dur;
       sfx("link");
+      duck(0.45, stage.dur / 1000 + 0.9);
       return true;
     }
     const melee =
@@ -338,6 +402,7 @@ export function createSession(s, battleId, canLeave = false) {
       // 弓・鐘・大きなわざ：その場で構えてから放つ
       stage = { type: "act", i: ai, t: 0, at: 300, dur: 640 };
       lock = stage.dur;
+      swing(kind, hits, !!named);
       if (named) banner = { text: named.text, t: 1100 };
       return true;
     }
@@ -346,6 +411,7 @@ export function createSession(s, battleId, canLeave = false) {
     const p = foePos(near.index);
     stage = { type: "dash", i: ai, tx: p.x - reachOf(near.index), ty: p.y, t: 0, at: 300, dur: 760 };
     lock = stage.dur;
+    swing(kind, hits, !!named);
     if (named) banner = { text: named.text, t: 1100 };
     return true;
   }
@@ -445,13 +511,14 @@ export function createSession(s, battleId, canLeave = false) {
           spawn("motif", x, y, { id: r.id, dur: 760, gy: y + (own ? 74 : 66), from: heroPos(i) });
           for (const j of st.foes) flash["foe" + j] = 130;
           if (!own) shake = 150;
-          sfx(r.id === "tsugumi" ? "bell" : own ? "heal" : "hit");
+          sfx(own ? (r.id === "tsugumi" ? "bell" : "buff") : HIT_SE[r.id] || "slash", { vol: 0.8 });
         }
       if (was < st.at && st.t >= st.at) strike();
       if (st.t >= st.dur) stage = null;
       if (st.t < st.at) return; // 打つまでは、勝ち負けの知らせも待つ
     }
     if (b.result) {
+      if (!endT && b.result === "lose") sfx("lose");
       endT += dtMs;
       if (b.result === "win" && !report && endT > 700)
         report = { exp: b.reward.exp, gold: b.reward.gold, rows: settle(b, s) };
@@ -463,6 +530,11 @@ export function createSession(s, battleId, canLeave = false) {
     }
     tick(b, dtMs);
     drain();
+    // 番が来た人がいたら、小さく知らせる
+    if (b.active !== turnOf) {
+      turnOf = b.active;
+      if (turnOf) sfx("ready");
+    }
   };
 
   ses.tap = (px, py) => {
@@ -491,6 +563,10 @@ export function createSession(s, battleId, canLeave = false) {
         page = "root";
         lock = 0;
         endT = 0;
+        swung = false;
+        told = false;
+        turnOf = null;
+        live = standing();
       }
       return;
     }
@@ -526,7 +602,11 @@ export function createSession(s, battleId, canLeave = false) {
       if (page !== "root") page = "root"; // 窓の外を押すと、もどる
       return;
     }
-    if (hit.off) return;
+    if (hit.off) {
+      sfx("no");
+      return;
+    }
+    sfx(hit.cmd && hit.cmd.type === "wait" ? "matsu" : hit.back ? "close" : "next");
     if (hit.back) page = "root";
     else if (hit.go) page = hit.go;
     else if (hit.needsFoe && b.foes.filter((f) => f.hp > 0).length > 1)
@@ -602,6 +682,61 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.arc(f.x, f.y, r + 1, 0, Math.PI * 2);
       ctx.fill();
       burst(ctx, f.x, f.y, k, "#ffb060", 8, 110);
+    } else if (f.kind === "bolt") {
+      // 雷：上から相手へ、折れながら落ちる。2度またたく
+      const on = k < 0.28 || (k > 0.36 && k < 0.62);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(214,232,255,${0.34 * Math.max(0, 1 - k * 2.4)})`;
+      ctx.fillRect(0, 0, W, H);
+      if (on) {
+        const seed = k < 0.3 ? 1 : 2;
+        for (const [w, c] of [[17, "rgba(140,190,255,0.5)"], [6, "rgba(255,255,255,0.95)"]]) {
+          ctx.strokeStyle = c;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(f.x + 60 * seed - 90, -20);
+          for (let i = 1; i <= 7; i++) ctx.lineTo(f.x + Math.sin(i * 12.9 * seed) * 46 * (1 - i / 8), -20 + ((f.y + 60) * i) / 7);
+          ctx.stroke();
+        }
+      }
+      burst(ctx, f.x, f.y + 20, k, "#dcebff", 9, 100);
+    } else if (f.kind === "shatter") {
+      // 硝子の波が割れて、かけらが飛び、きらめきながら落ちる
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(224,244,255,${0.5 * Math.max(0, 1 - k * 4)})`;
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 34; i++) {
+        const an = (i / 34) * Math.PI * 2 + (i % 5) * 0.21;
+        const v = 150 + ((i * 67) % 210);
+        const x = f.x + Math.cos(an) * v * k * 1.35;
+        const y = f.y + Math.sin(an) * v * k * 1.1 + 420 * k * k;
+        const r = 9 + ((i * 13) % 20);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(i * 1.7 + k * (6 + (i % 4)));
+        ctx.fillStyle = i % 3 === 0 ? `rgba(255,255,255,${0.95 * fade})` : i % 3 === 1 ? `rgba(168,220,242,${0.8 * fade})` : `rgba(120,190,220,${0.7 * fade})`;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.4, -r);
+        ctx.lineTo(r * 0.7, -r * 0.1);
+        ctx.lineTo(-r * 0.2, r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (f.kind === "glassup") {
+      // 波がせり上がって、また閉じる
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 7; i++) {
+        const up = Math.min(1, Math.max(0, k * 2.2 - i * 0.1));
+        const x = f.x - 150 + i * 50;
+        ctx.fillStyle = `rgba(178,226,244,${0.55 * fade})`;
+        ctx.beginPath();
+        ctx.moveTo(x - 24, f.y + 156);
+        ctx.lineTo(x + (i % 2 ? 12 : -8), f.y + 156 - (190 + (i % 3) * 46) * up);
+        ctx.lineTo(x + 24, f.y + 156);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (f.kind === "spark") burst(ctx, f.x, f.y, k, "#ffffff", 7, 60);
     else if (f.kind === "claw") {
       ctx.strokeStyle = "#ff6a6a";
@@ -911,6 +1046,37 @@ export function createSession(s, battleId, canLeave = false) {
     }
   }
 
+  // 硝子の殻：弓なりの面を重ね、光がゆっくり渡る
+  function drawShell(ctx, x, y, h, t) {
+    const w = h * 0.62;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createLinearGradient(x - w, y - h, x + w, y);
+    const s1 = 0.5 + 0.5 * Math.sin(t * 0.8);
+    g.addColorStop(0, "rgba(150,214,240,0.30)");
+    g.addColorStop(Math.max(0.05, Math.min(0.95, s1)), "rgba(236,250,255,0.42)");
+    g.addColorStop(1, "rgba(110,180,214,0.14)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4, w, h * 1.04, 0, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(226,246,255,0.75)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(214,240,252,0.42)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI + (Math.PI * (i + 0.7)) / 5.4;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * w, y - 4 + Math.sin(a) * h * 1.04);
+      ctx.lineTo(x + Math.cos(a + 0.5) * w * 0.42, y - h * 0.34 + Math.sin(a) * h * 0.2);
+      ctx.lineTo(x + Math.cos(a - 0.9) * w * 0.8, y - 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawFoe(ctx, f, j, t) {
     const p = foePos(j);
     const hitNow = flash["foe" + j] > 0;
@@ -981,6 +1147,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.arc(p.x, p.y - 50, 60, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (f.shellOn) drawShell(ctx, p.x + dx, p.y + 6, artH, t);
     bar(ctx, p.x - 50, p.y + 14, 100, 8, f.hp / f.maxHp, "#e0603a");
     ctx.fillStyle = "#fff";
     ctx.font = "18px sans-serif";
@@ -988,6 +1155,7 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.fillText(f.name, p.x, p.y + 44);
     // 相手の状態（溜め・盾・太鼓で上がった分・弱らせ）
     const marks = [];
+    if (f.shellOn) marks.push(["殻", "#c4ecff"]);
     if (f.charging) marks.push(["溜め！", "#ff6b5a"]);
     if (f.cover) marks.push(["かばう", "#d8c08a"]);
     if (f.atkMul > 1.01) marks.push(["攻↑", "#ffb04a"]);
@@ -1250,7 +1418,13 @@ export function createSession(s, battleId, canLeave = false) {
     }
     ctx.globalAlpha = 1;
     if (b.result === "lose") {
-      win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: canLeave ? 190 : 120 });
+      const hint = BATTLES[battleId] && BATTLES[battleId].hint;
+      win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: (canLeave ? 190 : 120) + (hint ? 40 : 0) });
+      if (hint) {
+        ctx.fillStyle = "#ffe08a";
+        ctx.font = "20px sans-serif";
+        ctx.fillText(hint, W / 2, canLeave ? 426 : 352);
+      }
       if (canLeave) {
         ctx.fillStyle = "#2a3a5c";
         ctx.beginPath();
