@@ -91,15 +91,15 @@ export function drawMenu(ctx, s) {
     const y = MENU.y + i * MENU.row;
     const c = canSwitch(s, era);
     const known = s.visited.includes(era);
-    ctx.fillStyle = c.ok ? "rgba(20,30,45,0.9)" : "rgba(20,30,45,0.6)";
+    ctx.fillStyle = c.ok ? "rgba(20,30,45,0.94)" : "rgba(38,46,58,0.86)";
     ctx.beginPath();
     ctx.roundRect(MENU.x, y, MENU.w, MENU.row - 10, 14);
     ctx.fill();
     ctx.textAlign = "left";
-    ctx.fillStyle = c.ok ? "#fff" : "#9aa5b1";
+    ctx.fillStyle = c.ok ? "#fff" : "#c8d0d9";
     ctx.fillText(known ? ERA_NAME[era] : "？？？", MENU.x + 22, y + 34);
     ctx.font = "18px sans-serif";
-    ctx.fillStyle = c.ok ? "#8fd3ee" : "#9aa5b1";
+    ctx.fillStyle = c.ok ? "#8fd3ee" : "#c8d0d9";
     ctx.fillText(c.ok ? "▶ 押して渡る" : WHY_TEXT[c.why], MENU.x + 22, y + 60);
     ctx.font = "26px sans-serif";
   }

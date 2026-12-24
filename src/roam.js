@@ -3,6 +3,7 @@ import { test } from "./cond.js";
 
 // 歩いているときの絵の高さ（画面の単位）
 export const FIELD_H = {
+  ushiobi: 76,
   dorohami: 92,
   sokobi: 78,
   nagarezu: 96,
