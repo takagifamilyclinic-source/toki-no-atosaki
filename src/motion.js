@@ -1,5 +1,5 @@
 // 人物のコマ。絵は tools/motion.py が1枚絵から作った assets/pc_*（歩き・待ち）、st_*（戦いの待ち）、at_*（攻撃）。
-import { ART } from "./art.js";
+import { ART, layLit } from "./art.js";
 import { SHEETS } from "./data/sheets.js";
 
 // 1コマを、足もと (x, footY)・高さ h で描く。描けたら true（絵がまだなら false。呼んだ側が前の描き方に落とす）
@@ -16,9 +16,9 @@ export function drawCel(ctx, name, i, x, footY, h, flip = false) {
     ctx.save();
     ctx.translate(x, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(im, sx, sy, m.cw, m.ch, -cx, y, m.cw * k, m.ch * k);
+    layLit(ctx, name, im, (q) => ctx.drawImage(q, sx, sy, m.cw, m.ch, -cx, y, m.cw * k, m.ch * k));
     ctx.restore();
-  } else ctx.drawImage(im, sx, sy, m.cw, m.ch, x - cx, y, m.cw * k, m.ch * k);
+  } else layLit(ctx, name, im, (q) => ctx.drawImage(q, sx, sy, m.cw, m.ch, x - cx, y, m.cw * k, m.ch * k));
   return true;
 }
 

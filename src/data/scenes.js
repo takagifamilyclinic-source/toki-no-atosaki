@@ -7,6 +7,8 @@ import { CH6_SCENES } from "./ch6.js";
 import { CH7_SCENES } from "./ch7.js";
 import { CH7B_SCENES } from "./ch7b.js";
 import { CH8_SCENES, CH8_OBJS, CH8_ENTER, CH8_BG, CH8_LOCK } from "./ch8.js";
+import { CH9_SCENES } from "./ch9.js";
+import { CH9B_SCENES } from "./ch9b.js";
 import { SIDE_OBJS } from "./side.js";
 import { KOKORO_OBJS, KOKORO_ENTER, KOKORO_FOG } from "./kokoro.js";
 import { TSUTSUMI_OBJS } from "./tsutsumi.js";
@@ -608,3 +610,6 @@ for (const [id, en] of Object.entries(CH8_ENTER)) SCENES[id].enter = (SCENES[id]
 for (const [id, bg] of Object.entries(CH8_BG)) SCENES[id].bgAlt = bg.concat(SCENES[id].bgAlt || []);
 for (const sc of Object.values(SCENES))
   if (sc.outdoor && sc.era !== "oya" && CH8_LOCK[sc.place]) sc.lock = { ...sc.lock, oya: CH8_LOCK[sc.place] };
+
+// 終章（ch9.js・ch9b.js）。どの場面からも、全体図へは戻れない（話が終わるまで、ひと続きの一晩と朝）
+for (const [id, sc] of Object.entries({ ...CH9_SCENES, ...CH9B_SCENES })) SCENES[id] = { id, era: "now", nomap: true, ...sc };

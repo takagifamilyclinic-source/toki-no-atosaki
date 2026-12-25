@@ -31,6 +31,27 @@ const SCENE = {
   shin_now: "deep",
   kane_dusk: "kane",
   kane_oya: "kane",
+  // 終章。null は曲なし（波の音や、静けさだけにする所）
+  lhtop_yoru: "omoi",
+  hill_yoru: "omoi",
+  cellar_yoru: "omoi",
+  port_yoru: "omoi",
+  home_yoru: "omoi",
+  port_yu: "kage",
+  kane_x: "kane",
+  port_kiku: null,
+  cellar_x: "kage",
+  port_x: "oya",
+  shimai: null,
+  kuchi: "usoasa",
+  hama_yoake: null,
+  hama_asa: "kane",
+  port_saigo: "wakare",
+  // 後日談は、もういない人の曲（橋＝ハヤセ、船渠＝ミギワ、岩＝ミサゴ）。結びの歌は、名前の流れ（roll.js）で頭から鳴らす
+  ato_hashi: "past",
+  ato_mio: "sail",
+  ato_iwa: "nagisa",
+  ato_akari: null,
 };
 // 旗しだいで曲が変わる場面（上から見て、合ったもの）
 const WHEN = [
@@ -90,29 +111,62 @@ const AIR = {
   hinowa: "hi",
   chinto_now: "umi",
   nagisa_taiko: "nami",
+  // 終章
+  lhtop_yoru: "kaze",
+  hill_yoru: "kaze",
+  cellar_yoru: "chika",
+  port_yoru: "nami",
+  home_yoru: "nami",
+  port_yu: "nami",
+  kane_x: "yube",
+  port_kiku: "nami",
+  cellar_x: "chika",
+  port_x: "nami",
+  kuchi: "nami",
+  hama_yoake: "nami",
+  home_asa: "nami",
+  port_asa: "nami",
+  hama_asa: "nami",
+  port_saigo: "nami",
+  ato_hashi: "nami",
+  ato_mio: "machi",
+  ato_iwa: "umi",
+  ato_akari: "kaze",
 };
+// 旗しだいで環境音が変わる場面。海が戻った所と、作りものの朝から波が消える所
+const AIR_WHEN = [
+  ["kane_x", "x_kane", "nami"],
+  ["shimai", "x_nekiri", "nami"],
+  ["kuchi", "k_1", null],
+];
+// 終章の一枚絵の環境音（書いていない絵は、何も鳴らさない。行きの海には、波の音が無い）
+const PIC_AIR = { x_nami: "nami", x_umi_kaeri: "umi", x_umi_asa: "umi", x_todai: "umi", x_ji: "nami", x_ehon: "nami" };
+for (let i = 1; i <= 9; i++) PIC_AIR["x_sora" + i] = "nami";
 
 // 主（ぬし）の戦い
 export const BOSS = new Set(["kogashira", "nushi", "kure", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui", "hari_nushi"]);
 // 4章からの戦いは、潮の変わり目の曲
 const LATE = 14;
-export const battleTune = (id, rec) => (BOSS.has(id) ? "boss" : (rec || 0) >= LATE ? "battle2" : "battle");
+export const battleTune = (id, rec) => (id === "isari" ? "isari" : BOSS.has(id) ? "boss" : (rec || 0) >= LATE ? "battle2" : "battle");
 
 // q：title 題の画面／battleId・rec・win・lose 戦い／over 話の中で決めた曲／pic 一枚絵／quiet 曲の無い場面／sceneId・era・map・sea
 export function bgmFor(q) {
   if (q.title) return "title";
   if (q.battleId) return q.lose ? null : q.win ? "win" : battleTune(q.battleId, q.rec);
   if (q.over !== undefined) return q.over;
-  if (q.pic) return "title";
+  if (q.pic && !q.pic.startsWith("x_")) return "title"; // 終章の絵（x_）は、場面の曲のまま見せる
   if (q.quiet) return null;
   if (q.map || q.sea) return MAP[q.era] || "sea";
   for (const [id, when, name] of WHEN) if (id === q.sceneId && test(when, q.flags || {})) return name;
-  return SCENE[q.sceneId] || ERA[q.era] || "port";
+  if (q.sceneId in SCENE) return SCENE[q.sceneId];
+  return ERA[q.era] || "port";
 }
 export function ambFor(q) {
   if (q.title) return "nami";
-  if (q.battleId || q.pic) return null;
+  if (q.battleId) return null;
+  if (q.pic) return PIC_AIR[q.pic] || null;
   if (q.map || q.sea) return q.era === "dusk" ? "yube" : "umi";
+  for (const [id, when, name] of AIR_WHEN) if (id === q.sceneId && test(when, q.flags || {})) return name;
   return AIR[q.sceneId] || null;
 }
 
@@ -122,6 +176,7 @@ export function songsIn(cmds, flags, recOf) {
   const walk = (q) => {
     for (const c of q || []) {
       if (c[0] === "bgm" && c[1]) L.push(c[1]);
+      else if (c[0] === "roll") L.push("owari");
       else if (c[0] === "battle") L.push(battleTune(c[1], recOf ? recOf(c[1]) : 0));
       else if (c[0] === "if") walk(test(c[1], flags) ? c[2] : c[3]);
       else if (c[0] === "choice") for (const o of c[2]) walk(o[1]);
@@ -132,7 +187,7 @@ export function songsIn(cmds, flags, recOf) {
 }
 
 // せりふの字送りの音の高さ。声の感じに合わせる
-const VOICE = { ナギ: 1, サヨ: 1.2, ハヤセ: 0.86, ガンジ: 0.7, ミギワ: 1.1, ツグミ: 1.5, ホムラ: 1.4, ハカリ: 1.28, トウマ: 0.76, 若いトウマ: 0.82, 母: 1.16, 父: 0.76, ウロ: 0.9, ミサゴ: 0.94, 昔のツグミ: 1.5, てびき: 1.1 };
+const VOICE = { ナギ: 1, サヨ: 1.2, ハヤセ: 0.86, ガンジ: 0.7, ミギワ: 1.1, ツグミ: 1.5, ホムラ: 1.4, ハカリ: 1.28, トウマ: 0.76, 若いトウマ: 0.82, 母: 1.16, セリ: 1.16, 父: 0.76, ウロ: 0.9, ミサゴ: 0.94, 昔のツグミ: 1.5, ヒワ: 1.46, 若者: 0.98, 検め役: 1.04, オモリ: 0.8, 渡りの年寄り: 0.78, てびき: 1.1 };
 export function voiceOf(who) {
   if (!who) return { rate: 0.9, vol: 0.5 };
   if (VOICE[who]) return { rate: VOICE[who], vol: 1 };

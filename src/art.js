@@ -205,23 +205,50 @@ export const HAVE = [
   "bg_hillcellar_oya",
   "bg_hillcellar_yu",
   "op_kage5",
+  "npc_kane",
+  "npc_kane2",
+  "npc_touma",
+  "npc_seri",
+  "npc_father_w",
+  "obj_kane",
+  "obj_nabe",
+  "obj_ashita",
 ];
 
 export const ART = {};
 
+export const fileOf = (name) =>
+  name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at|isa|gt)_/.test(name) ? ".webp" : ".png");
+function fetchArt(name) {
+  const im = new Image();
+  im.onload = () => {
+    ART[name] = im;
+  };
+  im.src = "./assets/" + fileOf(name);
+}
+
 export function loadArt() {
   if (typeof Image === "undefined") return;
-  for (const name of HAVE) {
-    const im = new Image();
-    im.onload = () => {
-      ART[name] = im;
-    };
-    im.src =
-      "./assets/" +
-      name +
-      (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at)_/.test(name) ? ".webp" : ".png");
-  }
+  HAVE.forEach(fetchArt);
 }
+
+// 終章の絵。題の画面では読まず、近づいた時（wantAll）か、初めて使う時（want）に読む
+const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka port_x shimai shimai_umi";
+const BUHIN = "fune oya sail past kodai taiko misago mi1 mi2 mi3 mi4 onna mi5a mi5b te0 te1 ude tsuchi nomi owa kaeri hoshi kumo hama_y hama_a suwaru todai hiru ji ji_h";
+export const LATER = [
+  ...YORU.split(" ").map((n) => "bg_" + n),
+  "op_nodo",
+  ...BUHIN.split(" ").map((n) => "gt_" + n),
+  ...Array.from({ length: 8 }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat(),
+];
+const asked = new Set();
+export function want(name) {
+  if (typeof Image === "undefined" || ART[name] || asked.has(name)) return;
+  asked.add(name);
+  fetchArt(name);
+}
+export const wantAll = () => LATER.forEach(want);
+const LATE = new Set(LATER);
 
 // 場面の背景。絵の左はしが場面の x=0。縦 900 の絵を、画面では 100 上へずらして描く
 // （絵の下3分の1が地面で、画面の y=500 から下に来る）。描けたら true
@@ -247,8 +274,15 @@ function depthOf(name) {
   }
   return d.n === 2 ? d : null;
 }
+// 次に使う背景を、先に読んでおく（奥行きの絵も）
+export function wantBg(name) {
+  if (typeof Image === "undefined") return;
+  want(name);
+  depthOf(name.slice(3));
+}
 export function drawBg(ctx, name, cam, sceneW = 1280, t = 0) {
   flat();
+  if (LATE.has(name)) want(name);
   const real = ART[name] ? name : BORROW[name];
   const im = ART[real];
   if (!im) return false;
@@ -301,6 +335,43 @@ export function drawWhite(ctx, name, x, footY, h, alpha) {
   return true;
 }
 
+// その場の光の色を、人や物にかける（夜の町・ろうそくの部屋）。base＝掛け合わせる色 "r,g,b"、near＝灯の近さ（1で昼の色のまま）
+// 色をかけた絵は、1つにつき1回だけ作って取っておく
+let shade = null;
+export function setShade(base, near = 0) {
+  shade = base ? { base, near } : null;
+}
+const SHADED = new Map();
+function shaded(name, im, base) {
+  const key = name + "|" + base;
+  let c = SHADED.get(key);
+  if (c) return c;
+  if (SHADED.size > 70) SHADED.delete(SHADED.keys().next().value);
+  c = document.createElement("canvas");
+  c.width = im.width;
+  c.height = im.height;
+  const g = c.getContext("2d");
+  g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = `rgb(${base})`;
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = "destination-in";
+  g.drawImage(im, 0, 0);
+  SHADED.set(key, c);
+  return c;
+}
+// 絵を1枚置く。put(絵) に、実際の drawImage を渡す
+export function layLit(ctx, name, im, put) {
+  if (!shade || typeof document === "undefined") return put(im);
+  if (shade.near < 0.98) put(shaded(name, im, shade.base));
+  if (shade.near > 0.02) {
+    const a = ctx.globalAlpha;
+    ctx.globalAlpha = a * Math.min(1, shade.near);
+    put(im);
+    ctx.globalAlpha = a;
+  }
+}
+
 // 足もと (x, footY) に、高さ h で描く。描けたら true。puff＝息づかい（足もとを留めて、縦に少し伸ばす割合）
 export function drawArt(ctx, name, x, footY, h, flip = false, puff = 0) {
   const im = ART[name];
@@ -311,8 +382,8 @@ export function drawArt(ctx, name, x, footY, h, flip = false, puff = 0) {
     ctx.save();
     ctx.translate(x, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(im, -w / 2, footY - h, w, h);
+    layLit(ctx, name, im, (q) => ctx.drawImage(q, -w / 2, footY - h, w, h));
     ctx.restore();
-  } else ctx.drawImage(im, x - w / 2, footY - h, w, h);
+  } else layLit(ctx, name, im, (q) => ctx.drawImage(q, x - w / 2, footY - h, w, h));
   return true;
 }

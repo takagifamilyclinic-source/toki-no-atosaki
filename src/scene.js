@@ -52,6 +52,20 @@ export function labelOf(o, flags) {
 export function hiddenIds(scene, flags) {
   return (scene.hide || []).filter((h) => test(h.when, flags)).flatMap((h) => h.ids);
 }
+// 決まった顔ぶれで歩く場面（終章）。cast＝id の並び（空ならだれも出さない）、または [{when, ids}]。無ければ null（連れている組のまま）
+export function castOf(scene, flags) {
+  const c = scene.cast;
+  if (!c) return null;
+  if (!c.length || typeof c[0] === "string") return c;
+  const hit = c.find((q) => test(q.when, flags));
+  return hit ? hit.ids : null;
+}
+// 時代の呼び名。場面が決めていれば、そちら（しまいの浜は「時の果て」）
+export const eraNameOf = (scene, name) => (scene && scene.eraName) || name;
+// 歩かずに、その場に立っている仲間。stand＝[{when, at: [[id, x, 向き(1/-1), y]]}]
+export function standOf(scene, flags) {
+  return (scene.stand || []).filter((q) => test(q.when, flags)).flatMap((q) => q.at);
+}
 // 音の消えた場面か。hush＝何も聞こえない／quiet＝曲だけが止まる
 export function isHush(scene, flags) {
   return !!scene.hush && test(scene.hush, flags);

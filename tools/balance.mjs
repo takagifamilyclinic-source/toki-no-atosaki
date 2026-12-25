@@ -1,4 +1,5 @@
 // 戦いの難しさの試算。 node tools/balance.mjs で表を出す（ node tools/balance.mjs 50 で各50回 ）。
+// 一部だけ見る時は node tools/balance.mjs 50 x_kane,isari（名前の頭でもよい：x_）
 // 決まりは docs/2026-12-06-敵と遭遇-設計.md の1章：
 //   力押し@推奨Lv 7割以上 ／ 力押し@推奨Lv−2 3割以下（雑魚は5割以下） ／ 役割@推奨Lv−2 7割以上
 //   筋の戦い（cellar / scouts）は物語の入口。下のLvで負けることは求めず、
@@ -12,7 +13,7 @@ import {
   BATTLES,
   FOES,
 } from "../src/battle.js";
-import { newHero, statsOf, equipBest } from "../src/data/rpg.js";
+import { newHero, statsOf, equipBest, HERO_BASE } from "../src/data/rpg.js";
 
 export const PARTY = ["nagi", "sayo", "hayase"];
 // 持ち物の前提。回復の道具を高くしたので少なめ（買えば 干し魚20×2＋潮飴45＋気つけ草100＋火薬玉50＋煙玉55＝290銭）
@@ -67,6 +68,10 @@ export const KIND = {
   z_hari: "雑魚",
   kane_hari: "強め",
   hari_nushi: "2人",
+  x_kane: "組", // 回復役のいない、決まった3人。力押しの代わりに「素直」で見る（2人の戦いと同じ）
+  x_shin: "組",
+  x_ito: "道", // 育てに戻れない一本道の途中。下のLvで負けることは求めない
+  isari: "背",
   scouts: "筋",
   shachi_beach: "雑魚",
   raid_shield: "雑魚",
@@ -90,6 +95,7 @@ export const seeded =
 
 // その時点で店で買える装備
 export function gearFor(rec) {
+  if (rec >= 31) return ["hakuto2", "yumi2", "tsuchi2", "tsuru1", "ono1", "suzu1", "yoroi2", "yoroi3", "yoroi3"];
   if (rec >= 5) return ["hakuto2", "yumi2", "tsuchi2", "yoroi2", "yoroi3"];
   if (rec >= 3) return ["hakuto1", "yumi1", "tsuchi1", "yoroi1"];
   return [];
@@ -113,6 +119,7 @@ export function storyBeads(heroes, rec) {
   for (const [id, who, at] of STORY_BEADS) {
     if (rec < at) continue;
     const st = heroes[who];
+    if (!st) continue; // その戦いに出ない人の玉
     if (!st.beads) st.beads = [];
     const slots = st.lv >= 24 ? 4 : st.lv >= 12 ? 3 : 2;
     if (st.beads.length < slots) st.beads.push({ id, pts: rec - at >= 9 ? 36 : rec - at >= 3 ? 12 : 0 });
@@ -120,16 +127,16 @@ export function storyBeads(heroes, rec) {
 }
 
 // Lv と装備をそろえた3人（全快）。その章までの玉を通してある
-export function makeParty(lv, rec) {
-  const s = { party: PARTY.slice(), heroes: {}, items: {}, flags: {} };
-  for (const id of PARTY) {
+export function makeParty(lv, rec, ids = PARTY) {
+  const s = { party: ids.slice(), heroes: {}, items: {}, flags: {} };
+  for (const id of ids) {
     s.heroes[id] = newHero(id);
     s.heroes[id].lv = Math.max(1, lv);
   }
   for (const k of gearFor(rec)) s.items[k] = 1;
   equipBest(s);
   storyBeads(s.heroes, rec);
-  for (const id of PARTY) {
+  for (const id of ids) {
     const m = statsOf(id, s.heroes[id]);
     s.heroes[id].hp = m.maxHp;
     s.heroes[id].tp = m.maxTp;
@@ -183,6 +190,9 @@ export function simple(b) {
   return { type: "attack", target: v.foes[0].i };
 }
 
+// イサリ：灯が明るくなったら、みんなで背を向ける。ほかは元の打ち手のまま
+export const turned = (policy) => (b) => (commands(b).back ? { type: "back" } : policy(b));
+
 // 役割を組む：くせに合わせて動く
 export function roles(b) {
   const v = view(b);
@@ -223,6 +233,21 @@ export function roles(b) {
   }
 
   if (c.trio) return { type: "trio" };
+
+  // 4章からの仲間：止める・縛る・受ける
+  if (me.id === "tsugumi") {
+    if (charger && v.tech("tomesuzu")) return T("tomesuzu", charger.i);
+    if (big && v.tech("yoin") && foes.some((x) => x.f.hurtMul < 1.5)) return T("yoin");
+    if (n >= 2 && v.tech("yunagi") && foes.some((x) => !(x.f.slowT > 0))) return T("yunagi");
+  }
+  if (me.id === "migiwa") {
+    if (charger && v.tech("moyai")) return T("moyai", charger.i);
+    if (n >= 2 && v.tech("nageono")) return T("nageono", foes[0].i);
+  }
+  if (me.id === "ganji") {
+    if (charger && !guarded && v.tech("migawari")) return T("migawari");
+    if (!(b.wallN > 0) && v.tech("ishigaki")) return T("ishigaki");
+  }
 
   // 硝子の殻：閉じているあいだは2人技を待って割り、割れているあいだに重い一撃
   const shut = foes.find((x) => x.f.shell);
@@ -294,6 +319,9 @@ export function roles(b) {
     .slice()
     .sort((a, b2) => rank(a.f) - rank(b2.f) || a.f.hp - b2.f.hp);
   const tgt = sorted[0];
+  if (me.id === "migiwa" && v.tech("nicho")) return T("nicho", tgt.i);
+  if (me.id === "homura" && v.tech("hikaki")) return T("hikaki", tgt.i);
+  if (me.id === "ganji" && ratio(me) < 0.6 && v.tech("kaeshiishi")) return T("kaeshiishi", tgt.i);
   const near = me.id !== "sayo";
   const unsafe = (x) => near && (x.f.fly || x.f.thorn);
   const hard = tgt.f.def >= 14;
@@ -331,9 +359,11 @@ export function roles(b) {
 }
 
 // 1戦。勝てば "win"。長引いたら負けに数える
-export function fight(id, lv, policy, seed) {
+export function fight(id, lv, policy, seed, extra = {}) {
   const rec = BATTLES[id].rec;
-  const b = createBattle(teamOf(id), id, seeded(seed), makeParty(lv, rec), BAG);
+  const team = teamOf(id);
+  const guest = team.some((h) => !HERO_BASE[h] || HERO_BASE[h].guest); // 8章の父は、記録を持たない客
+  const b = createBattle(team, id, seeded(seed), makeParty(lv, rec, guest ? PARTY : team), BAG, extra);
   for (let i = 0; i < 40000 && !b.result; i++) {
     tick(b, 50);
     if (!b.active) continue;
@@ -344,10 +374,10 @@ export function fight(id, lv, policy, seed) {
   return b.result || "lose";
 }
 
-export function rate(id, lv, policy, n = 20) {
+export function rate(id, lv, policy, n = 20, extra = {}) {
   let win = 0;
   for (let k = 1; k <= n; k++)
-    if (fight(id, lv, policy, k * 7919 + 13) === "win") win++;
+    if (fight(id, lv, policy, k * 7919 + 13, extra) === "win") win++;
   return win / n;
 }
 
@@ -368,7 +398,7 @@ export function entryRate(id, n = 20) {
   return win / n;
 }
 
-function table(n) {
+function table(n, only) {
   const pct = (x) =>
     x === null ? "  —" : String(Math.round(x * 100)).padStart(3) + "%";
   const lines = [];
@@ -380,17 +410,21 @@ function table(n) {
   );
   let bad = 0;
   for (const id of Object.keys(KIND)) {
+    if (only && !only.some((k) => id.startsWith(k))) continue;
     const rec = BATTLES[id].rec;
     const lo = Math.max(1, rec - 2);
     const same = lo === rec; // 推奨Lv1 は、これより下が無い
-    const a = rate(id, rec, KIND[id] === "2人" ? simple : brute, n);
-    const bLow = same ? null : rate(id, lo, brute, n);
-    const r = rate(id, lo, roles, n);
+    // イサリだけは、左＝背を向ける力押し、まんなか＝一度も背を向けない力押し（負けてよい）、右＝背を向ける役割
+    const back = KIND[id] === "背";
+    const a = rate(id, rec, KIND[id] === "2人" || KIND[id] === "組" ? simple : back ? turned(brute) : brute, n);
+    const bLow = same ? null : rate(id, back ? rec : lo, brute, n);
+    const r = rate(id, lo, back ? turned(roles) : roles, n);
     const story = KIND[id] === "筋";
+    const road = KIND[id] === "道";
     const cap = KIND[id] === "雑魚" ? 0.5 : 0.3;
     const entry = story ? entryRate(id, n) : null;
     const ok =
-      a >= 0.7 && r >= 0.7 && (story ? entry >= 0.7 : same || bLow <= cap);
+      a >= 0.7 && r >= 0.7 && (story ? entry >= 0.7 : same || road || bLow <= cap);
     if (!ok) bad++;
     const note = story
       ? `（入口：Lv1・持ち物なし・${STORY[id].length}人の力押し ${pct(entry).trim()}）`
@@ -418,5 +452,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  console.log(table(Number(process.argv[2]) || 20));
+  console.log(table(Number(process.argv[2]) || 20, process.argv[3] ? process.argv[3].split(",") : null));
 }

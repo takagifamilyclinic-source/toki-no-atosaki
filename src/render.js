@@ -2,7 +2,7 @@
 import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits, labelOf } from "./scene.js";
-import { drawArt, drawBg, ART } from "./art.js";
+import { drawArt, drawBg, setShade, ART } from "./art.js";
 import { shiftAt } from "./relief.js";
 import { drawAmbient } from "./ambient.js";
 
@@ -61,6 +61,7 @@ const NPC_ART = {
   guard: "npc_guard",
   sayo: "walk_sayo",
   hayase: "walk_hayase",
+  ganji: "walk_ganji",
   foe_nushi: "foe_shinhami",
   foe_kogashira: "foe_kogashira",
   // 8章：20年前の港の人は、今ある町の人の絵を使う。昔のツグミとナズナも同じ
@@ -82,7 +83,7 @@ import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
 const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo", "takidashi", "kage_tsugumi"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { nabe: ["obj_nabe", 128], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
+const THING_ART = { ashita: ["obj_ashita", 330, 492], nabe: ["obj_nabe", 128], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], z_kusu: ["obj_kusu", 560], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
@@ -576,18 +577,21 @@ export function sceneCam(scene, x) {
 }
 
 // 同じ場所の絵を、時刻の色で見せる（bgAlt の tint）。mul＝上から下への色（掛け合わせ）／add＝水平線の明るみ／over＝人の上に薄くかける色
-const TINTS = {
+export const TINTS = {
   yoake: { mul: ["#27305e", "#4a5a92", "#39466f", "#2a3355"], add: [330, 120, "150,178,214", 0.2], over: "rgba(24,32,74,0.26)" },
   asa: { mul: ["#fff0d8", "#fff4e4", "#fffaf0", "#fff6ea"], add: [300, 170, "255,226,170", 0.2], over: "rgba(255,232,190,0.05)" },
   yu: { mul: ["#f0a27a", "#ffc08a", "#f2a57c", "#b9786c"], add: [320, 150, "255,170,90", 0.22], over: "rgba(214,96,52,0.13)" },
+  // 終章：火の消えた地下／うそ朝（序章と同じ朝なのに、少しだけ白い）
+  yami: { mul: ["#3a4468", "#343d60", "#2a3150", "#1c2138"], add: [250, 190, "120,150,220", 0.1], over: "rgba(8,12,34,0.34)" },
+  usoasa: { mul: ["#f3ecd8", "#fbf5e6", "#f6efdf", "#e9e0cc"], add: [330, 260, "255,250,226", 0.13], over: "rgba(250,244,222,0.06)", pulse: true },
   kuchi: { mul: ["#c08488", "#d8a8a4", "#b98f9c", "#7c6480"], add: [372, 110, "226,240,255", 0.34], over: "rgba(96,60,92,0.18)", pulse: true },
 };
-function wash(ctx, tn, t) {
+export function wash(ctx, tn, t) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   tn.mul.forEach((c, i) => g.addColorStop([0, 0.42, 0.66, 1][i], c));
   ctx.globalCompositeOperation = "multiply";
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, H + 100);
   const [y, r, rgb, a] = tn.add;
   const k = tn.pulse ? a * (0.72 + 0.28 * Math.sin(t * 0.9)) : a; // 音の消えた海は、底がゆっくり明るむ
   const b = ctx.createLinearGradient(0, y - r, 0, y + r);
@@ -600,7 +604,22 @@ function wash(ctx, tn, t) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roamers = []) {
+// 夜の場面で、人や物にかける光。base＝離れた所の色（掛け合わせ）／at＝灯の当たる所 [左, 右, ぼける幅, 明るさ]
+const LIGHT = {
+  hill_yoru: { base: "146,156,208", at: [[1820, 1866, 320, 0.6]] },
+  port_yoru: { base: "124,132,192", at: [[40, 300, 170, 0.85], [300, 1060, 200, 0.4], [2770, 2830, 230, 0.9], [3043, 3043, 170, 0.75]] },
+  port_x: { base: "124,132,192", at: [[40, 300, 170, 0.85], [300, 1060, 200, 0.4], [2610, 3080, 80, 1]] },
+  home_yoru: { base: "120,118,160", at: [[600, 880, 330, 0.88]] },
+  lhtop_yoru: { base: "120,126,156", at: [[880, 1080, 340, 0.88]] },
+  kane_x_yoru: { base: "120,130,188", at: [] },
+  yami: { base: "92,100,150", at: [] }, // 火の消えた地下
+  shimai: { base: "208,218,242", at: [] },
+  shimai_umi: { base: "158,174,220", at: [] },
+};
+const nearLight = (at, x) => at.reduce((m, [a, b, soft, k]) => Math.max(m, k * Math.max(0, 1 - Math.max(0, a - x, x - b) / soft)), 0);
+
+// talk＝話のあいだ。出口の札・人の印は出さない
+export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roamers = [], talk = false) {
   const p = PAL[scene.era];
   const cam = sceneCam(scene, playerX);
   const indoor = !scene.outdoor;
@@ -648,7 +667,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
 
   ctx.textAlign = "center";
   ctx.font = "22px sans-serif";
-  for (const e of bare ? [] : visibleExits(scene, s.flags)) {
+  for (const e of bare || talk ? [] : visibleExits(scene, s.flags)) {
     const x = e.x - cam + shiftAt(e.x, 590);
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.beginPath();
@@ -659,19 +678,46 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   }
   const drawables = [];
   // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
-  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: 560, o });
+  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : 556, o }); // 物（船など）は、人の後ろに
   for (const a of actors) drawables.push({ y: a.y, a });
   for (const r of roamers) drawables.push({ y: r.y, r });
   drawables.sort((a, b) => a.y - b.y);
   const marks = [];
+  const lamp = painted && ((alt && LIGHT[alt.tint]) || LIGHT[bgName]);
+  const light = (x) => setShade(lamp ? lamp.base : null, lamp ? nearLight(lamp.at, x) : 0);
+  if (scene.maku && painted) film(ctx, scene.maku - cam, t, 1);
+  const wet = painted && alt && alt.wade; // 膝まで水につかる場面
+  const draw = (x, y, h, fn) => {
+    if (!wet) {
+      footShade(ctx, x, y, h);
+      return fn();
+    }
+    const wy = y - wet;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, wy, W, H);
+    ctx.clip();
+    ctx.globalAlpha = 0.22;
+    fn();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, wy);
+    ctx.clip();
+    const ok = fn();
+    ctx.restore();
+    ripple(ctx, x, wy, h, t);
+    return ok;
+  };
   for (const d of drawables) {
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
       const id = d.a.id;
       const ah = id === "tsugumi" ? 102 : 128;
       const ax = d.a.x - cam;
-      if (id) footShade(ctx, ax, d.a.y + 6, ah);
-      if (!id || !(drawCel(ctx, "pc_" + id, walkCel(id, d.a.x, d.a.y, d.a.moving, t), ax, d.a.y + 8, ah, d.a.dir < 0) || drawArt(ctx, "walk_" + id, ax, d.a.y + 8 - bob, ah, d.a.dir < 0)))
+      light(d.a.x);
+      const cel = id && walkCel(id, d.a.x, d.a.y, d.a.moving, t);
+      if (!id || !draw(ax, d.a.y + 6, ah, () => drawCel(ctx, "pc_" + id, cel, ax, d.a.y + 8, ah, d.a.dir < 0) || drawArt(ctx, "walk_" + id, ax, d.a.y + 8 - bob, ah, d.a.dir < 0)))
         person(ctx, d.a.x - cam, d.a.y, d.a.color, t, d.a.moving);
       continue;
     }
@@ -680,6 +726,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const x = r.x - cam;
       const h = FIELD_H[r.foe] || 100;
       const hop = Math.abs(Math.sin(t * 7 + r.home)) * 4;
+      light(r.x);
       footShade(ctx, x, r.y + 4, h);
       if (!drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0, breath(t, r.home, 0.03))) blob(ctx, x, r.y, h, t);
       if (Math.abs(r.x - playerX) < 420) roamTag(ctx, r, x, r.y - h - 8);
@@ -689,6 +736,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     // 絵の中に描いてある物（壁の道具など）の印は、奥行きで動いた絵に合わせる
     const x = o.x - cam + (o.kind === "person" || THING_ART[o.id] ? 0 : shiftAt(o.x, 570));
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
+    light(o.x);
     if (o.kind === "person") {
       const art = NPC_ART[o.id];
       const big = NPC_H[o.id] || 132;
@@ -698,10 +746,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
         drawArt(ctx, art, x - 46, foot - 4, 84, flip, breath(t, 1));
         drawArt(ctx, art, x + 44, foot - 2, 102, flip, breath(t, 2));
       }
-      footShade(ctx, x, foot - 2, Math.min(big, 200));
       // 仲間になる人は、町に立っているときも同じコマで動く
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
-      if (!art || !((pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) person(ctx, x, foot - 8, o.color, t, false);
+      if (!art || !draw(x, foot - 2, Math.min(big, 200), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (THING_ART[o.id]) {
       // [絵, 高さ, 足もとの高さ, ここより下は描かない（岸壁の向こうに泊まる船）]
@@ -715,39 +762,101 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       drawArt(ctx, an, x, ay || foot + 6, ah);
       if (clipY) ctx.restore();
     }
-    const near = Math.abs(o.x - playerX) < 240;
+    if (talk) continue;
     const top = o.kind === "person" ? foot - ((NPC_H[o.id] || 132) < 98 ? 126 : 168) : 430;
-    // 印と名札は、霧より手前に描く
-    marks.push(() => {
-    ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
+    marks.push({ o, x, top, d: Math.abs(o.x - playerX) });
+  }
+  setShade(null);
+  if (scene.maku && painted) film(ctx, scene.maku - cam, t, 0.45);
+  // 人より手前を漂うもの（ちり・雪・灰）
+  if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, true, scene.width);
+  // 人にも、同じ時刻の色を薄くかける
+  if (tint) {
+    ctx.fillStyle = tint.over;
+    ctx.fillRect(0, 0, W, H + 100);
+  }
+  if (foggy) fog(ctx, t);
+  // 印と名札は、霧より手前に。近い人から順に置き、名札どうしが重なる時は上へよける
+  ctx.font = "22px sans-serif";
+  ctx.textAlign = "center";
+  const put = [];
+  marks.sort((a, b) => a.d - b.d);
+  for (const { o, x, top, d } of marks) {
+    const near = d < 240;
     const bounce = near ? Math.sin(t * 5) * 5 : 0;
+    ctx.fillStyle = near ? "#ffd24a" : "rgba(255,255,255,0.7)";
     poly(ctx, [
       [x - 14, top + bounce],
       [x + 14, top + bounce],
       [x, top + 20 + bounce],
     ]);
     ctx.fill();
-    if (near) {
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      const name = labelOf(o, s.flags);
-      const tw = ctx.measureText(name).width + 24;
-      ctx.beginPath();
-      ctx.roundRect(x - tw / 2, top - 44 + bounce, tw, 34, 8);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.fillText(name, x, top - 20 + bounce);
-    }
-    });
+    if (!near) continue;
+    const name = labelOf(o, s.flags);
+    const tw = ctx.measureText(name).width + 24;
+    let y = top - 44;
+    while (put.some((q) => Math.abs(q.y - y) < 36 && Math.abs(q.x - x) < (q.w + tw) / 2 + 4)) y -= 38;
+    put.push({ x, y, w: tw });
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, y + bounce, tw, 34, 8);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(name, x, y + 24 + bounce);
   }
-  // 人より手前を漂うもの（ちり・雪・灰）
-  if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, true, scene.width);
-  // 人にも、同じ時刻の色を薄くかける
-  if (tint) {
-    ctx.fillStyle = tint.over;
-    ctx.fillRect(0, 0, W, H);
+}
+// 夜と夕方の境い目。しゃぼん玉のような薄い膜（丸みは背景 port_x の絵と同じ。半径584）
+function film(ctx, x, t, k) {
+  if (x > W + 60 || x < -700) return;
+  const cx = x + 580;
+  const cy = 370;
+  const R = 582;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "butt";
+  for (let i = 0; i < 40; i++) {
+    const a = Math.PI * (0.76 + 0.48 * (i / 40));
+    const b = a + (Math.PI * 0.48) / 40 + 0.004;
+    const w = Math.sin(a * 9 + t * 0.8) + Math.sin(a * 5 - t * 0.5);
+    ctx.strokeStyle = `hsla(${190 + 85 * w},90%,72%,${(0.3 + 0.1 * w) * k})`;
+    ctx.lineWidth = 7 + 2 * w;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 3, a, b);
+    ctx.stroke();
+    ctx.strokeStyle = `hsla(${200 + 90 * w},90%,70%,${0.07 * k})`;
+    ctx.lineWidth = 44;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 18, a, b);
+    ctx.stroke();
   }
-  if (foggy) fog(ctx, t);
-  for (const m of marks) m();
+  // ゆっくり流れる、白い照り
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI * (0.78 + 0.44 * ((t * 0.035 + i / 3) % 1));
+    ctx.strokeStyle = `rgba(255,255,255,${0.5 * k})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 4, a, a + 0.07);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// 水に立っている人の、まわりの輪
+function ripple(ctx, x, y, h, t) {
+  const r = h * 0.24;
+  ctx.save();
+  for (let i = 0; i < 2; i++) {
+    const u = (t * 0.32 + i / 2 + x * 0.013) % 1;
+    ctx.strokeStyle = `rgba(214,228,255,${0.5 * (1 - u)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (0.9 + u), r * (0.9 + u) * 0.22, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(230,240,255,0.7)";
+  ctx.beginPath();
+  ctx.ellipse(x, y, r * 0.82, r * 0.17, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.restore();
 }
 // 霧。絵の上に白いもやを重ね、帯を横へ流す。足もとは少し見える
 function fog(ctx, t) {
@@ -756,7 +865,7 @@ function fog(ctx, t) {
   g.addColorStop(0.62, "rgba(214,220,226,0.78)");
   g.addColorStop(1, "rgba(214,220,226,0.42)");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1280, 720);
+  ctx.fillRect(0, 0, 1280, 820);
   for (let i = 0; i < 5; i++) {
     const w = 760 + i * 90;
     const x = ((t * (9 + i * 4) + i * 420) % (1280 + w)) - w;

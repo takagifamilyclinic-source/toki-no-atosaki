@@ -6,16 +6,19 @@
 import glob, os, sys, time
 import cv2
 import numpy as np
+from ume import ume
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 REACH = 112  # 後ろの絵を用意しておく幅（絵の高さ900で数えた点。relief.js のずれの最大より大きく）
 THR = 0.05  # これより大きい段差を「手前の物のふち」とみなす
 ker = lambda w, h: cv2.getStructuringElement(cv2.MORPH_RECT, (w, h))
 session = None
+if os.name == "nt":  # 長くかかるので、ほかの作業のじゃまをしない低い優先度で
+    import ctypes; ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
 # 推定が苦手な所の手直し。[多角形（高さ900の絵の座標）, 奥行き]。奥行きの書き方は3つ
 #   0〜1 の数＝その値の1枚の板にする（斜めに開いた扉など）／(x, y)＝その点と同じ奥行きにする（塔を船とひと続きに）
 #   ["row", 下限]＝下限より手前の物を、高さごとに同じ奥行きへそろえる（枝・綱・柱が入り組んだ所）
 FIX = {"home_now": [([(1296, 338), (1392, 316), (1392, 682), (1296, 646)], .47), ([(901, 0), (979, 0), (979, 792), (901, 792)], .9)]}
-FIX["home_now_taken"] = FIX["home_now"]
+for _n in ("home_now_taken", "home_yoru", "kuchi_naka"): FIX[_n] = FIX["home_now"]
 TOWER = [([(1243, 80), (1402, 80), (1402, 300), (1428, 365), (1243, 265)], (1200, 330))]
 for _n in ("kare_now", "kare_now_ok", "kare_kodai"): FIX[_n] = TOWER
 FIX["shrine_dusk"] = [([(640, 100), (1600, 100), (1600, 730), (640, 730)], ["row", .2])]
@@ -66,13 +69,11 @@ def make(name):
     low = cv2.erode(d, ker(2 * r + 1, 3)); hole = cv2.dilate((d - low > THR).astype(np.uint8), ker(7, 5))
     back = cv2.inpaint((np.where(hole > 0, low, d) * 255).astype(np.uint8), hole, 3, cv2.INPAINT_TELEA).astype(np.float32) / 255
     back = np.where(hole > 0, np.minimum(cv2.GaussianBlur(np.minimum(back, low + THR), (0, 0), 2), d), d)
-    # 後ろの色＝半分の大きさで、手前の物を消してまわりからうめる。物の内側の色がにじまないよう、内側へ広めに消す
+    # 後ろの色＝半分の大きさで、手前の物を消し、まわりの絵柄を写してうめる（ume.py）。物の内側の色が混ざらないよう、内側へ広めに消す
     deep = (cv2.dilate(d, ker(3, 3)) - cv2.erode(d, ker(6 * r + 1, 3)) > THR).astype(np.uint8)
     wide = (cv2.dilate(hole, ker(2 * r + 1, 1)) & deep) | hole
     H = 450; W = int(im.shape[1] * H / im.shape[0]); m = cv2.resize(wide, (W, H), interpolation=cv2.INTER_NEAREST)
-    fill = cv2.inpaint(cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), m, 4, cv2.INPAINT_TELEA)
-    grain = np.random.default_rng(1).normal(0, 3, (H // 2 + 1, W // 2 + 1, 1)).repeat(2, 0).repeat(2, 1)[:H, :W]
-    fill = np.where(m[..., None] > 0, np.clip(fill + grain, 0, 255), fill).astype(np.uint8)
+    fill = ume(cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), m, cv2.resize(d, (W, H), interpolation=cv2.INTER_NEAREST), cv2.resize(back, (W, H), interpolation=cv2.INTER_AREA))
     g = np.median(d[int(h * .767):int(h * .8)]); k = GAIN.get(name, 1)
     d, back = g + (d - g) * k, g + (back - g) * k
     two = (np.vstack([d, back]) * 255).round().clip(0, 255).astype(np.uint8)  # 上半分＝見えている面、下半分＝その後ろ

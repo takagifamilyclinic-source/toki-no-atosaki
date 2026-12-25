@@ -55,6 +55,10 @@ export const KNOWN = [
   "seago",
   "snd",
   "bgm",
+  "beat", // 一拍を待って押す（beat.js）
+  "roll", // 名前の流れ（roll.js）
+  "keep", // 「前の日」の控えを取る
+  "clear", // 結末まで見た印を残す
 ];
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
@@ -110,7 +114,7 @@ export function createRunner(s, opts = {}) {
       if (!r.busy || !r.view) return;
       if (r.view.kind === "battle") {
         if (result === "win") advance();
-      } else if (r.view.kind === "shop" || r.view.kind === "sea") advance(); // 店・内海の図は閉じたら先へ
+      } else if (["shop", "sea", "beat", "roll"].includes(r.view.kind)) advance(); // 店・内海の図・一拍・名前の流れは、すんだら先へ
     },
     tick(dt) {
       if (r.view && r.view.kind === "flash") {
@@ -151,6 +155,14 @@ export function createRunner(s, opts = {}) {
         case "sea": // 内海の図を開く。着いた港は s.seaDest に入る
           r.view = { kind: "sea" };
           return;
+        case "beat":
+        case "roll":
+          r.view = { kind: c[0], id: c[1] };
+          return;
+        case "keep":
+        case "clear":
+          if (opts[c[0]]) opts[c[0]]();
+          break;
         case "seago": {
           const dest = s.seaDest;
           s.seaAt = NO_LAND.includes(dest) ? dest : null;

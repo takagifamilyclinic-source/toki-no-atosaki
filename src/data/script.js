@@ -8,6 +8,8 @@ import { CH6_EVENTS } from "./ch6.js";
 import { CH7_EVENTS } from "./ch7.js";
 import { CH7B_EVENTS } from "./ch7b.js";
 import { CH8_EVENTS, wrapHama8, wrapNote8, wrapMother8, wrapIsu8, wrapFather8, wrapUro8, wrapMisago8 } from "./ch8.js";
+import { CH9_EVENTS, wrapNote9 } from "./ch9.js";
+import { CH9B_EVENTS } from "./ch9b.js";
 import { SIDE_EVENTS, wrapKobuneSide, wrapKashiraSide, wrapToumokuSide, claimHammerSide } from "./side.js";
 import { TSUTSUMI_EVENTS, wrapPilotT, wrapNinaiT } from "./tsutsumi.js";
 import { KOKORO_EVENTS, wrapFisherK, wrapKidK, wrapGuardK, wrapIdoK, wrapKoK, wrapNazunaK, wrapToumokuK, wrapAratameK, wrapTaganeK, wrapSumiK, wrapKadoK, wrapClaimK } from "./kokoro.js";
@@ -815,6 +817,10 @@ EVENTS.isu = wrapIsu8(EVENTS.isu);
 EVENTS.father_top = wrapFather8(EVENTS.father_top);
 EVENTS.uro = wrapUro8(EVENTS.uro);
 EVENTS.q_misago = wrapMisago8(EVENTS.q_misago);
+
+// 終章（ch9.js・ch9b.js）。灯台の上の机で、日を決めるところから始まる
+Object.assign(EVENTS, CH9_EVENTS, CH9B_EVENTS);
+EVENTS.note = wrapNote9(EVENTS.note);
 
 // 話の途中で変わる曲と音（cues.js）。台本に見つからなかった合図を控えておく（試験で空か見る）
 export const CUE_MISSED = applyCues(EVENTS);

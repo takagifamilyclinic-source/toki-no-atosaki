@@ -1,0 +1,292 @@
+// イサリ（最後の相手）。体の絵は tools/isari/（Blender の計算）で作った「口の開き8段 × 光2層」。
+//   isa_0a〜7a＝海の底の冷たい光で見た姿／isa_0b〜7b＝竿の先の灯が照らした分だけ（足し算で重ねる）
+// 竿・灯・父の白い糸・戻ってくる海は、ここで描く。
+import { ART, want, drawArt } from "./art.js";
+import { W, H } from "./data/world.js";
+
+const N = 8;
+export const ISA_ART = Array.from({ length: N }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat();
+// 絵を置く所（画面の単位）。体の後ろは、画面の右の外へ切れる
+const BOX = { x: 566, y: 26, w: 839, h: 745 };
+const ROOT = { x: 0.225, y: 0.125 }; // 竿の付け根（絵の中の割合）
+const MOUTH = { x: 0.4, y: 0.5 };
+
+export function newIsari() {
+  for (const n of ISA_ART) want(n);
+  return { jaw: 0.1, lamp: 0.35, water: 0, bite: 0, pull: 0, hurt: 0, glow: 0, open: 0, voice: null, tell: null, glows: 0, opens: 0, t: 0 };
+}
+
+const near = (a, b, k) => a + (b - a) * Math.min(1, k);
+
+// 目標の形へ、少しずつ近づける
+export function stepIsari(st, dtMs, b) {
+  const dt = dtMs / 1000;
+  st.t += dt;
+  const f = b.foes[0];
+  const over = b.result === "win";
+  st.bite = Math.max(0, st.bite - dt / 0.42);
+  st.hurt = Math.max(0, st.hurt - dt / 0.22);
+  st.open = near(st.open, f.openT > 0 || over ? 1 : 0, dt * 7);
+  st.glow = near(st.glow, f.glow ? 1 : 0, dt * 2.6);
+  st.pull = near(st.pull, f.openT > 0 ? 1 : 0, dt * 9);
+  st.water = near(st.water, b.water, dt * 0.9);
+  // 噛む時は、大きく開いてから閉じる
+  const snap = st.bite > 0 ? Math.sin(Math.min(1, st.bite) * Math.PI) * 0.75 : 0;
+  const calm = 0.09 + 0.05 * Math.sin(st.t * 1.15) + 0.2 * st.glow;
+  const to = Math.max(calm, snap, st.open * (0.95 + 0.05 * Math.sin(st.t * 21)));
+  st.jaw = near(st.jaw, to, dt * (st.bite > 0 ? 24 : st.open > 0.5 ? 13 : 5));
+  const flick = 0.03 * Math.sin(st.t * 7.3) + 0.02 * Math.sin(st.t * 12.7);
+  st.lamp = near(st.lamp, (over ? 0.06 : 0.32 + 0.68 * st.glow - 0.16 * st.open) + flick, dt * 5);
+  for (const k of ["voice", "tell"]) if (st[k] && (st[k].t += dtMs) > st[k].dur) st[k] = null;
+}
+
+const place = (st) => ({
+  x: BOX.x + Math.sin(st.t * 0.53) * 7 - 54 * Math.sin(Math.min(1, st.bite) * Math.PI) + (st.hurt > 0 ? Math.sin(st.t * 96) * 6 : 0) - 26 * st.open,
+  y: BOX.y + Math.sin(st.t * 0.79 + 1) * 8 + 10 * st.open,
+});
+const tipOf = (st) => ({
+  x: 498 + Math.sin(st.t * 0.9) * 12 - 24 * st.glow + 34 * st.open,
+  y: 196 + Math.sin(st.t * 1.3 + 0.6) * 7 + 40 * st.glow - 26 * st.open,
+});
+
+function pair(ctx, side, k, alpha, x, y) {
+  const i = Math.max(0, Math.min(N - 1, Math.floor(k)));
+  const u = k - i;
+  const a = ART["isa_" + i + side];
+  const c = ART["isa_" + Math.min(N - 1, i + 1) + side];
+  if (!a) return false;
+  // 下の段をそのまま、上の段を重ねて溶かす（光の層は、足して1になるように）
+  ctx.globalAlpha = side === "a" ? alpha : alpha * (1 - (c ? u : 0));
+  ctx.drawImage(a, x, y, BOX.w, BOX.h);
+  if (c && u > 0.02) {
+    ctx.globalAlpha = alpha * u;
+    ctx.drawImage(c, x, y, BOX.w, BOX.h);
+  }
+  return true;
+}
+
+// 父の手から、口の奥の糸の根へ。ふだんはたるみ、引くと、まっすぐに張る
+function thread(ctx, st, p) {
+  const x0 = 74;
+  const y0 = 396;
+  const x1 = p.x + MOUTH.x * BOX.w;
+  const y1 = p.y + MOUTH.y * BOX.h;
+  const sag = 92 * (1 - st.pull) + 6;
+  const hum = st.pull > 0.6 ? Math.sin(st.t * 88) * 3 : 0;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [w, c] of [[7, `rgba(160,205,255,${0.1 + 0.16 * st.pull})`], [2.2, `rgba(244,250,255,${0.62 + 0.35 * st.pull})`]]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag * 2 + hum, x1, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 奥から：体 → 灯の光 → 竿
+export function drawIsari(ctx, st, hit = 0) {
+  const p = place(st);
+  const k = Math.max(0, Math.min(1, st.jaw)) * (N - 1);
+  ctx.save();
+  // 灯が明るい時は、まわりが沈む
+  if (st.glow > 0.02) {
+    ctx.fillStyle = `rgba(2,3,10,${0.42 * st.glow})`;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+  }
+  const ok = pair(ctx, "a", k, 1, p.x, p.y);
+  ctx.globalCompositeOperation = "lighter";
+  if (ok) {
+    pair(ctx, "b", k, Math.min(1, st.lamp * 1.05), p.x, p.y);
+    if (hit > 0) pair(ctx, "a", k, Math.min(0.85, hit), p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  // 絵がまだ届いていない時は、暗い影と歯だけ
+  if (!ok) {
+    ctx.fillStyle = "#0b1020";
+    ctx.beginPath();
+    ctx.ellipse(p.x + BOX.w * 0.62, p.y + BOX.h * 0.46, BOX.w * 0.4, BOX.h * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 下のほうは、暗い海に沈む
+  const g = ctx.createLinearGradient(0, 430, 0, 556);
+  g.addColorStop(0, "rgba(4,6,14,0)");
+  g.addColorStop(1, "rgba(4,6,14,0.92)");
+  ctx.fillStyle = g;
+  ctx.fillRect(560, 430, W - 560, 130);
+  thread(ctx, st, p);
+  // 竿
+  const r = { x: p.x + ROOT.x * BOX.w, y: p.y + ROOT.y * BOX.h };
+  const tip = tipOf(st);
+  const c1 = { x: r.x - 40, y: r.y - 150 };
+  const c2 = { x: tip.x + 110, y: tip.y - 200 };
+  const at = (u) => {
+    const v = 1 - u;
+    return {
+      x: v * v * v * r.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * tip.x,
+      y: v * v * v * r.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * tip.y,
+    };
+  };
+  ctx.lineCap = "round";
+  for (let i = 0; i < 26; i++) {
+    const a = at(i / 26);
+    const e = at((i + 1) / 26);
+    const w = 15 * (1 - i / 26) ** 1.3 + 3;
+    ctx.strokeStyle = "#0c1122";
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(e.x, e.y);
+    ctx.stroke();
+    ctx.strokeStyle = i > 15 ? `rgba(255,190,110,${0.16 + 0.5 * st.lamp * ((i - 15) / 11)})` : "rgba(128,164,226,0.34)";
+    ctx.lineWidth = Math.max(1.2, w * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(a.x - w * 0.28, a.y - w * 0.28);
+    ctx.lineTo(e.x - w * 0.28, e.y - w * 0.28);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 味方の手前：灯そのものと、砂や水に落ちる光
+export function drawLamp(ctx, st) {
+  const tip = tipOf(st);
+  const x = tip.x;
+  const y = tip.y + 30;
+  const l = Math.max(0, Math.min(1.1, st.lamp));
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,214,150,0.7)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.lineTo(x, y - 8);
+  ctx.stroke();
+  ctx.globalCompositeOperation = "lighter";
+  const halo = (r, stops) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    for (const [o, c] of stops) g.addColorStop(o, c);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  halo(150 + 330 * l, [[0, `rgba(255,170,84,${0.42 * l})`], [0.35, `rgba(255,138,60,${0.17 * l})`], [1, "rgba(255,120,40,0)"]]);
+  halo(44 + 30 * l, [[0, `rgba(255,232,176,${0.55 + 0.45 * l})`], [0.4, `rgba(255,186,96,${0.5 * l + 0.2})`], [1, "rgba(255,150,60,0)"]]);
+  halo(13 + 5 * l, [[0, "rgba(255,252,236,1)"], [0.6, "rgba(255,238,190,0.85)"], [1, "rgba(255,220,150,0)"]]);
+  // 地面に落ちる光
+  ctx.translate(x, 508);
+  ctx.scale(1, 0.17);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 330);
+  g.addColorStop(0, `rgba(255,180,96,${0.36 * l})`);
+  g.addColorStop(1, "rgba(255,140,60,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-330, -330, 660, 660);
+  ctx.restore();
+  // 灯の中から聞こえる声
+  if (st.voice) {
+    const u = st.voice.t;
+    const a = Math.min(1, u / 500) * Math.min(1, (st.voice.dur - u) / 700);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.textAlign = "center";
+    ctx.font = "bold 34px serif";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "rgba(40,16,2,0.85)";
+    const vy = y + 92 - Math.min(14, u / 120);
+    ctx.strokeText(st.voice.text, x + 16, vy);
+    ctx.fillStyle = "#ffe2ac";
+    ctx.fillText(st.voice.text, x + 16, vy);
+    ctx.restore();
+  }
+}
+
+// 戻ってくる海。level 0→1＝砂がぬれる、1→2＝足首まで
+export function drawTide(ctx, st, front) {
+  const lv = st.water;
+  if (lv < 0.02) return;
+  const t = st.t;
+  const wet = Math.min(1, lv);
+  const deep = Math.max(0, Math.min(1, lv - 1));
+  ctx.save();
+  if (!front) {
+    // 沖（右）から左へ、ぬれて光る
+    const edge = 1280 - 1380 * wet;
+    const g = ctx.createLinearGradient(edge - 90, 0, edge + 190, 0);
+    g.addColorStop(0, "rgba(18,40,74,0)");
+    g.addColorStop(1, `rgba(18,40,74,${0.62 + 0.22 * deep})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(W, 424);
+    for (let x = W; x >= -20; x -= 40) ctx.lineTo(x, 424 + Math.sin(x * 0.021 + t * 1.1) * 4);
+    ctx.lineTo(-20, 560);
+    ctx.lineTo(W, 560);
+    ctx.fill();
+  }
+  // さざ波の光
+  ctx.globalCompositeOperation = "lighter";
+  const rows = front ? 4 : 9;
+  for (let i = 0; i < rows; i++) {
+    const y = front ? 500 + i * 13 : 436 + i * 13;
+    const a = (front ? 0.2 * deep : 0.1 + 0.1 * deep) * wet;
+    ctx.strokeStyle = `rgba(150,200,255,${a})`;
+    ctx.lineWidth = 1.4 + i * 0.16;
+    for (let j = 0; j < 7; j++) {
+      const x = ((j * 211 + i * 97 + t * (16 + i * 5)) % 1500) - 110;
+      const len = 60 + ((i * 53 + j * 37) % 90);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len / 2, y - 4 - Math.sin(t * 2 + j) * 2, x + len, y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+// 水に入った足もと：足首から下を水の色で隠し、輪を広げる
+export function wade(ctx, st, x, y) {
+  const deep = Math.max(0, Math.min(1, st.water - 1));
+  if (deep < 0.05) return;
+  ctx.save();
+  ctx.fillStyle = `rgba(20,44,80,${0.72 * deep})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4, 52, 13 + 4 * deep, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(190,226,255,${0.5 * deep})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 2; i++) {
+    const u = (st.t * 0.55 + i * 0.5 + x * 0.003) % 1;
+    ctx.globalAlpha = 1 - u;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4, 36 + 40 * u, 9 + 10 * u, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 糸を引く父。画面の左はし、みんなの後ろ
+export function drawFather(ctx, st) {
+  ctx.save();
+  ctx.translate(62, 470);
+  ctx.rotate(-0.1 * st.pull + (st.pull > 0.6 ? Math.sin(st.t * 40) * 0.006 : 0));
+  drawArt(ctx, "npc_father", 0, 0, 158, st.flipFather);
+  ctx.restore();
+}
+
+// 父のせりふ（灯が明るくなった時・糸を引いた時）
+const GLOW_SAY = ["見るな。背を向けて、待て。", "まだだ。見るな。", "腹が減ってるだけだ。……待て。", "待て。"];
+const OPEN_SAY = ["いまだ。打て！", "打て！", "食った物を、吐かせろ！"];
+export function hear(st, e) {
+  const say = (text, dur = 2600) => (st.tell = { text: "トウマ「" + text + "」", t: 0, dur });
+  if (e.kind === "glow") {
+    say(GLOW_SAY[Math.min(GLOW_SAY.length - 1, st.glows++)], 3600);
+    st.voice = e.voice ? { text: e.voice, t: 0, dur: 4200 } : null;
+  } else if (e.kind === "open") {
+    say(OPEN_SAY[st.opens++ % OPEN_SAY.length]);
+    st.voice = null;
+  } else if (e.kind === "lure") {
+    say("見たな。……足を、踏んばれ。");
+    st.bite = 1;
+    st.voice = null;
+  } else if (e.kind === "water") say(e.level === 1 ? "潮だ。……戻ってきてるぞ。" : "あと、少しだ。");
+}

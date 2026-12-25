@@ -89,6 +89,44 @@ export function saveTo(storage, s) {
   }
 }
 
+// 「前の日」の控え。結末のあとからでも、支度の前へ戻れる
+export const EVE_KEY = "toki.eve.v1";
+export function keepEve(storage, s) {
+  try {
+    storage.setItem(EVE_KEY, serialize(s));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function loadEve(storage) {
+  try {
+    const str = storage.getItem(EVE_KEY);
+    const s = str ? deserialize(str) : null;
+    return s && s.flags.z_end ? s : null; // こわれた控えは、無いものとして扱う
+  } catch {
+    return null;
+  }
+}
+// 結末まで見た印。題の画面の灯台に、灯がともる
+export const CLEAR_KEY = "toki.clear.v1";
+export function markClear(storage, s) {
+  try {
+    storage.setItem(CLEAR_KEY, JSON.stringify({ light: s.light || 0, waits: s.waits || 0 }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function clearInfo(storage) {
+  try {
+    const o = JSON.parse(storage.getItem(CLEAR_KEY));
+    return isObj(o) ? o : null;
+  } catch {
+    return null;
+  }
+}
+
 export function hasSave(storage) {
   try {
     return !!storage.getItem(KEY);

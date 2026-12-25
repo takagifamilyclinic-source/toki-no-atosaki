@@ -54,6 +54,10 @@ const ember = (x, y, n = 8, h = 170, sp = 60) => ({
 });
 const drip = (x, y1, y0 = 0, per = 3.4) => ({ k: "drip", x, y0, y1, per });
 const rays = (x, y, len, ang, n = 3) => ({ k: "rays", x, y, len, ang, n });
+// 煙突のけむり
+const smoke = (x, y, n = 6, h = 150, col = "226,226,232") => ({ k: "smoke", x, y, n, h, col });
+// 灯台の灯が回ってくるたびに、ふっと明るむ所
+const sweep = (x, y, r, col, a = 0.5) => ({ k: "sweep", x, y, r, col, a });
 // 漂うもの。front は人より手前に描く
 const DRIFT = {
   dust: {
@@ -106,6 +110,22 @@ const drift = (kind, o = {}) => ({
 
 const WARM = "255,170,80";
 const RED = "255,80,50";
+
+const NIGHT = "196,216,255";
+// 夜の港の窓あかり
+const MADO = [
+  glow(75, 145, 70, WARM, 0.3),
+  glow(210, 130, 76, WARM, 0.3),
+  glow(415, 90, 44, WARM, 0.3),
+  glow(415, 222, 58, WARM, 0.3),
+  glow(558, 406, 40, WARM, 0.35),
+  glow(770, 250, 44, WARM, 0.3),
+  glow(842, 250, 62, WARM, 0.3),
+  glow(1013, 250, 52, WARM, 0.3),
+  glow(150, 480, 170, WARM, 0.24),
+  smoke(884, 58, 5, 120, "120,130,160"),
+  glint(1240, 2040, 292, 360, 9, { a: 0.5, col: NIGHT }),
+];
 
 const AMB = {
   // 序章の岬と港
@@ -296,6 +316,51 @@ const AMB = {
     glint(430, 545, 345, 450, 10, { col: "214,232,255" }),
     glint(0, 1600, 360, 440, 6, { a: 0.4, col: "214,232,255" }),
   ],
+  // 終章。前の晩
+  hill_yoru: [
+    stars(0, 1120, 0, 118, 11),
+    stars(1740, 2840, 0, 118, 11),
+    glint(0, 470, 140, 330, 9, { a: 0.5, col: NIGHT }),
+    glint(1780, 2520, 140, 190, 7, { a: 0.5, col: NIGHT }),
+    glow(1843, 505, 150, RED, 0.45),
+    ember(1843, 520, 4, 110, 40),
+  ],
+  port_yoru: [...MADO, glow(2800, 430, 130, WARM, 0.45), glow(3043, 262, 96, WARM, 0.5), stars(1180, 3060, 0, 150, 15)],
+  port_x: [...MADO, stars(1180, 2480, 0, 150, 11), glint(2580, 2740, 350, 500, 5, { col: "255,222,160", a: 0.7 })],
+  hillcellar_yoru: [
+    glow(512, 382, 150, RED, 0.45),
+    glow(737, 232, 90, WARM, 0.4),
+    glow(1162, 232, 90, WARM, 0.4),
+    drift("dust", { n: 10 }),
+  ],
+  home_yoru: [
+    glow(740, 482, 190, WARM, 0.42),
+    stars(6, 96, 205, 320, 3),
+    stars(1204, 1296, 205, 320, 3),
+    glint(1200, 1296, 336, 396, 3, { a: 0.5, col: NIGHT }),
+    glint(0, 96, 336, 396, 3, { a: 0.5, col: NIGHT }),
+  ],
+  lhtop_yoru: [
+    glow(1000, 434, 170, WARM, 0.45),
+    stars(150, 450, 90, 210, 4),
+    glint(230, 440, 300, 380, 4, { a: 0.5, col: NIGHT }),
+    drift("dust", { x0: 640, x1: 1120, y0: 250, y1: 600, n: 8 }),
+  ],
+  // しまいの浜（shimai）には、風も、波も、星も無い。何も動かさない
+  shimai_umi: [glint(0, 1600, 372, 650, 18, { a: 0.55, col: NIGHT }), stars(0, 1600, 0, 320, 9)],
+  kuchi_naka: [drift("dust", { x0: 40, x1: 1560, y0: 200, y1: 620, n: 12, col: "255,250,228" })],
+  // 海の戻った鐘の浜（夕方・夜明け前・朝）
+  kane_x_umi: [glint(40, 1040, 350, 490, 18, { col: "255,220,160" }), glint(1330, 1600, 350, 490, 5, { col: "255,220,160" }), birds(40, 220, 4)],
+  kane_x_yoru: [stars(0, 1040, 0, 270, 16), stars(1310, 1600, 0, 230, 5), glint(40, 1040, 350, 490, 14, { a: 0.55, col: NIGHT })],
+  kane_x_asa: [
+    glint(440, 1040, 350, 490, 14, { col: "255,250,222" }),
+    glint(1330, 1600, 350, 490, 4, { col: "255,250,222" }),
+    smoke(366, 306),
+    birds(40, 220, 5),
+    drift("leaf", { x0: 1330, x1: 1600, y0: 380, y1: 620, n: 7, col: "250,186,200", vx: 24, vy: 20, size: 3 }),
+  ],
+  // 灯のともった夜。灯が回ってくるたびに、窓が明るむ
+  lhtop_akari: [sweep(290, 230, 330, "255,240,200", 0.5), drift("dust", { x0: 80, x1: 700, y0: 120, y1: 560, n: 10 })],
   // 全体図と内海の図（画面にそのまま置く）
   map_now: [
     glint(540, 700, 0, 300, 8, { a: 0.6 }),
@@ -520,7 +585,35 @@ function drawDrip(ctx, e, cam, t, idx) {
   }
 }
 
+function drawSmoke(ctx, e, cam, t, idx) {
+  const x0 = e.x - cam + shiftAt(e.x, e.y + 100);
+  if (x0 < -160 || x0 > W + 60) return;
+  const im = glowSprite(e.col);
+  const n = Math.ceil(e.n * q);
+  for (let i = 0; i < n; i++) {
+    const u = (t * 0.09 + i / n + rnd(idx, 1)) % 1;
+    const r = 7 + u * 26;
+    const x = x0 + u * u * 70 + Math.sin(u * 6 + i) * 7 * u;
+    ctx.globalAlpha = 0.34 * Math.min(1, u * 6) * (1 - u);
+    ctx.drawImage(im, x - r, e.y - u * e.h - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+// 向きは gentou.js の todai と同じ（t × 0.62。2本のすじ）
+function drawSweep(ctx, e, cam, t) {
+  const x = e.x - cam + shiftAt(e.x, e.y + 100);
+  const f = Math.abs(Math.sin(t * 0.62)) ** 14;
+  if (f < 0.02 || x < -e.r || x > W + e.r) return;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = e.a * f;
+  ctx.drawImage(glowSprite(e.col), x - e.r, e.y - e.r, e.r * 2, e.r * 2);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
 const DRAW = {
+  smoke: drawSmoke,
+  sweep: drawSweep,
   glint: drawGlint,
   birds: drawBirds,
   drift: drawDrift,

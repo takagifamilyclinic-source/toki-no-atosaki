@@ -1,5 +1,5 @@
 import { newState, ERA_NAME } from "./state.js";
-import { saveTo, loadFrom, hasSave } from "./save.js";
+import { saveTo, loadFrom, hasSave, keepEve, loadEve, markClear, clearInfo } from "./save.js";
 import { SCENES } from "./data/scenes.js";
 import { PLACES, SEA_ROAM, W, H } from "./data/world.js";
 import { EVENTS } from "./data/script.js";
@@ -18,22 +18,29 @@ import {
   hiddenIds,
   isHush,
   isQuiet,
+  castOf,
+  standOf,
+  eraNameOf,
 } from "./scene.js";
+import { test } from "./cond.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
-import { loadArt } from "./art.js";
-import { loadMovies, drawMovie, drawTitleArt, drawCaption } from "./opening.js";
+import { loadArt, wantAll } from "./art.js";
+import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
+import { createBeat } from "./beat.js";
+import { createRoll } from "./roll.js";
 import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
-import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard } from "./sound.js";
+import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
 import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
 import { KOKORO_OPEN } from "./data/kokoro.js";
 import { CH8_OPEN } from "./data/ch8.js";
+import { CH9_OPEN } from "./data/ch9.js";
 
 // 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
 const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
@@ -84,13 +91,19 @@ const GUARD = {
   guardMs: 280,
   typing: true,
   snd: (name, force) => sfx(name, { force }),
+  keep: () => keepEve(storage, s),
+  clear: () => markClear(storage, s),
   begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0))),
 };
+
+// 結末まで見たか（題の灯台に灯がともる）、「前の日」の控えがあるか
+const cleared = !!clearInfo(storage);
+const eveThere = !!loadEve(storage);
 
 let s = newState();
 let runner = createRunner(s, GUARD);
 let savedExists = hasSave(storage);
-let confirmFresh = false; // 「はじめから」の確かめ
+let ask = null; // 題の画面の確かめ。"fresh"＝はじめから／"eve"＝前の日から
 let holdId = null; // 早歩きに使っている指
 let screen = "title";
 let target = null; // {x,y}
@@ -125,11 +138,15 @@ let battle = null; // 戦闘中だけある
 let bag = null; // 「もちもの」を開いているあいだ
 let shop = null; // 店を開いているあいだ
 let sea = null; // 内海の図を開いているあいだ
+let beat = null; // 一拍を待って押す所
+let roll = null; // 名前の流れ
+let melt = null; // 場面が替わるときの、短い溶け替え {t, dur}
+let seen = null; // 前のコマに映していた場面
 let seaStill = null; // 会話の後ろに出す、動かない海の図
 let roamers = []; // いまの場面を歩いている敵
 let roamKey = "";
 // 負けたときに「引き返す」を選べる、調べて始まる戦い（戦いの後にしか旗が立たない出来事）
-const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui", "hari_nushi", "kane_hari"]);
+const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui", "hari_nushi", "kane_hari", "isari"]);
 let fighting = null; // 触れて戦っている相手
 let safeT = 0; // この時間は敵が寄ってこない（入った直後・勝った直後）
 let face = 1; // 向き
@@ -200,6 +217,7 @@ function afterArrive(keepTrail = false) {
     moving = false;
   } else resetTrail();
   save();
+  if (s.flags.z_end) wantAll(); // 終章の絵を、手前で読んでおく
   if (s.mode === "scene") {
     const ev = enterEvent(SCENES[s.sceneId], s.flags);
     if (ev) runner.start(EVENTS[ev]);
@@ -228,7 +246,7 @@ function mapBtn() {
   if (!s || s.mode !== "scene") return null;
   const sc = SCENES[s.sceneId];
   const place = sc && PLACES.find((p) => p.id === sc.place);
-  if (!place || place.far || !MAP_ERAS.includes(sc.era)) return null; // 20年前の入り江にも、全体図は無い
+  if (!place || place.far || sc.nomap || !MAP_ERAS.includes(sc.era)) return null; // 20年前の入り江にも、全体図は無い
   return { x: 24, y: hasReserve(s) ? 196 : 136, w: 150, h: 50 };
 }
 
@@ -270,13 +288,17 @@ function startSwitch(era) {
   afterArrive();
 }
 
-function begin(fresh) {
-  s = fresh ? newState() : loadFrom(storage);
+// how＝"fresh" はじめから／"eve" 前の日から／無ければ、つづきから
+function begin(how) {
+  s = how === "fresh" ? newState() : (how === "eve" && loadEve(storage)) || loadFrom(storage);
   // 心残り（寄り道）が開いている版かどうか。版が変われば付け直す
   if (KOKORO_OPEN) s.flags.kokoro = true;
   else delete s.flags.kokoro;
   if (CH8_OPEN) s.flags.ch8 = true;
   else delete s.flags.ch8;
+  if (CH9_OPEN) s.flags.ch9 = true;
+  else delete s.flags.ch9;
+  if (s.light > 0) s.flags.x_hikari = true; // 光の技を使ったことがある（終章のせりふに使う）
   // 7: 地形が変わった後の古い記録でも、立てる所から始める
   if (s.mode === "map") {
     const p = nearestWalkable(s.era, s.flags, s.x, s.y);
@@ -284,8 +306,13 @@ function begin(fresh) {
     s.y = p.y;
   }
   runner = createRunner(s, GUARD);
-  confirmFresh = false;
+  ask = null;
   battle = null;
+  beat = null;
+  roll = null;
+  melt = null;
+  seen = null;
+  endMovie();
   bag = null;
   shop = null;
   sea = null;
@@ -314,19 +341,21 @@ function down(px, py, id) {
       return;
     }
     sfx("ok");
-    if (confirmFresh) {
-      if (ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(true);
-      else confirmFresh = false;
-    } else if (savedExists && ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(false);
+    if (ask) {
+      if (ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin(ask);
+      else ask = null;
+    } else if (savedExists && ui.hitBtn(ui.TITLE_BTN.cont, px, py)) begin();
     else if (ui.hitBtn(ui.TITLE_BTN.fresh, px, py)) {
-      if (savedExists) confirmFresh = true;
-      else begin(true);
-    }
+      if (savedExists) ask = "fresh";
+      else begin("fresh");
+    } else if (eveThere && ui.hitBtn(ui.TITLE_BTN.eve, px, py)) ask = "eve";
     return;
   }
   if (fade) return;
   if (runner.busy) {
     if (battle) battle.tap(px, py);
+    else if (beat) beat.tap();
+    else if (roll) roll.tap(px, py);
     else if (shop) shop.tap(px, py);
     else if (sea) sea.tap(px, py);
     else if (runner.view && runner.view.kind === "choice") {
@@ -595,7 +624,7 @@ function update(dt) {
     rec: bid ? BATTLES[bid].rec : 0,
     win: !!bid && !!battle.report,
     lose: !!bid && battle.battle.result === "lose",
-    over: runner.bgm,
+    over: roll ? roll.bgm : runner.bgm,
     pic: runner.pic,
     quiet: here && isQuiet(here, s.flags),
     sceneId: here ? s.sceneId : null,
@@ -605,11 +634,14 @@ function update(dt) {
     flags: s.flags,
   };
   setBgm(bgmFor(q));
-  setAmb(ambFor(q));
+  setAmb(roll && roll.bgm ? null : ambFor(q));
   updateSound();
   if (toast && (toast.t -= dt) <= 0) toast = null;
   if (screen !== "play") return;
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
+  if (melt && (melt.t += dt) >= melt.dur) melt = null;
+  const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? TALK_UP : 0;
+  up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   runner.tick(dt * 1000);
   // 字が出るたびに小さく鳴らす（3字に1回）
   if (runner.view && runner.view.kind === "say" && runner.view.typed) {
@@ -655,6 +687,24 @@ function update(dt) {
       runner.resolve("close");
     }
   } else sea = null;
+  if (runner.view && runner.view.kind === "beat") {
+    if (!beat) beat = createBeat(runner.view.id, { snd: (n, o) => sfx(n, o) });
+    beat.update(dt * 1000);
+    if (beat.done) {
+      beat = null;
+      runner.resolve("close");
+    }
+  } else beat = null;
+  if (runner.view && runner.view.kind === "roll") {
+    if (!roll) roll = createRoll(s, { ready: () => songReady("owari"), pos: () => songPos("owari") });
+    roll.update(dt, time);
+    if (roll.done) {
+      roll = null;
+      endMovie();
+      black(1.8);
+      runner.resolve("close");
+    }
+  } else roll = null;
   if (wasBusy && !runner.busy) {
     wasBusy = false;
     if (fighting) {
@@ -769,8 +819,11 @@ function actors() {
   const list = [];
   if (battle) return list; // 戦闘中は battleui が描く
   if (isAfloat()) return [{ x: s.x, y: s.y, boat: true, dir: face, moving }];
-  const away = s.mode === "scene" ? hiddenIds(SCENES[s.sceneId], s.flags) : [];
-  s.team.filter((id) => !away.includes(id)).forEach((id, i) => {
+  const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  const away = sc ? hiddenIds(sc, s.flags) : [];
+  // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
+  const walk = (sc && castOf(sc, s.flags)) || s.team;
+  walk.filter((id) => !away.includes(id)).forEach((id, i) => {
     const p =
       i === 0
         ? s
@@ -780,9 +833,55 @@ function actors() {
           };
     list.push({ x: p.x, y: p.y, color: CHARA[id] || "#888", moving, id, dir: face });
   });
+  if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: y ?? 604, color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
   return list.reverse();
 }
 
+// ---- 場面の溶け替え ----
+// 前の場面を控えの紙に描いておき、新しい場面の上で薄くしていく（入力は止めない）
+function black(dur) {
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.fillStyle = "#05070d";
+  sctx.fillRect(0, 0, snap.width, snap.height);
+  melt = { t: 0, dur };
+  seen = null;
+}
+function watchScene() {
+  const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  const alt = sc && (sc.bgAlt || []).find((v) => test(v.when, s.flags));
+  const key = sc ? s.sceneId + "/" + (alt ? alt.name + "/" + (alt.tint || "") : "") : "map/" + s.era;
+  const old = seen;
+  if (battle) return;
+  // 話の中で場面が替わったら、歩いていた向きのずらしは持ちこさない
+  if (old && old.sc !== sc && runner.busy) lead = 0;
+  seen = { key, sc, alt, x: s.x, lead };
+  setLead(lead);
+  if (!old || fade || runner.pic || old.key === key) return;
+  if (old.sc && sc) {
+    // 話の途中で替わることがあるので、窓の入らない絵を描き直して控える
+    sctx.setTransform(dpr, 0, 0, dpr, 0, -Math.round(up * dpr));
+    setLead(old.lead);
+    drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy);
+    setLead(lead);
+  } else {
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.drawImage(canvas, 0, 0);
+  }
+  melt = { t: 0, dur: (old.sc === sc && alt && alt.melt) || 0.45 };
+}
+function drawMelt() {
+  if (!melt) return;
+  const k = melt.t / melt.dur;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1 - k * k * (3 - 2 * k);
+  ctx.drawImage(snap, 0, 0);
+  ctx.restore();
+}
+
+// 話のあいだは、せりふの窓に人が隠れないよう、場面を上へずらして見せる（背景の絵は、下に80余っている）
+const TALK_UP = 80;
+let up = 0;
 function drawWorld(era) {
   // era が今と違うとき（flash）は、同じ場所のその時代を見せる
   if (s.mode === "map" || era !== s.era) {
@@ -808,21 +907,30 @@ function drawWorld(era) {
     return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
-  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView());
+  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy);
   return sc.title;
 }
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (screen === "title") {
-    ui.drawTitle(ctx, time, savedExists, VERSION, confirmFresh, (c) => drawTitleArt(c, time));
+    ui.drawTitle(ctx, time, savedExists, VERSION, ask, (c) => drawTitleArt(c, time, cleared), eveThere);
     drawSndBtn(ctx, SND_TITLE);
     return;
   }
+  if (roll) {
+    roll.draw(ctx, time);
+    if (gpUsed) drawPadUi();
+    return;
+  }
+  watchScene();
   const flash =
     runner.view && runner.view.kind === "flash" ? runner.view : null;
   const era = flash ? flash.era : s.era;
+  ctx.save();
+  ctx.translate(0, -Math.round(up * dpr) / dpr);
   const title = drawWorld(era);
+  ctx.restore();
   if (battle) {
     // 戦いのあいだは下に窓が出るので、場面を上へずらして地面を見せる
     ctx.save();
@@ -830,8 +938,10 @@ function draw() {
     drawWorld(era);
     ctx.restore();
   }
-  // 導入の一枚絵（動く）。消えるときは場面へ溶ける
-  const movie = drawMovie(ctx, runner.pic, time);
+  drawMelt();
+  // 一枚絵（動く）。消えるときは場面へ溶ける
+  const saying = runner.view && runner.view.kind === "say" ? runner.view : null;
+  const movie = drawMovie(ctx, runner.pic, time, saying ? saying.text : "", s.flags, runner.view);
   ctx.globalAlpha = 1;
   if (flash) {
     const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
@@ -847,8 +957,10 @@ function draw() {
     ctx.fillStyle = `rgba(140,210,240,${0.35 * Math.sin((fade.t / fade.dur) * Math.PI)})`;
     ctx.fillRect(0, 0, W, H);
   }
-  if (!movie) ui.drawLabel(ctx, `${ERA_NAME[era]}　${title}`, VERSION);
-  if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time);
+  const here = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  const eraName = era === s.era ? eraNameOf(here, ERA_NAME[era]) : ERA_NAME[era];
+  if (!movie) ui.drawLabel(ctx, `${eraName}　${title}`, VERSION);
+  if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time, eraName);
   if (menuOpen) ui.drawMenu(ctx, s);
   if (!runner.busy && !menuOpen) {
     drawBagBtn(ctx);
@@ -866,9 +978,11 @@ function draw() {
   } else seaStill = null;
   if (shop) shop.draw(ctx, time);
   if (bag) bag.draw(ctx, time);
-  if (runner.view && runner.view.kind === "say") {
-    if (movie) drawCaption(ctx, runner.view, time);
-    else ui.drawSay(ctx, runner.view, time);
+  if (beat) beat.draw(ctx, time);
+  if (saying) {
+    // 終章の一枚絵（x_）の上では、せりふの窓を使う（だれが話しているか分かるように）
+    if (movie && !(runner.pic && runner.pic.startsWith("x_"))) drawCaption(ctx, saying, time);
+    else ui.drawSay(ctx, saying, time);
   }
   if (runner.view && runner.view.kind === "choice") ui.drawChoice(ctx, runner.view);
   if (toast) ui.drawToast(ctx, toast.text);
@@ -930,7 +1044,8 @@ function drawPadUi() {
 function focusRects() {
   if (screen === "title") {
     const b = ui.TITLE_BTN;
-    return confirmFresh || savedExists ? [b.cont, b.fresh] : [b.fresh];
+    if (ask) return [b.cont, b.fresh];
+    return [savedExists && b.cont, b.fresh, eveThere && b.eve].filter(Boolean);
   }
   if (fade) return [];
   if (runner.busy) {
@@ -949,6 +1064,7 @@ function focusRects() {
       if (pk) return b.heroes.map((h, k) => box(battle.heroPos(k), 60));
       return [];
     }
+    if (roll) return roll.rects();
     if (shop) return shop.rects();
     if (sea) return sea.rects();
     if (runner.view && runner.view.kind === "choice") return runner.view.opts.map((o, i) => ui.choiceRect(runner.view, i));
@@ -994,7 +1110,7 @@ function pollPad() {
       } else if (shop) press(W - 107, 51);
       else if (menuOpen) menuOpen = false;
       else if (battle) battle.tap(4, 4);
-      else if (confirmFresh) confirmFresh = false;
+      else if (ask) ask = null;
     }
     return;
   }
@@ -1074,6 +1190,15 @@ window.__toki = {
   },
   get shop() {
     return shop;
+  },
+  get beat() {
+    return beat;
+  },
+  get roll() {
+    return roll;
+  },
+  get pic() {
+    return runner.pic;
   },
   get menuOpen() {
     return menuOpen;

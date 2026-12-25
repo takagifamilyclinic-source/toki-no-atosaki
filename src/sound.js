@@ -216,6 +216,11 @@ function posOf(p, loop) {
   return t;
 }
 
+// 曲の、いまの場所（秒）。鳴っていなければ null。名前の流れを、歌に合わせて進めるため
+export const songPos = (name) => (ac && !off && cur && cur.name === name ? posOf(cur, BGM[name].loop) : null);
+// すぐ鳴らせるか（音を消している時・音の出せない端末では、待たなくてよいので true）
+export const songReady = (name) => !has || off || !ac || ac.state !== "running" || !!bufs["bgm_" + name];
+
 function begin(name, buf, loop, bus, from, fadeIn) {
   const src = ac.createBufferSource();
   src.buffer = buf;

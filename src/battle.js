@@ -292,6 +292,128 @@ export const FOES = {
     allMul: 1.05,
     shell: { cut: 0.45, light: 0.1, again: 3, text: "硝子の波が、また閉じた" },
   },
+  // ---- 終章 ----
+  // 鐘の浜の、乾いた砂から起き上がる獣。暮れない夕方で、20年ぶん肥えている
+  x_nagarezu: {
+    name: "ナガレズ",
+    wary: true,
+    art: "nagarezu",
+    hp: 3150,
+    atk: 80,
+    def: 42,
+    spd: 1.25,
+    kind: "hami",
+    color: "#8a7a9a",
+    exp: 900,
+    gold: 360,
+    pattern: ["hit", "ebb", "hit"],
+  },
+  x_kagenui: {
+    name: "カゲヌイ",
+    wary: true,
+    art: "kagenui",
+    hp: 6800,
+    atk: 94,
+    def: 54,
+    spd: 1.0,
+    kind: "hami",
+    color: "#4a3a5a",
+    exp: 3600,
+    gold: 1400,
+    big: true,
+    all: "砂なだれ",
+    pattern: ["hit", "all", "hit", "pin", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "影がみ",
+    allMul: 1.1,
+  },
+  // 芯の火に呼ばれて、灯台の上から下りてくる
+  x_sunahami: {
+    name: "スナハミ",
+    wary: true,
+    art: "sunahami",
+    hp: 2050,
+    atk: 91,
+    def: 38,
+    spd: 1.35,
+    kind: "hami",
+    color: "#6a4c8c",
+    exp: 900,
+    gold: 360,
+    pattern: ["hit", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "砂がみ",
+  },
+  x_shinhami: {
+    name: "シンハミ",
+    wary: true,
+    art: "shinhami",
+    hp: 5200,
+    atk: 108,
+    def: 58,
+    spd: 0.95,
+    kind: "hami",
+    color: "#5a3a3a",
+    exp: 3600,
+    gold: 1400,
+    big: true,
+    all: "火の粉ばらい",
+    pattern: ["hit", "all", "hit", "weaken", "hit", "charge"],
+    chargeMul: 1.5,
+    burst: "丸かじり",
+    allMul: 1.1,
+  },
+  // 糸をたどって上ってくる獣
+  x_ushiobi: {
+    name: "ウシオビ",
+    wary: true,
+    art: "ushiobi",
+    hp: 3000,
+    atk: 107,
+    def: 30,
+    spd: 2,
+    kind: "hami",
+    color: "#d8f0f0",
+    exp: 1000,
+    gold: 380,
+    pattern: ["hit", "hit", "ebb"],
+  },
+  x_itohami: {
+    name: "イトハミ",
+    wary: true,
+    art: "itohami",
+    hp: 5200,
+    atk: 138,
+    def: 66,
+    spd: 0.9,
+    kind: "hami",
+    color: "#e8e8f0",
+    exp: 2600,
+    gold: 900,
+    pattern: ["hit", "charge", "all"],
+    chargeMul: 1.5,
+    burst: "糸がみ",
+    all: "糸なだれ",
+    allMul: 0.9,
+  },
+  // しまいの浜の、いちばん奥。あしたを食う魚。悪いものではなく、腹が減っているだけ。
+  // 灯が明るくなったら背を向けて待つ。みんなが背を向ければ、父が糸を引いて、口が開く
+  isari: {
+    name: "イサリ",
+    wary: true,
+    hp: 14000,
+    atk: 157,
+    def: 40,
+    spd: 1.5,
+    kind: "isari",
+    color: "#26323c",
+    exp: 9000,
+    gold: 0,
+    big: true,
+    isari: true,
+    all: "大波",
+    allMul: 0.9,
+  },
   // ---- 6章：涸れ海 ----
   // 塩の原のかげろう。速く、当たるとこちらのゲージが戻る
   kagerou: {
@@ -715,6 +837,11 @@ export const BATTLES = {
   z_hari: { rec: 29, foes: ["harihami", "harihami", "harihami"] },
   hari_nushi: { rec: 30, foes: ["harinushi"], team: ["nagi", "touma"], hint: "「まつ」で2人のゲージをそろえると、れんけいで殻が割れる" },
   kane_hari: { rec: 29, foes: ["harihami", "harihami", "harihami"], without: ["tsugumi"] },
+  // 終章。育てに戻れない一本道なので、負けるたびに、潮が少し味方する（mercy）
+  x_kane: { rec: 31, foes: ["x_nagarezu", "x_kagenui", "x_nagarezu"], team: ["tsugumi", "hayase", "migiwa"], mercy: true, hint: "ツグミの鐘で、大きい獣を止められる" },
+  x_shin: { rec: 31, foes: ["x_sunahami", "x_shinhami", "x_sunahami"], team: ["nagi", "ganji", "homura"], tide: 60, mercy: true, hint: "潮位が満ちたら、れんけいの「親ゆずり」" },
+  x_ito: { rec: 32, foes: ["x_ushiobi", "x_itohami", "x_ushiobi"], mercy: true },
+  isari: { rec: 34, form: "mouth", foes: ["isari"], mercy: true, won: "口が、開いた", hint: "灯が明るくなったら「背を向ける」。みんなが背を向けると、口が開く" },
   tou_peb: { rec: 17, foes: ["tsubute", "tsubute", "tsubute"] },
   tou_root: { rec: 17, foes: ["tsubute", "nekui", "tsubute"] },
   iwa_root: { rec: 17, foes: ["nekui", "tsubute", "nekui"] },
@@ -769,7 +896,37 @@ export const TRIO_NOTE = "奥義｜3人の潮を合わせ、敵全体に特大�
 export const TRIOS = {
   "migiwa+nagi+sayo": { name: "追い風", note: "奥義｜敵全体に特大ダメージ。味方のゲージが、すぐにたまる", tail: 70 },
   "hayase+nagi+tsugumi": { name: "明けの鐘", note: "奥義｜敵全体に特大ダメージ。しばらく敵ぜんぶが止まる", tail: 0, stop: 7000 },
+  "ganji+homura+nagi": { name: "親ゆずり", note: "奥義｜敵全体に特大ダメージ。味方の傷も、半分ふさがる", tail: 0, mend: 0.5 },
 };
+
+// ---- イサリ（終章） ----
+export const ISARI = {
+  // 手の並び。水が満ちてくるほど（体力が減るほど）手が増える
+  steps: [
+    ["hit", "glow", "hit", "all"],
+    ["hit", "ebb", "glow", "all", "hit"],
+    ["all", "hit", "glow", "ebb", "hit", "all", "glow"],
+  ],
+  rage: [1, 1.12, 1.24], // 水が満ちるほど、腹が減って荒くなる
+  open: 4600, // 口が開いている長さ（命令を選ぶあいだは進まない）
+  shut: 0.6, // 口が閉じているあいだの傷の倍率（皮は石のように固い）
+  hurt: 2, // 口が開いているあいだの傷の倍率
+  trio: 1.4, // そこへ打つ3人技は、さらに重い
+  breath: 0.16, // みんなで背を向けると、息がととのって戻る体力
+  lure: [0.42, 0.5, 0.58], // 灯を見てしまった人が失う体力（最大の体力に対する割合。水が満ちるほど重い）
+  water: ["", "白い砂に、水がしみてきた", "足首まで、海だ！"],
+};
+// 灯の中から聞こえる、いちばん聞きたい声
+export const VOICES = {
+  nagi: "ナギ。ごはんよ。",
+  sayo: "サヨ。舵、かわるよ。",
+  hayase: "工兵頭！　飯だぞ！",
+  ganji: "ガンジ。もう、休め。",
+  migiwa: "ミギワ。いい線だ。",
+  tsugumi: "ツグミ。お帰り。",
+  homura: "ホムラさま。朝ですよ。",
+};
+const watery = (f) => (f.hp > f.maxHp * 0.66 ? 0 : f.hp > f.maxHp * 0.33 ? 1 : 2);
 // 母の水先帳を持っていれば、ナギとサヨのそろう組は「届け先」（3人めは帳面。決まった奥義のある組はそのまま）
 export const TODOKE = { name: "届け先", note: "奥義｜味方ぜんぶを立て直し、倒れた者も起こす。敵全体にも傷", tail: 0, heal: true, mul: 0.6 };
 export function trioInfo(ids, bag) {
@@ -834,6 +991,8 @@ const FORMS = {
     [1060, 440],
     [1150, 500],
   ],
+  // イサリ：大きな口のまえ
+  mouth: [[850, 452]],
   // ばらけ：線も輪も1体ずつ
   wide: [
     [770, 420],
@@ -886,8 +1045,10 @@ export function createBattle(
   rng = Math.random,
   roster = null,
   bag = null,
+  { light = 0, tries = 0 } = {}, // light＝光の技を使った回数（イサリが育つ）／tries＝この戦いで負けた回数
 ) {
   const def = BATTLES[battleId] || BATTLES.cellar;
+  const ease = def.mercy ? Math.min(7, tries) : 0;
   const heroes = partyIds
     .filter((id) => HEROES[id])
     .map((id) => {
@@ -930,6 +1091,12 @@ export function createBattle(
     cover: !!FOES[key].cover,
     shellOn: !!FOES[key].shell,
   }));
+  for (const f of foes) {
+    const g = f.isari ? isariGrowth(light) : { stage: 0, mul: 1 };
+    f.grown = g.stage;
+    f.hp = f.maxHp = Math.round(f.hp * g.mul * (1 - 0.05 * ease));
+    f.atk = Math.round(f.atk * (1 + (g.mul - 1) / 2) * (1 - 0.09 * ease));
+  }
   return {
     id: battleId,
     rng,
@@ -938,7 +1105,10 @@ export function createBattle(
     bag: { ...(bag || {}) },
     power: 1, // 力水などで上がる、味方の攻めの倍率
     haste: 1, // 早潮の薬で上がる、味方のゲージの速さの倍率
-    tide: 0, // 潮位。満ちると3人技
+    tide: Math.min(100, (def.tide || 0) + ease * 20), // 潮位。満ちると3人技
+    ease,
+    waits: 0, // 「まつ」「背を向ける」を選んだ回数
+    water: 0, // イサリの浜に、海がどこまで戻ったか
     active: null, // 命令を待っている人
     result: null, // "win" | "lose"
     reward: {
@@ -964,8 +1134,10 @@ function vary(b) {
 function hitFoe(b, index, power, type, pierce = false, covered = false) {
   const f = b.foes[index];
   if (!f || f.hp <= 0) return;
+  if (f.isari && type === "hikari") return feed(b, index, power * b.power * 0.5);
   let res = (RESIST[f.kind] && RESIST[f.kind][type]) || 1;
   if (f.shellOn) res *= type === "hikari" ? f.shell.light : f.shell.cut;
+  if (f.isari) res *= f.openT > 0 ? ISARI.hurt : ISARI.shut; // 口が開いているか、閉じているか
   const cut = pierce ? 0 : f.def / 2;
   const amount = f.hard
     ? pierce
@@ -982,6 +1154,7 @@ function hitFoe(b, index, power, type, pierce = false, covered = false) {
     index,
     amount,
     weak: res > 1,
+    open: f.openT > 0,
     dull: res < 1,
     covered,
     shell: !!f.shellOn,
@@ -993,9 +1166,116 @@ function hitFoe(b, index, power, type, pierce = false, covered = false) {
   }
 }
 
+// 光はイサリの餌。傷にならず、体力が戻って、攻めも上がる
+function feed(b, index, power) {
+  const f = b.foes[index];
+  const amount = Math.min(f.maxHp - f.hp, Math.max(1, Math.round(power * vary(b))));
+  f.hp += amount;
+  f.atkMul = Math.min(1.5, f.atkMul + 0.1);
+  b.events.push({ kind: "name", text: "灯を、食べた" });
+  b.events.push({ kind: "heal", side: "foe", index, amount });
+}
+
+// イサリの番。灯が明るくなった次の番に、見ている人を引く
+function isariTurn(b, f, targets) {
+  const index = b.foes.indexOf(f);
+  if (f.glow) {
+    f.glow = false;
+    const seen = targets.filter((h) => !h.back);
+    for (const h of b.heroes) h.back = false;
+    if (!seen.length) {
+      f.openT = ISARI.open;
+      f.charging = false;
+      b.tide = Math.min(100, b.tide + 25);
+      b.events.push({ kind: "name", text: "トウマが、糸を引いた！" });
+      b.events.push({ kind: "open", side: "foe", index });
+      healAll(b, ISARI.breath); // 背を向けているあいだに、息がととのう
+      return;
+    }
+    b.events.push({ kind: "name", text: "灯に、引かれた" });
+    b.events.push({ kind: "lure", side: "foe", index });
+    for (const h of seen) {
+      drag(b, f, h);
+      h.gauge = 0;
+      h.hold = false;
+    }
+    return;
+  }
+  const steps = ISARI.steps[b.water];
+  f.step = (f.step || 0) + 1;
+  const step = steps[(f.step - 1) % steps.length];
+  if (step === "glow") {
+    f.glow = true;
+    f.gauge = 0;
+    // 水が満ちてくると、灯の中から、知っている声がする
+    const called = b.water > 0 ? targets[Math.min(targets.length - 1, Math.floor(b.rng() * targets.length))] : null;
+    b.events.push({ kind: "name", text: "灯が、明るくなった" });
+    b.events.push({ kind: "glow", side: "foe", index, voice: called ? VOICES[called.id] || null : null });
+    return;
+  }
+  if (step === "ebb") {
+    b.events.push({ kind: "name", text: "吸いこみ" });
+    for (const t of targets) t.gauge = Math.max(0, t.gauge - 50);
+    return;
+  }
+  const wall = targets.find((h) => h.guard > 0);
+  if (f.miss) {
+    f.miss = false;
+    if (wall) wall.guard -= 1;
+    b.events.push({ kind: "miss", side: "hero", index: b.heroes.indexOf(wall || aimAt(b, f, targets)) });
+    return;
+  }
+  const rage = ISARI.rage[b.water];
+  if (step === "all") {
+    b.events.push({ kind: "name", text: f.all });
+    for (const t of targets) strikeHero(b, f, t, f.allMul * rage, t.guard > 0, true);
+    if (wall) wall.guard -= 1;
+    return;
+  }
+  const h = wall || aimAt(b, f, targets);
+  if (wall) wall.guard -= 1;
+  strikeHero(b, f, h, 1.1 * rage, !!wall);
+}
+// 灯を見てしまった人は、口のほうへ引きずられる。守りの固さでは防げない
+function drag(b, f, h) {
+  const index = b.heroes.indexOf(h);
+  let amount = Math.max(1, Math.round(h.maxHp * ISARI.lure[b.water] * f.atkMul * (1 - 0.09 * b.ease) * vary(b)));
+  if (b.wallN > 0) amount = Math.round(amount * 0.7); // 石垣のかげ
+  h.hp = Math.max(0, h.hp - amount);
+  if (h.hp === 0 && h.endure) {
+    h.endure = false;
+    h.hp = 1;
+  }
+  if (h.hp === 0) h.guard = 0;
+  b.events.push({ kind: "hit", side: "hero", index, amount, by: b.foes.indexOf(f) });
+}
+// 体力が減るたびに、飲まれた海が戻ってくる
+function isariWatch(b) {
+  for (const f of b.foes) {
+    if (!f.isari || f.hp <= 0) continue;
+    const w = watery(f);
+    if (w <= b.water) continue;
+    b.water = w;
+    f.step = 0;
+    b.events.push({ kind: "name", text: ISARI.water[w] });
+    b.events.push({ kind: "water", level: w });
+  }
+}
+
 // 敵を止める。大きな相手には短くしか効かない（効かないのではなく、短い）
 function stopFoe(f, ms) {
-  f.stopT = Math.max(f.stopT || 0, f.big ? ms * 0.4 : ms);
+  f.stopT = Math.max(f.stopT || 0, (f.big ? ms * 0.4 : ms) * worn(f));
+}
+// 出足をくじく（ゲージを減らす）
+function setback(f, n) {
+  f.gauge = Math.max(0, f.gauge - n * worn(f));
+}
+// 終章の相手（wary）は、番が来る前に同じように足を止められつづけると、だんだん慣れる。
+// 1回め＝そのまま、2回め＝0.6、3回め＝0.36……。自分の番が来れば、もとに戻る
+function worn(f) {
+  if (!f.wary) return 1;
+  f.worn = (f.worn || 0) + 1;
+  return Math.pow(0.6, f.worn - 1);
 }
 
 function hitAllFoes(b, power, type) {
@@ -1055,6 +1335,7 @@ function aimAt(b, f, targets) {
 
 function foeTurn(b, f) {
   f.gauge = 0;
+  f.worn = 0;
   if (f.flee) {
     f.fleeT = (f.fleeT || 0) + 1;
     if (f.fleeT > f.flee) {
@@ -1069,6 +1350,8 @@ function foeTurn(b, f) {
   }
   const targets = alive(b.heroes);
   if (!targets.length) return;
+  if (b.wallN > 0 && f.isari) b.wallN -= 1;
+  if (f.isari) return isariTurn(b, f, targets);
   // 割れた殻は、しばらくすると張り直す（その手は打ってこない）
   if (f.shell && !f.shellOn) {
     f.shellT = (f.shellT || 0) + 1;
@@ -1196,11 +1479,19 @@ export function tick(b, dtMs) {
       if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dtMs);
     }
     for (const f of alive(b.foes)) {
+      if (f.openT > 0) {
+        // 糸を引かれて、口を開けたまま動けない
+        f.openT = Math.max(0, f.openT - dtMs);
+        f.gauge = 0;
+        if (!f.openT) b.events.push({ kind: "name", text: "口が、閉じた" }, { kind: "close", side: "foe", index: b.foes.indexOf(f) });
+        continue;
+      }
       if (f.stopT > 0) {
         f.stopT = Math.max(0, f.stopT - dtMs);
         continue;
       }
-      const calm = f.slowT > 0 ? 0.5 : 1;
+      // みんなが背を向けたら、待たせずに進める。まだの人がいれば、少しゆっくり
+      const calm = f.glow ? (alive(b.heroes).every((h) => h.back) ? 5 : 0.8) : f.slowT > 0 ? 0.5 : 1;
       if (f.slowT > 0) f.slowT = Math.max(0, f.slowT - dtMs);
       f.gauge = Math.min(
         100,
@@ -1216,7 +1507,9 @@ export function tick(b, dtMs) {
   }
   if (!b.active) {
     // 「まつ」を選んだ人は、ゲージを満たしたまま仲間を待つ。待っていない人が先に動く
-    const full = alive(b.heroes).filter((h) => h.gauge >= 100);
+    // 背を向けた人は、灯が落ちつくまで動かない
+    const facing = alive(b.heroes).filter((h) => !h.back);
+    const full = facing.filter((h) => h.gauge >= 100);
     const ready = full.find((h) => !h.hold);
     if (ready) {
       b.active = ready.id;
@@ -1227,7 +1520,7 @@ export function tick(b, dtMs) {
         b.events.push({ kind: "heal", side: "hero", index: b.heroes.indexOf(ready), amount });
       }
     }
-    else if (full.length && full.length === alive(b.heroes).length) {
+    else if (full.length && full.length === facing.length) {
       // みんな満ちて待っている。待ちを解いて、最初の人に戻す
       for (const h of full) h.hold = false;
       b.active = full[0].id;
@@ -1247,8 +1540,9 @@ export function commands(b) {
       duo: [],
       trio: false,
       wait: false,
+      back: false,
     };
-  const ready = alive(b.heroes).filter((h) => h.id !== me.id && h.gauge >= 100);
+  const ready = alive(b.heroes).filter((h) => h.id !== me.id && h.gauge >= 100 && !h.back);
   return {
     attack: true,
     tech: me.techs[0] ? me.techs[0].name : null,
@@ -1275,6 +1569,7 @@ export function commands(b) {
       }),
     // 待てるのは、まだゲージの満ちていない仲間がいるときだけ
     wait: alive(b.heroes).some((h) => h.id !== me.id && h.gauge < 100),
+    back: b.foes.some((f) => f.hp > 0 && f.glow), // 灯が明るいあいだは「まつ」が「背を向ける」になる
     duo: ready
       .flatMap((h) => duoKeys(me, h).map((key) => ({ partner: h.id, key, name: DUO[key].name, note: DUO[key].note }))),
     trio:
@@ -1316,7 +1611,7 @@ function useTech(b, me, t, target) {
     if (e.stop && b.foes[j.index]) stopFoe(b.foes[j.index], e.stop);
     if (e.weakOne && b.foes[j.index]) b.foes[j.index].atkMul = Math.min(b.foes[j.index].atkMul, e.weakOne);
     // ミギワ：ねらった1体だけを縛る／守りを削る
-    if (e.bind && b.foes[j.index]) b.foes[j.index].gauge = 0;
+    if (e.bind && b.foes[j.index]) setback(b.foes[j.index], 100);
     if (e.chip && b.foes[j.index]) b.foes[j.index].hurtMul = Math.max(b.foes[j.index].hurtMul, e.chip);
   }
   if (e.line || e.area) {
@@ -1329,8 +1624,8 @@ function useTech(b, me, t, target) {
     });
   }
   if (e.all) hitAllFoes(b, pow(me) * e.all, e.type);
-  if (e.slow) for (const f of b.foes) f.gauge = Math.max(0, f.gauge - e.slow);
-  if (e.reset) for (const f of b.foes) f.gauge = 0;
+  if (e.slow) for (const f of b.foes) setback(f, e.slow);
+  if (e.reset) for (const f of b.foes) setback(f, 100);
   if (e.atkDown)
     for (const f of b.foes) f.atkMul = Math.min(f.atkMul, e.atkDown);
   if (e.defDown)
@@ -1407,15 +1702,27 @@ export function act(b, cmd) {
     if (!c.wait) return false;
     me.hold = true;
     me.poised = true;
+    b.waits += 1;
+    b.active = null;
+    return true;
+  }
+  if (cmd.type === "back") {
+    // 灯を見ないで待つ。ゲージは満ちたまま
+    if (!c.back) return false;
+    me.back = true;
+    me.poised = true;
+    b.waits += 1;
     b.active = null;
     return true;
   }
   for (const h of b.heroes) h.hold = false;
   if (cmd.type === "trio" && c.trio) {
     const ti = trioInfo(b.heroes.map((h) => h.id), b.bag);
-    const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5 * (ti.mul || 1);
+    const wide = b.foes.some((f) => f.openT > 0) ? ISARI.trio : 1;
+    const power = b.heroes.reduce((n, h) => n + pow(h), 0) * 1.5 * (ti.mul || 1) * wide;
     b.events.push({ kind: "name", text: ti.name });
     if (ti.heal) for (const h of b.heroes) h.hp = h.maxHp;
+    if (ti.mend) healAll(b, ti.mend);
     hitAllFoes(b, power, "all");
     for (const f of b.foes) f.gauge = 0;
     for (const h of b.heroes) h.gauge = ti.tail;
@@ -1460,13 +1767,13 @@ export function act(b, cmd) {
       for (const f of b.foes) f.hurtMul = Math.max(f.hurtMul, 1.3);
     } else if (key === "hiki+hiki") {
       hitAllFoes(b, sum * 1.0, "all");
-      for (const f of b.foes) f.gauge = Math.max(0, f.gauge - 60);
+      for (const f of b.foes) setback(f, 60);
     } else if (key === "hiki+michi") {
       hitAllFoes(b, sum * 0.9, "all");
       healAll(b, 0.2);
     } else if (key === "hiki+shibuki") {
       hitAllFoes(b, sum * 1.2, "all");
-      for (const f of b.foes) f.gauge = 0;
+      for (const f of b.foes) setback(f, 100);
     } else {
       hitAllFoes(b, sum * 0.8, "all");
       for (const f of b.foes) f.miss = true;
@@ -1488,6 +1795,8 @@ export function act(b, cmd) {
       // 客の光は、記録の回数には足さない（使ったことだけを覚えておく）
       if (HEROES[me.id].guest) b.guestLight = HEROES[me.id].lightFlag || true;
       else b.light = (b.light || 0) + 1;
+      // 傷を負わせない光（ともしび）も、イサリは寄ってきて食べる
+      if (!t.eff.one && !t.eff.all) b.foes.forEach((f, i) => f.isari && f.hp > 0 && feed(b, i, f.maxHp * 0.03));
       me.keep = LIGHT_GAUGE;
     }
     b.tide = Math.min(100, b.tide + TIDE.tech);
@@ -1527,6 +1836,7 @@ export function act(b, cmd) {
   me.gauge = me.keep || 0;
   me.keep = 0;
   b.active = null;
+  isariWatch(b);
   judge(b);
   return true;
 }
@@ -1535,6 +1845,8 @@ export function act(b, cmd) {
 export function settle(b, s) {
   if (b.result !== "win") return [];
   s.light = (s.light || 0) + (b.light || 0);
+  if (s.light > 0) s.flags.x_hikari = true; // 光の技を使ったことがある（終章のせりふが変わる）
+  s.waits = (s.waits || 0) + (b.waits || 0); // 待った回数（結末の名前の流れで見せる）
   if (typeof b.guestLight === "string") s.flags[b.guestLight] = true;
   s.gold = (s.gold || 0) + b.reward.gold;
   for (const k of Object.keys(ITEMS))

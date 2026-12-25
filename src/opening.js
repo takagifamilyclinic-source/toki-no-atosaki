@@ -1,6 +1,7 @@
 // 導入とタイトルの一枚絵を、動かして見せる。
 // assets/<名前>.mp4 が置いてあれば、絵の代わりにその動画を流す（置くだけで差し替わる）。
 import { ART } from "./art.js";
+import { GENTOU, beams, drawGentou, groupOf, tell } from "./gentou.js";
 
 const W = 1280;
 const H = 720;
@@ -207,7 +208,8 @@ function effects(ctx, p, local, t, alpha) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-function one(ctx, name, local, t, alpha) {
+function one(ctx, name, local, t, alpha, run = local) {
+  if (GENTOU[name]) return drawGentou(ctx, name, local, t, alpha, run); // 終章の一枚絵
   const p = place(ctx, name, local, alpha);
   effects(ctx, p, local, t, alpha);
   ctx.globalAlpha = 1;
@@ -216,9 +218,17 @@ function one(ctx, name, local, t, alpha) {
 
 // タイトルの下敷き。描けたら true
 let titleT = -9; // タイトルを最後に描いた時刻
-export function drawTitleArt(ctx, t) {
+// lit＝結末まで見たあと。沖の灯台に、灯がともっている
+export function drawTitleArt(ctx, t, lit = false) {
   titleT = t;
-  return one(ctx, "title", t, t, 1);
+  const p = place(ctx, "title", t, 1);
+  effects(ctx, p, t, t, 1);
+  ctx.globalAlpha = 1;
+  if (lit && p.has) {
+    const [x, y] = p.pt(1403 / 1600, 255 / 900);
+    beams(ctx, x, y, t * 0.62, 0.62, { hy: p.pt(0, 0.52)[1], far: 900 });
+  }
+  return p.has;
 }
 
 // 映っていない動画は止める（流しっぱなしにしない）
@@ -232,14 +242,21 @@ function rest(t) {
 
 let cur = null; // { name, t0 }
 let prev = null;
+// 溶けて消えるのを待たずに、絵をしまう（名前の流れのあと）
+export function endMovie() {
+  cur = prev = null;
+}
 
 // 導入の一枚絵。name が null なら、前の絵を消しながら場面へ戻す。
-// 画面をおおっているあいだ true
-export function drawMovie(ctx, name, t) {
+// 画面をおおっているあいだ true。text・flags は、文に合わせて動く絵（終章）に渡す
+export function drawMovie(ctx, name, t, text = "", flags = {}, view = null) {
   rest(t);
+  if (cur || name) tell(name, text, t, flags, view);
   if ((cur ? cur.name : null) !== name) {
-    prev = cur;
-    cur = name ? { name, t0: t } : null;
+    // 同じ組の絵（航海・夜明け）は、溶け替えをせず続けて動かす
+    const go = !!(cur && name && groupOf(name) && groupOf(name) === groupOf(cur.name));
+    prev = go ? null : cur;
+    cur = name ? { name, t0: t, run0: go ? cur.run0 : t, go } : null;
     if (!cur && prev) prev.end = t;
   }
   if (!cur) {
@@ -254,14 +271,14 @@ export function drawMovie(ctx, name, t) {
     ctx.globalAlpha = 1 - k;
     ctx.fillStyle = "#0b0f1c";
     ctx.fillRect(0, 0, W, H);
-    one(ctx, prev.name, t - prev.t0, t, 1 - k);
+    one(ctx, prev.name, t - prev.t0, t, 1 - k, t - prev.run0);
     return false;
   }
-  const k = Math.min(1, (t - cur.t0) / FADE);
+  const k = cur.go ? 1 : Math.min(1, (t - cur.t0) / FADE);
   ctx.fillStyle = "#0b0f1c";
   ctx.fillRect(0, 0, W, H);
-  if (prev && k < 1) one(ctx, prev.name, t - prev.t0, t, 1);
-  one(ctx, cur.name, t - cur.t0, t, k);
+  if (prev && k < 1) one(ctx, prev.name, t - prev.t0, t, 1, t - prev.run0);
+  one(ctx, cur.name, t - cur.t0, t, k, t - cur.run0);
   if (k >= 1 && prev) {
     const v = VIDEO[prev.name];
     if (v && prev.name !== cur.name) v.pause();

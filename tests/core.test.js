@@ -2064,7 +2064,8 @@ t("ホムラ: 光の技はすぐ次が打て、ハミによく効き、使った
 });
 
 t("台本に出てくる一枚絵は、ぜんぶ読みこみ表にある（五人版も四人版も）", async () => {
-  const { HAVE } = await import("../src/art.js");
+  const { HAVE, LATER } = await import("../src/art.js");
+  const { GENTOU } = await import("../src/gentou.js"); // コードで描く一枚絵（終章）
   const { book } = await import("../src/data/script.js");
   const names = new Set();
   const walk = (v) => {
@@ -2076,7 +2077,7 @@ t("台本に出てくる一枚絵は、ぜんぶ読みこみ表にある（五�
   walk(book(true));
   walk(book(false));
   assert.ok(names.has("op_3b") && names.has("bk_king"));
-  for (const n of names) assert.ok(HAVE.includes(n), n);
+  for (const n of names) assert.ok(HAVE.includes(n) || LATER.includes(n) || GENTOU[n], n);
   const text = (b) => JSON.stringify(b);
   assert.ok(text(book(true)).includes("四人") && !text(book(true)).includes("五人"));
   assert.ok(text(book(false)).includes("五人") && !text(book(false)).includes("四人"));
@@ -2745,7 +2746,8 @@ t("合体技で倒した敵: 当たる瞬間までは画面に立っていて、
 t("奥行きの背景: 一覧の絵がそろっていて、人の立つ高さはずれず、遠い物ほど遅く動く。使えない端末では平らなまま", async () => {
   const fs = await import("node:fs");
   const { DEPTHS } = await import("../src/data/depths.js");
-  const { HAVE } = await import("../src/art.js");
+  const { HAVE: H0, LATER } = await import("../src/art.js");
+  const HAVE = H0.concat(LATER);
   const { place, viewOf, relief, shiftAt } = await import("../src/relief.js");
   // 地図のほかは、どの背景にも奥行きがある（新しい背景を足したら tools/depth.py をかける）
   for (const n of HAVE.filter((x) => /^bg_/.test(x) && !/_map/.test(x))) assert.ok(DEPTHS.includes(n.slice(3)), n + " に奥行きの絵が無い");
@@ -3109,4 +3111,244 @@ t("sound: a cue changes the song at its line and the scene's song comes back", a
   assert.equal(bgmFor({ sceneId: "home_now", era: "now", flags: { gone: true, cord: true } }), "port");
   // 話の中の無音は、場面の曲より強い
   assert.equal(bgmFor({ sceneId: "home_now", era: "now", over: null }), null);
+});
+
+// ---- 終章 ----
+t("終章: 前の晩から後日談まで、紐の結び方と光の有り無しがどうでも通る", async () => {
+  const { through } = await import("../tools/tooshi.mjs");
+  const who = ["mother", "father", "uro", "misago"];
+  const pairs = [[], ...who.map((a) => [a]), ...who.flatMap((a, i) => who.slice(i + 1).map((b) => [a, b]))];
+  const back = [];
+  for (const ties of pairs)
+    for (const light of [0, 23]) {
+      const at = `紐${ties.join("と") || "なし"}・光${light}`;
+      const kinds = {};
+      const res = through({ ties, light, view: (v) => (kinds[v.kind] = (kinds[v.kind] || 0) + 1) });
+      assert.ok(res.end, at + " 終わりまで行かない");
+      assert.ok(res.kept, at + " 終章の前の控えが残らない");
+      assert.ok(res.cleared, at + " 終えた印が付かない");
+      assert.equal(kinds.beat, 2, at + " 一拍は2回");
+      assert.equal(kinds.roll, 1, at + " 名前の流れは1回");
+      back.push(res.s.flags);
+    }
+  // 控えは、終章に入る前の晩より前の記録
+  const { deserialize } = await import("../src/save.js");
+  const one = through({ ties: ["mother"] });
+  const eve = deserialize(one.kept);
+  assert.ok(eve && !eve.flags.x_yu && !eve.flags.x_end, "控えから、終章を頭からやり直せる");
+  // ウロは、紐を結んだ時だけ岸に残る（結ばなければ、鐘といっしょに沖へ帰る）
+  assert.ok(back.every((f) => f.x_kane && f.x_kie && f.x_isari));
+});
+
+t("終章: 選択肢を何度も断っても、のどの奥に何度とどまっても、先へ進める", async () => {
+  const { through } = await import("../tools/tooshi.mjs");
+  // 札が2つ以上ある時は、はじめの3回は「やめておく」側（いちばん下）を選ぶ
+  const seen = {};
+  const res = through({
+    pick: (q, n, id) => {
+      const k = id + q;
+      seen[k] = (seen[k] || 0) + 1;
+      return seen[k] <= 3 ? n - 1 : 0;
+    },
+    route: null,
+  });
+  assert.ok(res.end, "断ってから進んでも終わる " + res.seen.join(">"));
+});
+
+t("イサリ: みんなで背を向けると口が開く。見ていた人だけが引かれる。光は餌になる", async () => {
+  const { createBattle, tick, act, commands, ISARI } = await import("../src/battle.js");
+  const make = (o) => createBattle(["nagi", "ganji", "homura"], "isari", () => 0.5, null, null, o);
+  const toGlow = (b) => {
+    for (let i = 0; i < 4000 && !b.foes[0].glow; i++) {
+      tick(b, 50);
+      if (b.active && !b.foes[0].glow && !act(b, { type: "wait" })) act(b, { type: "attack", target: 0 });
+      for (const h of b.heroes) h.hp = h.maxHp;
+    }
+    assert.ok(b.foes[0].glow, "灯が明るくなる");
+    for (const h of b.heroes) h.gauge = 100;
+    b.events.length = 0;
+  };
+  const answer = (b, faces) => {
+    for (let i = 0; i < 4000 && b.foes[0].glow; i++) {
+      tick(b, 50);
+      if (!b.active || !b.foes[0].glow) continue;
+      assert.ok(commands(b).back, "灯が明るいあいだは、背を向けられる");
+      if (faces.includes(b.active)) assert.ok(act(b, { type: "attack", target: 0 }));
+      else act(b, { type: "back" });
+    }
+  };
+  // 全員が背を向ける
+  const a = make();
+  assert.ok(!commands(a).back);
+  toGlow(a);
+  for (const h of a.heroes) h.hp = Math.round(h.maxHp * 0.5);
+  const hp = a.heroes.map((h) => h.hp);
+  answer(a, []);
+  assert.ok(a.foes[0].openT > 0, "口が開く");
+  assert.ok(a.events.some((e) => e.text === "トウマが、糸を引いた！"));
+  assert.ok(a.heroes.every((h, i) => h.hp > hp[i] && !h.back), "息がととのい、向き直る");
+  // 口が開いているあいだは、同じ一撃が3倍ほど通る
+  const blow = (open) => {
+    const b = make();
+    b.foes[0].openT = open ? 9999 : 0;
+    b.active = "nagi";
+    b.heroes[0].gauge = 100;
+    const before = b.foes[0].hp;
+    act(b, { type: "attack", target: 0 });
+    return before - b.foes[0].hp;
+  };
+  assert.ok(blow(true) > blow(false) * 2, `開いた口 ${blow(true)}／閉じた口 ${blow(false)}`);
+  // ひとりだけ見ていた
+  const c = make();
+  toGlow(c);
+  const full = c.heroes.map((h) => h.hp);
+  answer(c, ["ganji"]);
+  assert.ok(!(c.foes[0].openT > 0), "見ている人がいると、口は開かない");
+  assert.deepEqual(c.heroes.map((h, i) => h.hp < full[i]), [false, true, false], "傷つくのは、見ていた人だけ");
+  // 光は餌
+  const d = make();
+  d.foes[0].hp = Math.round(d.foes[0].maxHp * 0.5);
+  const was = d.foes[0].hp;
+  const homura = d.heroes[2];
+  const light = homura.techs.find((q) => q.eff.light && (q.eff.one || q.eff.all));
+  assert.ok(light, "ホムラの光の技");
+  homura.gauge = 100;
+  homura.tp = 999;
+  d.active = "homura";
+  act(d, { type: "tech", id: light.id, target: 0 });
+  assert.ok(d.foes[0].hp > was, "光の技では、傷つかずに太る");
+  // 使ってきた光の数だけ大きく、負けた数だけ手ごころ
+  assert.ok(make({ light: 40 }).foes[0].maxHp > make().foes[0].maxHp);
+  assert.ok(make({ tries: 3 }).foes[0].maxHp < make().foes[0].maxHp && make({ tries: 3 }).foes[0].atk < make().foes[0].atk);
+  assert.ok(make({ tries: 99 }).foes[0].maxHp >= make().foes[0].maxHp * 0.6, "手ごころには底がある");
+  assert.equal(ISARI.water.length, 3);
+});
+
+t("終章の相手は、続けて足を止められると慣れる。自分の番が来れば元に戻る", async () => {
+  const { createBattle, tick, act } = await import("../src/battle.js");
+  const b = createBattle(["tsugumi", "hayase", "migiwa"], "x_kane", () => 0.5, null, null, {});
+  const suzu = b.heroes[0].techs.find((q) => q.eff.stop);
+  if (!suzu) return;
+  const one = () => {
+    for (const f of b.foes) f.stopT = 0;
+    b.heroes[0].gauge = 100;
+    b.heroes[0].tp = 99;
+    b.active = "tsugumi";
+    act(b, { type: "tech", id: suzu.id, target: 1 });
+    return Math.max(...b.foes.map((f) => f.stopT || 0));
+  };
+  const first = one();
+  const second = one();
+  const third = one();
+  assert.ok(first > second && second > third, `止まる長さ ${first} ${second} ${third}`);
+  for (const f of b.foes) f.stopT = 0;
+  for (let i = 0; i < 400 && b.foes.some((f) => f.worn); i++) {
+    b.active = null;
+    for (const h of b.heroes) h.gauge = 0;
+    for (const h of b.heroes) h.hp = h.maxHp;
+    tick(b, 60);
+  }
+  assert.ok(b.foes.every((f) => !f.worn), "番が来れば、慣れは消える");
+});
+
+t("一拍: 早いと「まだ」、来た時に押せば通る。逃しても何度でも来て、だんだん待ってくれる", async () => {
+  const { createBeat } = await import("../src/beat.js");
+  for (const id of ["ishi", "ne"]) {
+    const said = [];
+    const b = createBeat(id, { snd: (n) => said.push(n), rng: () => 0.5 });
+    const until = (phase, limit = 60000) => {
+      for (let t = 0; t < limit && b.phase !== phase && !b.done; t += 16) b.update(16);
+      assert.equal(b.phase, phase, id + " " + phase + " が来ない");
+    };
+    b.tap(); // 前の話を送った指では、失敗にしない
+    assert.equal(b.phase, "wait");
+    for (let t = 0; t < 700; t += 16) b.update(16);
+    b.tap();
+    assert.equal(b.phase, "early", id);
+    assert.ok(b.msg.text);
+    const wide = [];
+    for (let k = 0; k < 6; k++) {
+      until("cue");
+      let n = 0;
+      while (b.phase === "cue") {
+        b.update(16);
+        n += 16;
+      }
+      assert.equal(b.phase, "late");
+      wide.push(n);
+    }
+    assert.ok(wide[5] > wide[0], id + " 失敗を重ねると、待ってくれる長さが延びる " + wide.join());
+    until("cue");
+    b.tap();
+    assert.equal(b.phase, "hit");
+    for (let t = 0; t < 2000; t += 16) b.update(16);
+    assert.equal(b.done, "ok");
+    assert.ok(said.length >= 4);
+  }
+});
+
+t("名前の流れ: 曲の長さで終わり、とばせる。音が無くても進む", async () => {
+  const { barAt, createRoll, LAST, ROLL_ART } = await import("../src/roll.js");
+  let was = -1;
+  for (let i = 1; i <= 64; i++) {
+    assert.ok(barAt(i) > was, "小節の時刻は、先へ進む");
+    was = barAt(i);
+  }
+  assert.ok(barAt(64) < LAST && barAt(64) > LAST - 6, "最後の小節は、曲の終わりのそば " + barAt(64).toFixed(1));
+  const s = newState();
+  const r = createRoll(s, { ready: () => true, pos: () => null });
+  let t = 0;
+  let song = 0;
+  while (r.T < LAST - 1 && t < 400) {
+    r.update(1 / 20, t);
+    t += 1 / 20;
+    if (r.bgm === "owari") song += 1;
+  }
+  assert.ok(song > 3000, "歌が流れる");
+  assert.equal(r.done, false, "歌の途中では終わらない");
+  r.tap(100, 100);
+  for (let i = 0; i < 40; i++) r.update(1 / 20, (t += 1 / 20));
+  assert.equal(r.done, true, "題が出たあとは、どこを押しても終わる");
+  // 途中でとばす：1回目は札が出るだけ
+  const q = createRoll(s, { ready: () => true, pos: () => null });
+  for (let i = 0; i < 400; i++) q.update(1 / 20, i / 20);
+  q.tap(100, 100);
+  q.update(1 / 20, 21);
+  assert.ok(!q.done && q.rects().length === 1, "まず札が出る");
+  const b = q.rects()[0];
+  q.tap(b.x + 5, b.y + 5);
+  for (let i = 0; i < 40; i++) q.update(1 / 20, 21 + i / 20);
+  assert.equal(q.done, true);
+  // 使う絵が、ぜんぶ読みこみ表にある
+  const { HAVE, LATER } = await import("../src/art.js");
+  const known = new Set([...HAVE, ...LATER]);
+  assert.deepEqual([...new Set(ROLL_ART())].filter((n) => !known.has(n)), []);
+});
+
+t("絵の読みこみ表: 書いてある絵は、ぜんぶ置き場にある", async () => {
+  const fs = await import("node:fs");
+  const { HAVE, LATER, fileOf } = await import("../src/art.js");
+  const dir = new URL("../assets/", import.meta.url);
+  const files = new Set(fs.readdirSync(dir));
+  assert.deepEqual([...HAVE, ...LATER].filter((n) => !files.has(fileOf(n))), []);
+  assert.equal(new Set([...HAVE, ...LATER]).size, HAVE.length + LATER.length, "二重に書いていない");
+});
+
+t("終章の場面: 立っている人・ついて来る人の絵があり、出入りの名が正しい", async () => {
+  const { visibleExits } = await import("../src/scene.js");
+  const { NPC_ART } = await import("../src/render.js");
+  const { HAVE, LATER } = await import("../src/art.js");
+  const known = new Set([...HAVE, ...LATER]);
+  for (const id of ["lhtop_yoru", "hill_yoru", "cellar_yoru", "port_yoru", "home_yoru", "port_yu", "kane_x", "port_kiku", "cellar_x", "port_x", "shimai", "kuchi", "hama_yoake", "hama_asa", "home_asa", "port_asa", "port_saigo", "ato_hashi", "ato_mio", "ato_iwa", "ato_akari"]) {
+    const sc = SCENES[id];
+    assert.ok(sc, id);
+    for (const e of sc.exits || []) assert.ok(e.to === "map" || SCENES[e.to], `${id} の出口 ${e.to}`);
+    for (const o of sc.objs || []) {
+      assert.ok(EVENTS[o.event], `${id} の ${o.id} の出来事 ${o.event}`);
+      assert.ok(o.x >= 0 && o.x <= sc.width, `${id} の ${o.id} の場所`);
+      if (o.kind === "person" && NPC_ART && NPC_ART[o.id]) assert.ok(known.has(NPC_ART[o.id]), `${id} の ${o.id} の絵 ${NPC_ART[o.id]}`);
+    }
+    for (const v of sc.bgAlt || []) assert.ok(known.has("bg_" + v.name), `${id} の背景 ${v.name}`);
+    assert.ok(visibleExits);
+  }
 });

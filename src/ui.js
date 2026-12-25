@@ -61,7 +61,7 @@ function wrap(ctx, text, maxW) {
   return lines;
 }
 
-export function drawWatch(ctx, s, t) {
+export function drawWatch(ctx, s, t, name = ERA_NAME[s.era]) {
   ctx.fillStyle = "rgba(20,30,45,0.75)";
   ctx.beginPath();
   ctx.arc(WATCH.x, WATCH.y, WATCH.r, 0, Math.PI * 2);
@@ -81,7 +81,7 @@ export function drawWatch(ctx, s, t) {
   ctx.fillStyle = "#fff";
   ctx.font = "18px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(ERA_NAME[s.era], WATCH.x, WATCH.y - 14);
+  ctx.fillText(name, WATCH.x, WATCH.y - 14);
 }
 
 export function drawMenu(ctx, s) {
@@ -136,7 +136,26 @@ const WHO_COLOR = {
   ハヤセ: "#3f8a4f",
   ガンジ: "#7d8590",
   トウマ: "#3d5a80",
+  若いトウマ: "#3d5a80",
+  父: "#3d5a80",
   セリ: "#a8587a",
+  若いセリ: "#a8587a",
+  母: "#a8587a",
+  ミサゴ: "#5a7a8a",
+  ウロ: "#6a6a8a",
+  鐘撞きの女: "#a87a3a",
+  炊き出しの女: "#a87a3a",
+  ヒワ: "#5a8a9a",
+  若者: "#8a8a5a",
+  浜の子: "#c8923a",
+  漁師のおやじ: "#4a7a9a",
+  よろず屋: "#8a6a3a",
+  網を繕うばあさん: "#7a6a9a",
+  社のおばば: "#7a5a3a",
+  検め役: "#3a5a8a",
+  酒場のおやじ: "#a06a3a",
+  渚の子: "#a8823a",
+  渡りの年寄り: "#8a8a4a",
 };
 
 export function drawSay(ctx, view, t) {
@@ -301,13 +320,20 @@ export const TITLE_SUB = "切り捨てた明日を迎えにいく";
 export const TITLE_BTN = {
   cont: { x: W / 2 - 180, y: 400, w: 360, h: 76, label: "つづきから" },
   fresh: { x: W / 2 - 180, y: 500, w: 360, h: 76, label: "はじめから" },
+  eve: { x: W / 2 - 180, y: 600, w: 360, h: 62, label: "前の日から" }, // 支度の前へ戻る（控えがある時だけ）
+};
+// 確かめの文。はい＝上の札、やめる＝下の札
+const ASK = {
+  fresh: { q: "いまの記録は消えます。はじめからにしますか？", yes: "はい、はじめから" },
+  eve: { q: "いまの記録を、大潮の前の日へ戻します。いいですか？", yes: "はい、前の日から" },
 };
 
 export function hitBtn(b, px, py) {
   return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
 }
 
-export function drawTitle(ctx, t, canContinue, version, confirmFresh, art) {
+// ask＝確かめている札の名（fresh・eve）。無ければ null
+export function drawTitle(ctx, t, canContinue, version, ask, art, hasEve = false) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#22324e");
   g.addColorStop(0.6, "#c9774a");
@@ -351,26 +377,26 @@ export function drawTitle(ctx, t, canContinue, version, confirmFresh, art) {
   ctx.font = "34px serif";
   ctx.fillText(TITLE_SUB, W / 2, 268);
   ctx.shadowBlur = 0;
-  for (const key of ["cont", "fresh"]) {
+  for (const key of ["cont", "fresh", "eve"]) {
     if (key === "cont" && !canContinue) continue;
+    if (key === "eve" && (!hasEve || ask)) continue;
     const b = TITLE_BTN[key];
-    const label = confirmFresh
-      ? key === "cont"
-        ? "はい、はじめから"
-        : "やめる"
-      : b.label;
+    const label = ask ? (key === "cont" ? ASK[ask].yes : "やめる") : b.label;
     ctx.fillStyle = "rgba(16,22,34,0.8)";
     ctx.beginPath();
     ctx.roundRect(b.x, b.y, b.w, b.h, 18);
     ctx.fill();
     ctx.fillStyle = "#fff";
-    ctx.font = "34px sans-serif";
-    ctx.fillText(label, W / 2, b.y + 50);
+    ctx.font = key === "eve" ? "28px sans-serif" : "34px sans-serif";
+    ctx.fillText(label, W / 2, b.y + (key === "eve" ? 41 : 50));
   }
-  if (confirmFresh) {
+  if (ask) {
     ctx.font = "26px sans-serif";
     ctx.fillStyle = "#fff";
-    ctx.fillText("いまの記録は消えます。はじめからにしますか？", W / 2, 370);
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = 8;
+    ctx.fillText(ASK[ask].q, W / 2, 366);
+    ctx.shadowBlur = 0;
   }
   ctx.font = "14px sans-serif";
   ctx.textAlign = "left";

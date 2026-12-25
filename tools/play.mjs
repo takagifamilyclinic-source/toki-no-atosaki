@@ -1,8 +1,11 @@
 // スマホ横（844×390）で本物のページを開き、好きな場面・旗から始めて、指で操作しながら撮る。何本でも同時に走る
 // 使い方: node tools/play.mjs <出力先> <仕事.json>
+// 仕事に save:"記録.json"（tools/tooshi.mjs が書いた物）を入れると、その続きから始める。8章と終章は、開いているものとして動かす
 // 仕事 = [{name, scene, x, y?, flags:["z_asa"…], team?, party?, lv?, items?, cpu?, do:[[手, 引数…]…]}]
 //   手: ["wait",ミリ秒] ["tap",x,y]（1280×720 の座標） ["talk",回数]（せりふを送る） ["walk",dx]（右左へ歩く。dx は歩く長さ）
 //       ["fight",秒,"link"など]（戦いを自動で進める。れんけい・わざ・たたかうの順に選ぶ。鳴った音の名を出す）
+//       ["ev","出来事の名"]（歩かずに、その出来事を始める）
+//       ["till","文の一部"か"@battle""@beat""@choice""@roll""@end","上限秒"]（そこまで、せりふを送る。戦いは勝ったことに、選択肢は上を、一拍はちょうどに）
 //       ["shot",名前] ["act"]（右下の決定） ["fps",ミリ秒] ["snd",見出し]（鳴っている曲と、直前0.7秒の音の大きさ） ["run",出来事の命令の列]
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -27,10 +30,12 @@ async function one(job) {
     const f = path.join(root, p === "/" ? "index.html" : p);
     const ok = fs.existsSync(f) && fs.statSync(f).isFile();
     if (!ok) console.log(job.name, "無い", p);
+    if (/data\/ch[89]\.js$/.test(p)) return r.fulfill({ contentType: TYPE[".js"], body: fs.readFileSync(f, "utf8").replace(/CH([89])_OPEN = false/, "CH$1_OPEN = true") });
     ok ? r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
   });
   await pg.goto("https://ev.test/blank");
-  await pg.evaluate(async (job) => {
+  if (job.save) await pg.evaluate((str) => localStorage.setItem("toki.save.v1", str), fs.readFileSync(job.save, "utf8"));
+  else await pg.evaluate(async (job) => {
     const { newState } = await import("/src/state.js");
     const { newHero, equipBest, gainExp, expNeed, restAll } = await import("/src/data/rpg.js");
     const { KEY, serialize } = await import("/src/save.js");
@@ -73,7 +78,40 @@ async function one(job) {
       await fire("pointerup", 1);
       await pg.waitForTimeout(400);
     } else if (k === "fps") console.log(job.name, await pg.evaluate((ms) => new Promise((done) => { let c = 0, worst = 0, last = performance.now(); const t0 = last; const f = (t) => { c++; worst = Math.max(worst, t - last); last = t; t - t0 < ms ? requestAnimationFrame(f) : done(`${Math.round((c * 1000) / (t - t0))}コマ/秒 最長${Math.round(worst)}ms`); }; requestAnimationFrame(f); }), a || 1500));
-    else if (k === "run") await pg.evaluate((ev) => window.__toki.start(ev), a);
+    else if (k === "ev") await pg.evaluate(async (id) => window.__toki.start((await import("/src/data/script.js")).EVENTS[id]), a);
+    else if (k === "till") {
+      const at = await pg.evaluate(async ([goal, sec]) => {
+        const T = window.__toki;
+        const end = performance.now() + sec * 1000;
+        const hit = () => {
+          const v = T.view;
+          if (goal === "@end") return !T.busy;
+          if (!v) return false;
+          if (goal[0] === "@") return v.kind === goal.slice(1);
+          return v.kind === "say" && v.text.includes(goal);
+        };
+        let idle = 0; // 出来事が何も動いていないまま3秒たったら、あきらめる
+        while (performance.now() < end) {
+          if (T.busy || T.view) idle = performance.now();
+          else if (idle && performance.now() - idle > 3000) break;
+          else idle = idle || performance.now();
+          if (hit()) {
+            if (T.view && T.view.kind === "say") T.view.full = true;
+            return "";
+          }
+          const v = T.view;
+          if (v && v.kind === "say") { v.full = true; v.age = 999; T.tap(); }
+          else if (v && v.kind === "choice") T.choose(0);
+          else if (v && v.kind === "battle" && T.battle) T.battle.done = "win";
+          else if (v && v.kind === "beat" && T.beat) T.beat.done = true;
+          else if (v && v.kind === "roll" && T.roll) T.roll.done = true;
+          await new Promise(requestAnimationFrame);
+        }
+        return `着かなかった（${T.view ? T.view.kind + " " + (T.view.text || T.view.id || "") : "出来事なし"} 場面${T.state.sceneId}）`;
+      }, [a, c || 40]);
+      if (at) { bad++; console.log(job.name, a, at); }
+      await pg.waitForTimeout(700);
+    } else if (k === "run") await pg.evaluate((ev) => window.__toki.start(ev), a);
     else if (k === "fight") {
       const got = {};
       for (const t0 = Date.now(); Date.now() - t0 < a * 1000; ) {
