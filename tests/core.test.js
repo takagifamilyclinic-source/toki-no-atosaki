@@ -1284,7 +1284,7 @@ t("台本: 楠から序章の結びまで通る", () => {
   assert.equal(s.sceneId, "lhtop_now");
   run("note");
   // 井戸が残るまで、洞の奥へは歩けない
-  assert.equal(clampToBand(SCENES.seto_now, 1400, 600, s.flags).x, 700);
+  assert.equal(clampToBand(SCENES.seto_now, 1400, 600, s.flags).x, 690);
   assert.equal(see("seto_now", "seto_door"), false);
   run("ido");
   assert.equal(s.flags.well, true);
@@ -2614,7 +2614,7 @@ t("人物のコマ: 7人の歩き・待ち・攻撃がそろい、絵の大き�
   const count = { pc: 18, st: 8, at: 10 };
   // 客（その戦いだけ加わる人）は、絵ができるまでは描いた形で出す
   for (const id of Object.keys(HEROES).filter((h) => !HEROES[h].guest || HAVE.includes("hero_" + h)))
-    for (const [k, n] of Object.entries(count)) {
+    for (const [k, n] of Object.entries(HEROES[id].guest ? { st: 8, at: 10 } : count)) {
       const name = `${k}_${id}`;
       const m = SHEETS[name];
       assert.ok(m, name + " が表に無い");

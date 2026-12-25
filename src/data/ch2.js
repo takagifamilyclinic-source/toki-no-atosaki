@@ -21,9 +21,9 @@ export const CH2_SCENES = {
     era: "sail",
     outdoor: true,
     width: 1600,
-    band: BAND,
+    band: [622, 700],
     entryX: 300,
-    footY: 610,
+    footY: 630,
     title: "帆の時代の澪標",
     props: [],
     objs: [
@@ -61,9 +61,9 @@ export const CH2_SCENES = {
     era: "sail",
     outdoor: true,
     width: 1600,
-    band: BAND,
+    band: [622, 700],
     entryX: 160,
-    footY: 610,
+    footY: 630,
     title: "澪標の船渠",
     props: [],
     objs: [
@@ -159,7 +159,7 @@ export const CH2_OBJS = {
     {
       id: "atosaki_p",
       kind: "thing",
-      x: 1330,
+      x: 1430,
       label: "アトサキ号",
       when: "s_end",
       event: "sea_board",

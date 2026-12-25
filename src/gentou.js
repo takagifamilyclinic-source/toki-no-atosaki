@@ -777,8 +777,8 @@ export function akezora(ctx, n, k, t, rise = 0) {
     c.g.fillRect(0, 0, W, 344);
     g.globalCompositeOperation = "lighter";
     g.globalAlpha = 0.16 + 0.06 * s;
-    const dx = (t * 3) % 40;
-    g.drawImage(c.el, -20 + dx * 0.5, HS - 350);
+    // ゆっくり行き来させる。はしに雲の切れ目が出ないよう、画面より少し広く描く
+    g.drawImage(c.el, -20 + 18 * Math.sin(t * 0.09), HS - 350, W + 40, 344);
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
   } else want("gt_kumo");

@@ -3,9 +3,11 @@ import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits, labelOf } from "./scene.js";
 import { drawChika } from "./miseba.js";
+import { drawKane, drawHamabe, hamaPeople, hamaOnly } from "./kane.js";
 import { drawArt, drawBg, setShade, ART, coming, bgComing } from "./art.js";
 import { shiftAt } from "./relief.js";
 import { drawAmbient } from "./ambient.js";
+import { isFune, placeOf, inFront, drawFune, drawKobune } from "./fune.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
 const NPC_ART = {
@@ -85,7 +87,7 @@ import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 import { drawHama } from "./isari.js";
 
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）
-const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo", "takidashi", "kage_tsugumi"]);
+const FACES_RIGHT = new Set(["homura", "granny", "kid", "peddler", "guard", "kashira", "uro", "tsugumi", "sakaba", "mizusaki", "shoki", "uriko", "machiko", "kagiban", "hiwa", "funadaiku", "yadori", "murako", "toyo", "takidashi", "kage_tsugumi", "kane_onna", "kane_onna_now"]);
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
 const THING_ART = { kai1: ["obj_kai", 40, 604], kai2: ["obj_kai2", 36, 598], kai3: ["obj_kai", 36, 606], kai4: ["obj_kai2", 40, 600], ashita: ["obj_ashita", 330, 492], nabe: ["obj_nabe", 128], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], z_kusu: ["obj_kusu", 560], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["obj_fune", 110] };
 
@@ -392,6 +394,7 @@ function prop(ctx, pr, p, cam, era, t) {
       ctx.fill();
       break;
     case "deck":
+      if (drawKobune(ctx, t)) break;
       ctx.fillStyle = "#6b4a2c";
       ctx.beginPath();
       ctx.roundRect(x - 230, gy - 16, 560, 150, 18);
@@ -661,6 +664,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const foggy = scene.fog && test(scene.fog, s.flags);
   // 絵の上の小さな動き（水のきらめき・鳥・灯）。霧の日は出さない
   if (painted && !foggy) drawAmbient(ctx, bgName, cam, t, false, scene.width);
+  if (painted) drawKane(ctx, cam, bgName, t);
+  if (painted && hamaOnly(scene) && !bare) drawHamabe(ctx, cam, s.flags, t);
   if (painted && scene.id === "shimai" && !bare) drawHama(ctx, cam, s.flags, t);
   if (painted && scene.id === "cellar_x" && !bare) drawChika(ctx, cam, s.flags, t);
   const tint = painted && alt && TINTS[alt.tint];
@@ -705,49 +710,43 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const x = e.x - cam + shiftAt(e.x, 590);
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.beginPath();
-    ctx.roundRect(x - 46, 470, 92, 36, 10);
+    const w = Math.max(92, ctx.measureText(e.label).width + 26); // 長い行き先でも、文字が札からはみ出さないように
+    const lx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x)); // 場面の端では、札を内へ寄せる
+    if (x < -w / 2 || x > W + w / 2) continue;
+    ctx.roundRect(lx - w / 2, 470, w, 36, 10);
     ctx.fill();
     ctx.fillStyle = "#24384a";
-    ctx.fillText(e.label, x, 496);
+    ctx.fillText(e.label, lx, 496);
   }
   const drawables = [];
   // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
-  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : 556, o }); // 物（船など）は、人の後ろに
+  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : painted && isFune(o) && inFront(scene) ? 900 : 556, o }); // 物（船など）は、人の後ろに
   for (const a of actors) drawables.push({ y: a.y, a });
   for (const r of roamers) drawables.push({ y: r.y, r });
+  if (painted && hamaOnly(scene)) for (const q of hamaPeople(ctx, cam, s.flags, t, playerX, bare)) drawables.push({ y: q.y, q });
   drawables.sort((a, b) => a.y - b.y);
   const marks = [];
   const lamp = painted && ((alt && LIGHT[alt.tint]) || LIGHT[bgName]);
   const light = (x) => setShade(lamp ? lamp.base : null, lamp ? nearLight(lamp.at, x) : 0);
   if (scene.maku && painted) film(ctx, scene.maku - cam, t, 1);
-  const wet = painted && alt && alt.wade; // 膝まで水につかる場面
+  const big1 = scene.big || 1; // 部屋の家具が大きく描いてある場面は、人も大きく
+  const wet = painted && ((alt && alt.wade) || scene.wade); // 膝まで（足首まで）水につかる場面
   const draw = (x, y, h, fn) => {
-    if (!wet) {
-      footShade(ctx, x, y, h);
-      return fn();
-    }
-    const wy = y - wet;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, wy, W, H);
-    ctx.clip();
-    ctx.globalAlpha = 0.22;
-    fn();
-    ctx.restore();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, wy);
-    ctx.clip();
-    const ok = fn();
-    ctx.restore();
-    ripple(ctx, x, wy, h, t);
-    return ok;
+    if (wet) return inWater(ctx, x, y, h, wet, t, fn);
+    footShade(ctx, x, y, h);
+    return fn();
   };
   for (const d of drawables) {
+    if (d.q) {
+      light(d.q.x);
+      if (d.q.bare) d.q.draw();
+      else draw(d.q.x - cam, d.q.y + 6, d.q.h, d.q.draw);
+      continue;
+    }
     if (d.a) {
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
       const id = d.a.id;
-      const ah = id === "tsugumi" ? 102 : 128;
+      const ah = (id === "tsugumi" ? 102 : 128) * big1;
       const ax = d.a.x - cam;
       light(d.a.x);
       const cel = id && walkCel(id, d.a.x, d.a.y, d.a.moving, t);
@@ -761,8 +760,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const h = FIELD_H[r.foe] || 100;
       const hop = Math.abs(Math.sin(t * 7 + r.home)) * 4;
       light(r.x);
-      footShade(ctx, x, r.y + 4, h);
-      if (!drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0, breath(t, r.home, 0.03)) && !coming("foe_" + r.foe)) blob(ctx, x, r.y, h, t);
+      if (!draw(x, r.y + 4, h, () => drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0, breath(t, r.home, 0.03))) && !coming("foe_" + r.foe)) blob(ctx, x, r.y, h, t);
       if (Math.abs(r.x - playerX) < 420) roamTag(ctx, r, x, r.y - h - 8);
       continue;
     }
@@ -771,9 +769,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const x = o.x - cam + (o.kind === "person" || THING_ART[o.id] ? 0 : shiftAt(o.x, 570));
     const foot = scene.footY || 568; // 町の人の足もとの高さ（絵の床に合わせる）
     light(o.x);
-    if (o.kind === "person") {
+    if (o.mise && painted) {
+      // 動きのある人は、別に描いてある（kane.js）。ここでは印だけ
+    } else if (o.kind === "person") {
       const art = NPC_ART[o.id];
-      const big = NPC_H[o.id] || 132;
+      const big = (NPC_H[o.id] || 132) * big1;
       const flip = art && (art.startsWith("foe_") ? playerX > o.x : art.startsWith("walk_") || FACES_RIGHT.has(o.id) ? playerX < o.x : playerX > o.x);
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
@@ -782,8 +782,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       }
       // 仲間になる人は、町に立っているときも同じコマで動く
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
-      if (!art || !draw(x, foot - 2, Math.min(big, 200), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || !coming(art)) person(ctx, x, foot - 8, o.color, t, false);
+      if (!art || !draw(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || !coming(art)) person(ctx, x, foot - 8, o.color, t, false);
     }
+    else if (painted && isFune(o) && placeOf(scene)) drawFune(ctx, scene, o, cam, t, lamp, alt && alt.tint); // 水ぎわや地面に合わせて置く（fune.js）
     else if (THING_ART[o.id]) {
       // [絵, 高さ, 足もとの高さ, ここより下は描かない（岸壁の向こうに泊まる船）]
       const [an, ah, ay, clipY] = THING_ART[o.id];
@@ -798,7 +799,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     }
     if (talk) continue;
     const mono = THING_ART[o.id];
-    const top = o.kind === "person" ? foot - ((NPC_H[o.id] || 132) < 98 ? 126 : 168) : mono ? Math.max(430, (mono[2] || foot) - mono[1] - 36) : 430; // 小さい物の印は、物のすぐ上に
+    const top = o.kind === "person" ? foot - ((NPC_H[o.id] || 132) < 98 ? 126 : 168) * big1 : mono ? Math.max(430, (mono[2] || foot) - mono[1] - 36) : 430 - (big1 - 1) * 130; // 小さい物の印は、物のすぐ上に
     marks.push({ o, x, top, d: Math.abs(o.x - playerX) });
   }
   setShade(null);
@@ -877,6 +878,26 @@ function film(ctx, x, t, k) {
   ctx.restore();
 }
 // 水に立っている人の、まわりの輪
+// 水につかった人：水面から下はうすく描き、水面に輪を広げる。wet＝足もとから水面までの高さ
+export function inWater(ctx, x, y, h, wet, t, fn) {
+  const wy = y - wet;
+  const a = ctx.globalAlpha;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-W, wy, W * 3, H);
+  ctx.clip();
+  ctx.globalAlpha = a * 0.22;
+  fn();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-W, wy - H * 2, W * 3, H * 2);
+  ctx.clip();
+  const ok = fn();
+  ctx.restore();
+  ripple(ctx, x, wy, h, t);
+  return ok;
+}
 function ripple(ctx, x, y, h, t) {
   const r = h * 0.24;
   ctx.save();

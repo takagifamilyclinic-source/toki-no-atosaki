@@ -25,7 +25,8 @@ export const CH7B_SCENES = {
     era: "now",
     outdoor: true,
     width: 1600,
-    band: BAND,
+    band: [584, 644],
+    limits: [{ max: 1322 }], // 割れ目の手前まで
     entryX: 330,
     footY: 610,
     title: "沖の沈塔　塔の背",
@@ -64,7 +65,7 @@ export const CH7B_SCENES = {
       },
     ],
     exits: [
-      { x: 1540, label: "割れ目から、塔の中へ", to: "shin_now", tx: 200 },
+      { x: 1372, label: "割れ目から、塔の中へ", to: "shin_now", tx: 200 },
     ],
     enter: [
       { when: { all: ["w_end1", { not: "q_arrive" }] }, event: "q_arrive" },
@@ -75,9 +76,9 @@ export const CH7B_SCENES = {
         foe: "ushiobi",
         battle: "chin_bi",
         label: "ウシオビ",
-        x: 1150,
-        range: 130,
-        y: 655,
+        x: 1030,
+        range: 100,
+        y: 626,
         when: { all: ["q_arrive", { not: "w_end2" }] },
       },
     ],
@@ -87,7 +88,8 @@ export const CH7B_SCENES = {
     place: "shin",
     era: "now",
     width: 1600,
-    band: BAND,
+    band: [584, 690],
+    wade: 18, // 床の上に、足首まで水がある
     entryX: 200,
     footY: 610,
     title: "沖の沈塔　芯の間",
@@ -118,7 +120,7 @@ export const CH7B_SCENES = {
         event: "q_kizami",
       },
     ],
-    exits: [{ x: 60, label: "塔の背へ出る", to: "chinto_now", tx: 1460 }],
+    exits: [{ x: 60, label: "塔の背へ出る", to: "chinto_now", tx: 1290 }],
     enter: [{ when: { not: "q_shin" }, event: "q_shin" }],
     roam: [
       {

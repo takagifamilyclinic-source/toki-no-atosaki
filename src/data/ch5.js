@@ -24,9 +24,10 @@ export const CH5_SCENES = {
     era: "now",
     outdoor: true,
     width: 1600,
-    band: BAND,
+    band: [622, 690],
+    limits: [{ min: 310 }, { min: 430, y: 642 }], // 左は岸壁の角。手前は石段と水
     entryX: 330,
-    footY: 610,
+    footY: 630,
     title: "磐座の里",
     bgAlt: [{ when: "i_shirushi", name: "iwa_now_ok" }],
     props: [],
@@ -83,9 +84,10 @@ export const CH5_SCENES = {
     era: "sail",
     outdoor: true,
     width: 1600,
-    band: BAND,
+    band: [622, 690],
+    limits: [{ min: 310 }, { min: 430, y: 642 }], // 左は岸壁の角。手前は石段と水
     entryX: 330,
-    footY: 610,
+    footY: 630,
     title: "磐座の里　塔を組み直す年",
     props: [],
     objs: [

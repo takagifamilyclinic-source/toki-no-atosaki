@@ -19,7 +19,9 @@ export const FINALE_SCENES = {
     era: "now",
     outdoor: false,
     width: 1600,
-    band: BAND,
+    band: [590, 690],
+    footY: 612,
+    big: 1.55, // 机や本棚が大きく描いてある部屋
     entryX: 420,
     title: "灯台の上の階",
     props: [],
@@ -34,17 +36,18 @@ export const FINALE_SCENES = {
     era: "now",
     outdoor: false,
     width: 1600,
-    band: BAND,
+    band: [610, 690],
     entryX: 260,
     title: "瀬戸の洞",
     // 井戸が残るまでは、奥は水の下。水際から先へは歩けない
-    limits: [{ when: { not: "well" }, max: 700 }],
-    props: [{ t: "flood", x: 760, when: { not: "well" } }],
+    limits: [{ min: 170 }, { when: { not: "well" }, max: 690 }],
+    bgAlt: [{ when: { not: "well" }, name: "seto_mizu" }],
+    props: [{ t: "flood", x: 760, when: { not: "well" } }], // 絵が無い時だけ
     objs: [
       {
         id: "seto_water",
         kind: "thing",
-        x: 690,
+        x: 730,
         label: "水際",
         when: { not: "well" },
         event: "seto_water",
@@ -58,7 +61,7 @@ export const FINALE_SCENES = {
         event: "seto_door",
       },
     ],
-    exits: [{ x: 110, label: "外へ", to: "map" }],
+    exits: [{ x: 200, label: "外へ", to: "map" }],
   },
 };
 

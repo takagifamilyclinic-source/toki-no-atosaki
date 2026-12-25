@@ -12,6 +12,7 @@ import {
   nearObj,
   nearExit,
   clampToBand,
+  fightUp,
   enterEvent,
   visibleObjs,
   visibleExits,
@@ -24,6 +25,7 @@ import {
 } from "./scene.js";
 import { test } from "./cond.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
+import { toll } from "./kane.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
@@ -90,7 +92,10 @@ const storage = getStorage();
 const GUARD = {
   guardMs: 280,
   typing: true,
-  snd: (name, force) => sfx(name, { force }),
+  snd: (name, force) => {
+    if (name === "kane") toll(time); // 鐘の浜の鐘が揺れる
+    sfx(name, { force });
+  },
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
   begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0))),
@@ -648,7 +653,8 @@ function update(dt) {
   if (screen !== "play") return;
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   if (melt && (melt.t += dt) >= melt.dur) melt = null;
-  const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? TALK_UP : 0;
+  const gap = runner.view && runner.view.kind === "ma" ? runner.view : null; // 間のあいだは、窓が無いので下げる
+  const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : TALK_UP) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   runner.tick(dt * 1000);
   // 字が出るたびに小さく鳴らす（3字に1回）
@@ -846,12 +852,16 @@ function stepWalk(dt) {
 }
 
 function actors() {
-  const gap = s.mode === "map" ? 10 : 20;
   const list = [];
   if (battle) return list; // 戦闘中は battleui が描く
   if (isAfloat()) return [{ x: s.x, y: s.y, boat: true, dir: face, moving }];
   const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  const wide = (sc && sc.big) || 1; // 人を大きく描く部屋では、間も広く
+  const gap = s.mode === "map" ? 10 : Math.round(20 * wide);
   const away = sc ? hiddenIds(sc, s.flags) : [];
+  // 手前（画面の下）に立って話し始めると、体がせりふの窓に隠れる。話のあいだだけ、少し奥に立っているように描く
+  const lift = sc ? Math.max(0, Math.min(1, up / TALK_UP)) : 0;
+  const rise = (y) => y - lift * Math.max(0, y - Math.max(636, sc ? sc.band[0] + 10 : 0));
   // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
   const walk = (sc && castOf(sc, s.flags)) || s.team;
   walk.filter((id) => !away.includes(id)).forEach((id, i) => {
@@ -859,12 +869,12 @@ function actors() {
       i === 0
         ? s
         : (trail.length > i * gap ? trail[i * gap] : null) || {
-            x: s.x - i * (s.mode === "map" ? 14 : 60),
+            x: s.x - i * (s.mode === "map" ? 14 : 60 * wide),
             y: s.y,
           };
-    list.push({ x: p.x, y: p.y, color: CHARA[id] || "#888", moving, id, dir: face });
+    list.push({ x: p.x, y: rise(p.y), color: CHARA[id] || "#888", moving, id, dir: face });
   });
-  if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: y ?? 604, color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
+  if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: y ?? Math.max(604, sc.band[0] + 4), color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
   return list.reverse();
 }
 
@@ -965,7 +975,7 @@ function draw() {
   if (battle) {
     // 戦いのあいだは下に窓が出るので、場面を上へずらして地面を見せる
     ctx.save();
-    ctx.translate(0, -100);
+    ctx.translate(0, -fightUp(s.mode === "scene" ? SCENES[s.sceneId] : null));
     drawWorld(era);
     ctx.restore();
   }

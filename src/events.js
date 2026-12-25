@@ -57,6 +57,7 @@ export const KNOWN = [
   "bgm",
   "beat", // 一拍を待って押す（beat.js）
   "roll", // 名前の流れ（roll.js）
+  "ma", // 間。せりふの窓を消して、場面だけを見せる（ミリ秒、場面を上へずらす量）。0.6秒たてば、押して飛ばせる
   "walk", // 話の中で、先頭の人が歩く（行き先の x、1秒に進む長さ）。待たずに次へ進む
   "keep", // 「前の日」の控えを取る
   "clear", // 結末まで見た印を残す
@@ -85,6 +86,7 @@ export function createRunner(s, opts = {}) {
       return true;
     },
     tap() {
+      if (r.busy && r.view && r.view.kind === "ma" && r.view.t > 600) return void advance();
       if (!r.busy || !r.view || r.view.kind !== "say") return;
       if (r.view.age < guardMs) return;
       // 出しきる前に押したら、まず全文を出す。もう一度押すと次へ
@@ -131,6 +133,9 @@ export function createRunner(s, opts = {}) {
       }
       if (r.view && r.view.kind === "flash") {
         if (r.view.t >= r.view.ms) advance();
+      } else if (r.view && r.view.kind === "ma") {
+        r.view.t += dt;
+        if (r.view.t >= r.view.ms) advance();
       }
     },
   };
@@ -159,6 +164,10 @@ export function createRunner(s, opts = {}) {
         case "beat":
         case "roll":
           r.view = { kind: c[0], id: c[1] };
+          return;
+        case "ma":
+          if (!typing) break; // 画面の無い試験では、待たない
+          r.view = { kind: "ma", ms: c[1] || 1500, up: c[2] || 0, t: 0 };
           return;
         case "keep":
         case "clear":

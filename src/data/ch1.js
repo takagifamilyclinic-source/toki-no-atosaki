@@ -215,7 +215,7 @@ export const CH1_OBJS = {
     {
       id: "sayobune",
       kind: "thing",
-      x: 1500,
+      x: 1680,
       label: "サヨの小舟",
       when: "end",
       event: "depart",

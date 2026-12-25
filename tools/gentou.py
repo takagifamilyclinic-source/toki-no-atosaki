@@ -859,7 +859,7 @@ HAMA_Y = 10  # 1600×900 の浜の絵を 0.8 倍にして、これだけ上へ�
 
 def hama(kind):
     # 夜明けの浜の、手前だけ（空と海は、透かしておく）。人が並ぶので、番小屋と錨は外す
-    a = Y.kane(kind, False)
+    a = Y.kane(kind, False, hazusu=False)  # 鐘と綱は、絵の中に残す
     d = bg("kane_dusk")
     H, W = d.shape[:2]
     X, Yy = np.meshgrid(np.arange(W), np.arange(H))

@@ -39,7 +39,9 @@ export const CH9_SCENES = {
     place: "hill",
     outdoor: false,
     width: 1600,
-    band: BAND2,
+    band: [590, 690],
+    footY: 612,
+    big: 1.55, // 机や本棚が大きく描いてある部屋
     entryX: 420,
     title: "灯台の上の階　夜",
     cast: ["nagi"],

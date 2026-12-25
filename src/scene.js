@@ -27,15 +27,24 @@ export function nearExit(scene, flags, x, range = 60) {
   return best;
 }
 
-// limits＝旗しだいで、ここより先へ歩けない所（水に沈んだ洞の奥など）
+// limits＝ここより先へ歩けない所。max＝右の端（水に沈んだ洞の奥など。旗しだい）、min＝左の端（足もとが水や崖になる所）。
+// y があれば、それより手前（下）を歩く時だけ（岸壁の角など）
 export function clampToBand(scene, x, y, flags) {
-  let hi = scene.width - 40;
-  if (flags) for (const l of scene.limits || []) if (test(l.when, flags)) hi = Math.min(hi, l.max);
+  let lo = 40, hi = scene.width - 40;
+  if (flags)
+    for (const l of scene.limits || [])
+      if (test(l.when, flags) && (l.y == null || y > l.y)) {
+        if (l.max) hi = Math.min(hi, l.max);
+        if (l.min) lo = Math.max(lo, l.min);
+      }
   return {
-    x: Math.max(40, Math.min(hi, x)),
+    x: Math.max(lo, Math.min(hi, x)),
     y: Math.max(scene.band[0], Math.min(scene.band[1], y)),
   };
 }
+
+// 戦いのあいだ、場面を上へずらす量。床の低い場面（帯の上が560より下）は、そのぶん多くずらして、並んだ人と敵を床に乗せる
+export const fightUp = (scene) => 100 + (scene && scene.band && scene.band[0] > 560 && scene.band[0] < 640 ? scene.band[0] - 546 : 0);
 
 export function enterEvent(scene, flags) {
   for (const e of scene.enter || []) if (test(e.when, flags)) return e.event;

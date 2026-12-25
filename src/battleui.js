@@ -20,7 +20,8 @@ import {
 } from "./battle.js";
 import { BATTLES } from "./battle.js";
 import { MONEY, TECHS } from "./data/rpg.js";
-import { person, CHARA } from "./render.js";
+import { person, CHARA, inWater } from "./render.js";
+import { SCENES } from "./data/scenes.js";
 import { drawArt, drawWhite, coming } from "./art.js";
 import { drawCel, blowCel, breath } from "./motion.js";
 import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.js";
@@ -80,7 +81,7 @@ const ISA_SE = { glow: ["akari", { rate: 0.8 }], open: ["nawa"], close: ["door",
 // 子どもは小さく描く
 const HERO_H = { tsugumi: 138 };
 // 絵の高さ（画面の単位）
-const ART_H = { isari: 520, harihami: 150, harinushi: 330, sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, tsuribikui: 320, itohami: 170, ushiobi: 120, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
+const ART_H = { isari: 520, harihami: 134, harinushi: 372, sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, tsuribikui: 320, itohami: 170, ushiobi: 120, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
 const PLAIN = { touma: "slash", homura: "slash", tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {
@@ -1068,32 +1069,25 @@ export function createSession(s, battleId, canLeave = false) {
   }
 
   // 硝子の殻：弓なりの面を重ね、光がゆっくり渡る
+  // 硝子の波の、またたき（割れていない印）。場所は絵の中の割合
+  const GLINT = [[-0.06, 0.94, 0], [0.33, 0.74, 1.7], [-0.36, 0.82, 3.1], [0.16, 0.6, 4.4], [0.42, 0.5, 5.3]];
   function drawShell(ctx, x, y, h, t) {
-    const w = h * 0.62;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const g = ctx.createLinearGradient(x - w, y - h, x + w, y);
-    const s1 = 0.5 + 0.5 * Math.sin(t * 0.8);
-    g.addColorStop(0, "rgba(150,214,240,0.30)");
-    g.addColorStop(Math.max(0.05, Math.min(0.95, s1)), "rgba(236,250,255,0.42)");
-    g.addColorStop(1, "rgba(110,180,214,0.14)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 4, w, h * 1.04, 0, Math.PI, Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(226,246,255,0.75)";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(214,240,252,0.42)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI + (Math.PI * (i + 0.7)) / 5.4;
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * w, y - 4 + Math.sin(a) * h * 1.04);
-      ctx.lineTo(x + Math.cos(a + 0.5) * w * 0.42, y - h * 0.34 + Math.sin(a) * h * 0.2);
-      ctx.lineTo(x + Math.cos(a - 0.9) * w * 0.8, y - 8);
-      ctx.stroke();
+    for (const [u, v, ph] of GLINT) {
+      const k = Math.max(0, Math.sin(t * 1.5 + ph)) ** 6;
+      if (k < 0.03) continue;
+      const cx = x + u * h;
+      const cy = y - v * h;
+      const r = 26 * k;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(236,250,255,${0.85 * k})`);
+      g.addColorStop(1, "rgba(160,220,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.9 * k})`;
+      ctx.fillRect(cx - r, cy - 1, r * 2, 2);
+      ctx.fillRect(cx - 1, cy - r, 2, r * 2);
     }
     ctx.restore();
   }
@@ -1155,8 +1149,10 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.ellipse(p.x + dx, p.y + 4, artH * 0.36, artH * 0.075, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (!drawArt(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH, false, f.stopT > 0 ? 0 : breath(t, j, 0.035))) {
-      if (coming("foe_" + (f.art || f.key))) return;
+    // 背負った硝子の波：割れているあいだは、折れた姿の絵
+    const art = "foe_" + (f.art || f.key) + (f.shell && !f.shellOn ? "_w" : "");
+    if (!drawArt(ctx, art, p.x + dx, p.y + 6, artH, false, f.stopT > 0 ? 0 : breath(t, j, 0.035))) {
+      if (coming(art)) return;
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
       else if (f.kind === "spark") {
@@ -1197,7 +1193,7 @@ export function createSession(s, battleId, canLeave = false) {
       }
     }
     // 当たったとき：その姿のまま白く光る（絵の無い敵だけ、丸で光らせる）
-    if (hitNow && !drawWhite(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH, Math.min(0.8, flash["foe" + j] / 160))) {
+    if (hitNow && !drawWhite(ctx, art, p.x + dx, p.y + 6, artH, Math.min(0.8, flash["foe" + j] / 160))) {
       ctx.fillStyle = "rgba(255,255,255,0.35)";
       ctx.beginPath();
       ctx.arc(p.x, p.y - 50, 60, 0, Math.PI * 2);
@@ -1272,11 +1268,15 @@ export function createSession(s, battleId, canLeave = false) {
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
       const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
-      ctx.fillStyle = "rgba(10,12,28,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x + dx, p.y + 8, 44, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawHero(ctx, h, i, p.x + dx, p.y + 10, t);
+      const wet = !isa && s.mode === "scene" && SCENES[s.sceneId] && SCENES[s.sceneId].wade; // 床に水のある所では、足首までつかる
+      if (wet) inWater(ctx, p.x + dx, p.y + 10, 170, wet * 1.3, t, () => drawHero(ctx, h, i, p.x + dx, p.y + 10, t));
+      else {
+        ctx.fillStyle = "rgba(10,12,28,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(p.x + dx, p.y + 8, 44, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawHero(ctx, h, i, p.x + dx, p.y + 10, t);
+      }
       ctx.globalAlpha = 1;
       if (isa) wade(ctx, isa, p.x + dx, p.y + 10);
       if (h.back && h.hp > 0) {

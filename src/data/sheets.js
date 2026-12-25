@@ -154,5 +154,21 @@ export const SHEETS = {
     "ch": 434,
     "h": 420,
     "foot": 6
+  },
+  "st_touma": {
+    "cols": 4,
+    "cw": 448,
+    "ch": 400,
+    "h": 332,
+    "foot": 8,
+    "cx": 176.0
+  },
+  "at_touma": {
+    "cols": 5,
+    "cw": 600,
+    "ch": 472,
+    "h": 332,
+    "foot": 48,
+    "cx": 272.0
   }
 };

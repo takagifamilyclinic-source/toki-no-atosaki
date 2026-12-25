@@ -14,7 +14,8 @@ def ramp(y, cols, stops=(0, 0.3, 0.62, 1.0)):
     return np.stack([np.interp(y, stops, [c[i] for c in cols]) for i in range(3)], -1).astype(np.float32)
 
 
-def make(old, rope=True):
+def make(old, rope=True, hide=False):
+    # rope=False：綱なし・切り詰めない／hide：綱を描かないが、綱のある絵と同じ大きさに切る（鐘の浜で、背景の綱を握る）
     a = np.asarray(Image.open("assets/npc_uriko.png").convert("RGBA")).astype(np.float32)
     H, W = a.shape[:2]
     m = np.zeros((H, W), np.uint8)
@@ -89,18 +90,20 @@ def make(old, rope=True):
     ro[224:228, 170:182] = (*dk, 255)
     ro[224:226, 172:180] = (*lt, 255)
     z = (out[..., 3] == 0) & (ro[..., 3] > 0)
-    out[z] = ro[z]
-    xs = np.where(out[..., 3].max(0) > 0)[0]
+    al = np.maximum(out[..., 3], ro[..., 3])
+    if not hide:
+        out[z] = ro[z]
+    xs = np.where(al.max(0) > 0)[0]
     out = out[:, max(0, xs.min() - 2) : xs.max() + 3]
-    ys = np.where(out[..., 3].max(1) > 0)[0]
+    ys = np.where(al.max(1) > 0)[0]
     return out[max(0, ys.min() - 2) : ys.max() + 1]
 
 
 if __name__ == "__main__":
     out, write = sys.argv[1], "--write" in sys.argv
     W = Image.new("RGBA", (1100, 900), (70, 84, 110, 255))
-    for i, (n, old) in enumerate((("npc_kane", False), ("npc_kane2", True))):
-        im = Image.fromarray(np.clip(make(old), 0, 255).astype(np.uint8))
+    for i, (n, old, hide) in enumerate((("npc_kane", False, False), ("npc_kane2", True, False), ("npc_kane_te", False, True))):
+        im = Image.fromarray(np.clip(make(old, hide=hide), 0, 255).astype(np.uint8))
         if write:
             im.save(f"assets/{n}.png", optimize=True)
         print(n, im.size)

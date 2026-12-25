@@ -395,18 +395,97 @@ def attack_homura():
         c.warp(body, *bodywarp(H, lean, sink, step, 300, 130, 90)); c.rot(arms, 130, 175, 0, dx=s + lx, dy=sink)
     sheet(blow("homura", 580, 450, 60, H, F, d), 5, "at_homura", dict(cx=60 + W / 2, frames=10, h=H, foot=6))
 
+# ---- 若いトウマ（8章だけの仲間）。立ち姿の絵 npc_touma（3点ひと組）から灯と腕を外し、両手で竿を持つ腕を描き足す。1ドット単位で組む
+SAO = dict(ink=(24, 20, 36), coat=[(38, 66, 88), (60, 104, 124), (82, 132, 152), (112, 166, 184)], hand=[(196, 92, 66), (232, 150, 98), (244, 176, 124)],
+           wood=[(84, 56, 40), (138, 98, 62), (182, 138, 90)], iron=[(52, 58, 78), (112, 124, 146), (176, 188, 206)])
+def touma_body():
+    a = np.array(Image.open(os.path.join(SRC, "npc_touma.png")).convert("RGBA"))
+    H, W = a.shape[0] // 3 * 3, a.shape[1] // 3 * 3
+    d = a[1:H:3, 1:W:3].copy()          # 1ドット＝もとの3点
+    d[d[..., 3] < 128] = 0; d[d[..., 3] > 0, 3] = 255
+    C = SAO["coat"]
+    def fill(pts, col):
+        m = poly_mask(d.shape, pts); d[m] = (*col, 255)
+    # 左の腕と灯を消し、上着の左のはしを引き直す
+    d[37:72, 0:11] = 0
+    for y in range(37, 58):
+        x0 = 13 - (y - 37) * 2 // 20
+        d[y, :x0] = 0; d[y, x0] = (*SAO["ink"], 255); d[y, x0 + 1:17] = (*C[1], 255); d[y, 17:21] = np.where(d[y, 17:21, 3:] > 0, np.array((*C[2], 255), np.uint8), d[y, 17:21])
+    d[40:57, 14:16] = (*C[1], 255)
+    # 右の腕を消し、右のはしを引き直す
+    for y in range(37, 67):
+        x1 = 36 + min(1, (y - 37) // 12)
+        d[y, x1 + 1:] = 0; d[y, x1] = (*SAO["ink"], 255); d[y, x1 - 1] = (*C[1], 255)
+    return d
+def touma_cap(im, a, b, r, cols, ink=True):
+    # 太さ r の棒。上のふちを明るく、下を暗く
+    yy, xx = np.mgrid[0:im.shape[0], 0:im.shape[1]].astype(np.float32)
+    ax, ay, bx, by = *a, *b; dx, dy = bx - ax, by - ay; L = max(1e-3, dx * dx + dy * dy)
+    t = np.clip(((xx - ax) * dx + (yy - ay) * dy) / L, 0, 1); px, py = xx - ax - t * dx, yy - ay - t * dy
+    dist = np.sqrt(px * px + py * py); m = dist <= r
+    if ink:
+        ring = (cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))) > 0) & ~m
+        im[ring] = (*SAO["ink"], 255)
+    im[m] = (*cols[len(cols) // 2], 255); im[m & (py - px * 0.4 < -r * 0.35)] = (*cols[-1], 255); im[m & (py - px * 0.4 > r * 0.45)] = (*cols[0], 255)
+def touma_cel(cw, ch, ox, foot, ang, gx, gy, lean=0, sink=0, step=0, body=None, breath=0):
+    # ang：竿の向き（右はしが上なら＋）／gx,gy：両手のまんなか（体の座標）／lean：前のめり／sink：腰を落とす／step：前足を出す
+    H, W = body.shape[:2]; im = np.zeros((ch, cw, 4), np.uint8); oy = foot - H
+    lx = lambda y: int(round(lean * (H - y) / H))
+    def row(y, seg, x, yy):
+        m = seg[..., 3] > 0; xs = np.where(m)[0]
+        if 0 <= yy < ch: im[yy, np.clip(xs + x + ox, 0, cw - 1)] = seg[m]
+    for y in range(H - 1, 67, -1):  # 足：左右を分けて動かす
+        s = body[y]; p = (y - 67) / (H - 67)
+        L, R = s.copy(), s.copy(); L[23:] = 0; R[:23] = 0
+        row(y, L, int(round(-step * 0.45 * p)), y + oy); row(y, R, int(round(step * p)), y + oy)
+    for y in range(68, -1, -1): row(y, body[y], lx(y), y + oy + sink + (breath if y < 60 else 0))
+    c, n = math.cos(math.radians(ang)), -math.sin(math.radians(ang))
+    X, Y = gx + ox + lx(gy), gy + oy + sink + breath
+    P = lambda k, off=0: (X + c * k - n * off, Y + n * k + c * off)
+    near, far = P(-8), P(8)
+    sh0, sh1 = (16 + ox + lx(42), 43 + oy + sink + breath), (34 + ox + lx(42), 43 + oy + sink + breath)
+    def arm(s, h, side):
+        dx, dy = h[0] - s[0], h[1] - s[1]; D = math.hypot(dx, dy); l = max(9.5, D / 2 + 0.2)
+        k = math.sqrt(max(0, l * l - D * D / 4)); mx, my = (s[0] + h[0]) / 2, (s[1] + h[1]) / 2
+        e = (mx - dy / max(D, 1e-3) * k * side, my + dx / max(D, 1e-3) * k * side)
+        touma_cap(im, s, e, 3.1, SAO["coat"][1:]); touma_cap(im, e, h, 2.7, SAO["coat"][1:])
+        touma_cap(im, s, e, 3.1, SAO["coat"][1:], False)
+    arm(sh1, far, -1 if far[1] > sh1[1] else 1)
+    touma_cap(im, P(-22), P(38), 0.8, SAO["wood"])
+    # 先の鉄：輪と、下向きの鉤
+    touma_cap(im, P(36), P(40), 1.2, SAO["iron"]); q = [P(41), P(44, 1), P(45.5, 3.5), P(44, 6), P(41.5, 6)]
+    for u, v in zip(q, q[1:]): touma_cap(im, u, v, 0.7, SAO["iron"])
+    arm(sh0, near, 1 if near[1] > sh0[1] else -1)
+    for h in (far, near): touma_cap(im, (h[0] - 0.4, h[1]), (h[0] + 0.4, h[1]), 2.2, SAO["hand"])
+    return im
+def touma_sheet(name, poses, cw, ch, ox, cols, under=2, **meta):
+    b = touma_body(); H, W = b.shape[:2]; cells = []
+    for f in poses: cells.append(touma_cel(cw, ch, ox, ch - under, *f[:6], body=b, breath=f[6] if len(f) > 6 else 0).repeat(4, 0).repeat(4, 1))
+    sheet(cells, cols, name, dict(h=H * 4, foot=under * 4, cx=(ox + W / 2) * 4, **meta)); return cells
+def idle_touma():
+    B = [0, 0, 1, 1, 1, 1, 0, 0]; G = [0, 0, 0, 1, 1, 1, 1, 0]
+    c = touma_sheet("st_touma", [(9 + (G[i] > 0), 25, 56 + G[i] - B[i], 1, 0, 1, B[i]) for i in range(8)], 112, 100, 22, 4, idle=[0, 8])
+    im = c[0]; ys, xs = np.where(im[..., 3] > 0); Image.fromarray(im[ys.min():ys.max() + 1, xs.min():xs.max() + 1]).save(os.path.join(OUT, "hero_touma.png"), optimize=True)
+def attack_touma():
+    # 竿を大きく振りあげて、鉤を打ちおろす
+    F = [(10, 25, 56, 1, 0, 1), (32, 21, 54, -1, 0, 0), (58, 15, 52, -3, 0, -1), (82, 10, 51, -5, 0, -2), (94, 8, 51, -6, 1, -3), (97, 8, 51, -6, 1, -3), (-16, 31, 57, 6, 3, 8), (-27, 32, 61, 7, 4, 9), (-25, 32, 61, 7, 4, 9), (-6, 28, 58, 3, 1, 4)]
+    touma_sheet("at_touma", F, 150, 118, 46, 5, under=12, frames=10)
+
 def job(j):
     META.clear(); globals()[j[0]](*j[1:]); return dict(META)
 
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     who = list(RIG)
-    jobs = [("attack_" + n,) for n in who] + [("build", n, r) for n, r in RIG.items()] + [("breathe", "hero_" + n, "st_" + n, 3 if n in ("nagi", "sayo", "hayase", "ganji") else 4.5, 1.5) for n in who]
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None   # 1人だけ作り直す（例 --only touma）
+    jobs = [("attack_" + n,) for n in who] + [("build", n, r) for n, r in RIG.items()] + [("breathe", "hero_" + n, "st_" + n, 3 if n in ("nagi", "sayo", "hayase", "ganji") else 4.5, 1.5) for n in who] + [("idle_touma",), ("attack_touma",)]
+    path = os.path.join(ROOT, "src", "data", "sheets.js")
+    if only: jobs = [j for j in jobs if any(only in str(v) for v in j)]
     with ProcessPoolExecutor(3) as ex:
-        out = {}
+        out = json.loads(open(path, encoding="utf-8").read().split("SHEETS = ")[1].rstrip().rstrip(";")) if only else {}
         for m in ex.map(job, jobs): out.update(m)
     for v in out.values():
         for k in ("walk", "idle", "blink", "frames"): v.pop(k, None)
-    with open(os.path.join(ROOT, "src", "data", "sheets.js"), "w", encoding="utf-8", newline="\n") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("// tools/motion.py が書き出す。手で直さない。\n// cols=横に並ぶ数, cw・ch=1コマの大きさ, h=元の絵の高さ, foot=足もとの余白, cx=体のまんなか\nexport const SHEETS = " + json.dumps(out, indent=2) + ";\n")
     print(len(out), "枚", sum(os.path.getsize(os.path.join(OUT, n + ".webp")) for n in out) // 1024, "KB")
