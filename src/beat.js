@@ -324,7 +324,8 @@ function drawIshi(ctx, b, t) {
 }
 
 // のどの奥。まんなかに白い糸、下に帯の赤い綱
-export function drawNodo(ctx, t, { pull = 0, dim = 0 } = {}) {
+// cut＝糸の根を断ったあと／up＝切れた糸が、上へ引っこんだ割合
+export function drawNodo(ctx, t, { pull = 0, dim = 0, cut = false, up = 0 } = {}) {
   const im = ART.op_nodo;
   ctx.save();
   ctx.fillStyle = "#05030a";
@@ -356,15 +357,18 @@ export function drawNodo(ctx, t, { pull = 0, dim = 0 } = {}) {
   }
   // 糸の根
   const buzz = Math.sin(t * 60) * 1.2;
-  glowLine(
-    ctx,
-    () => {
-      ctx.moveTo(640, -20);
-      ctx.lineTo(640 + buzz, 470);
-    },
-    0.95,
-  );
-  for (let i = 0; i < 7; i++) {
+  const low = (cut ? 418 : 470) - 470 * up;
+  const swing = cut ? Math.sin(t * 7) * 15 * (1 - up) : 0;
+  if (up < 1)
+    glowLine(
+      ctx,
+      () => {
+        ctx.moveTo(640, -20);
+        ctx.quadraticCurveTo(640, low * 0.55, 640 + buzz + swing, low);
+      },
+      0.95 * (1 - up * 0.5),
+    );
+  for (let i = 0; i < 7 && !(cut && up >= 1); i++) {
     const a = (i - 3) * 0.3;
     glowLine(
       ctx,
@@ -377,7 +381,7 @@ export function drawNodo(ctx, t, { pull = 0, dim = 0 } = {}) {
           560 + Math.cos(a) * 60 + (i % 2) * 22,
         );
       },
-      0.5,
+      cut ? 0.34 * (1 - up) : 0.5,
     );
   }
   // 赤い綱：帯（画面の下）から、外（左）へ。引かれると、まっすぐに張る

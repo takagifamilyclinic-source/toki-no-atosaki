@@ -21,7 +21,7 @@ import {
 import { BATTLES } from "./battle.js";
 import { MONEY, TECHS } from "./data/rpg.js";
 import { person, CHARA } from "./render.js";
-import { drawArt, drawWhite } from "./art.js";
+import { drawArt, drawWhite, coming } from "./art.js";
 import { drawCel, blowCel, breath } from "./motion.js";
 import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.js";
 import { W, H } from "./data/world.js";
@@ -462,6 +462,7 @@ export function createSession(s, battleId, canLeave = false) {
     } else if (stage && stage.i === i) c = blowCel(stage.t, stage.at);
     if (c >= 0 && drawCel(ctx, "at_" + h.id, c, x, y, high)) return;
     if (drawCel(ctx, "st_" + h.id, h.hp > 0 ? Math.floor(t * 6 + i * 3) % 8 : 0, x, y, high, back)) return;
+    if (coming("st_" + h.id)) return;
     if (!drawArt(ctx, "hero_" + h.id, x, y, high, back)) person(ctx, x, y - 10, CHARA[h.id] || "#888", t, false, 1);
   }
 
@@ -1016,7 +1017,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.globalAlpha = q;
       // 帯の中でも、少しずつ構える
       const c = Math.max(0, Math.min(4, Math.floor((t - 330 - n * 90) / 105)));
-      if (!drawCel(ctx, "at_" + id, c, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big) && !drawArt(ctx, "hero_" + id, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big))
+      if (!drawCel(ctx, "at_" + id, c, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big) && !drawArt(ctx, "hero_" + id, x, mid - 104 + big + (HERO_H[id] ? 40 : 0), big) && !coming("at_" + id))
         person(ctx, x, mid + 100, CHARA[id] || "#888", 0, false, 2.2);
     });
     ctx.globalAlpha = 1;
@@ -1155,6 +1156,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fill();
     }
     if (!drawArt(ctx, "foe_" + (f.art || f.key), p.x + dx, p.y + 6, artH, false, f.stopT > 0 ? 0 : breath(t, j, 0.035))) {
+      if (coming("foe_" + (f.art || f.key))) return;
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
       else if (f.kind === "spark") {

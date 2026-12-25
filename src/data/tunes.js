@@ -140,7 +140,7 @@ const AIR_WHEN = [
   ["kuchi", "k_1", null],
 ];
 // 終章の一枚絵の環境音（書いていない絵は、何も鳴らさない。行きの海には、波の音が無い）
-const PIC_AIR = { x_nami: "nami", x_umi_kaeri: "umi", x_umi_asa: "umi", x_todai: "umi", x_ji: "nami", x_ehon: "nami" };
+const PIC_AIR = { x_nami: "nami", x_umi_kaeri: "umi", x_umi_asa: "umi", x_todai: "umi", x_ji: "nami", x_iwa: "umi", x_ehon: "nami" };
 for (let i = 1; i <= 9; i++) PIC_AIR["x_sora" + i] = "nami";
 
 // 主（ぬし）の戦い

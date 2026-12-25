@@ -27,7 +27,7 @@ import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
-import { loadArt, wantAll } from "./art.js";
+import { loadArt, wantAll, wantBg } from "./art.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
@@ -218,10 +218,18 @@ function afterArrive(keepTrail = false) {
   } else resetTrail();
   save();
   if (s.flags.z_end) wantAll(); // 終章の絵を、手前で読んでおく
+  if (s.mode === "scene") for (const e of visibleExits(SCENES[s.sceneId], s.flags)) wantBg(bgOf(SCENES[e.to])); // となりの背景も
   if (s.mode === "scene") {
     const ev = enterEvent(SCENES[s.sceneId], s.flags);
     if (ev) runner.start(EVENTS[ev]);
   }
+}
+
+// いまの旗で、その場面に出る背景の名
+function bgOf(sc, flags = s.flags) {
+  if (!sc) return "";
+  const alt = (sc.bgAlt || []).find((v) => test(v.when, flags));
+  return "bg_" + (alt ? alt.name : sc.id);
 }
 
 function enterScene(id, x) {
@@ -718,6 +726,11 @@ function update(dt) {
   }
   if (runner.busy && !wasBusy) busyKey = s.mode + "/" + s.sceneId + "/" + s.era;
   wasBusy = runner.busy;
+  if (runner.walk) {
+    if (runner.busy) return stepWalk(dt);
+    if (!target) target = { x: runner.walk.x, y: s.y }; // 話が先に終わったら、残りはふつうに歩く
+    runner.walk = null;
+  }
   if (runner.busy || fade || menuOpen || bag) {
     moving = false;
     return;
@@ -810,6 +823,24 @@ function update(dt) {
       }
     }
   }
+  trail.unshift({ x: s.x, y: s.y });
+  if (trail.length > 80) trail.length = 80;
+}
+
+// 話の中で歩く（@walk）
+function stepWalk(dt) {
+  const { x, v } = runner.walk;
+  const d = x - s.x;
+  const step = v * dt;
+  if (Math.abs(d) <= step) {
+    s.x = x;
+    runner.walk = null;
+    moving = false;
+    return;
+  }
+  face = d > 0 ? 1 : -1;
+  s.x += face * step;
+  moving = true;
   trail.unshift({ x: s.x, y: s.y });
   if (trail.length > 80) trail.length = 80;
 }
@@ -1158,6 +1189,11 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 checkUpdate();
+if (savedExists) {
+  // つづきの場面の絵を、題の画面のうちに読んでおく
+  const q = loadFrom(storage);
+  if (q && q.mode === "scene") wantBg(bgOf(SCENES[q.sceneId], q.flags));
+}
 loadArt();
 loadMovies();
 loadSound();

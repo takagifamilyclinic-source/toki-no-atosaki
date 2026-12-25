@@ -1,35 +1,42 @@
 // スマホ横（844×390）で本物のページを開き、好きな場面・旗から始めて、指で操作しながら撮る。何本でも同時に走る
 // 使い方: node tools/play.mjs <出力先> <仕事.json>
+// 仕事に dai:ミリ秒 を入れると、題の画面も撮る（clear:true＝結末を見たあと、eve:"記録.json"＝「前の日から」の控え）
+// 仕事に slow:KB毎秒 を入れると、遅い電波のまねをする
 // 仕事に save:"記録.json"（tools/tooshi.mjs が書いた物）を入れると、その続きから始める。8章と終章は、開いているものとして動かす
 // 仕事 = [{name, scene, x, y?, flags:["z_asa"…], team?, party?, lv?, items?, cpu?, do:[[手, 引数…]…]}]
 //   手: ["wait",ミリ秒] ["tap",x,y]（1280×720 の座標） ["talk",回数]（せりふを送る） ["walk",dx]（右左へ歩く。dx は歩く長さ）
 //       ["fight",秒,"link"など]（戦いを自動で進める。れんけい・わざ・たたかうの順に選ぶ。鳴った音の名を出す）
 //       ["ev","出来事の名"]（歩かずに、その出来事を始める）
-//       ["till","文の一部"か"@battle""@beat""@choice""@roll""@end","上限秒"]（そこまで、せりふを送る。戦いは勝ったことに、選択肢は上を、一拍はちょうどに）
+//       ["till","文の一部"か"@battle""@beat""@choice""@roll""@end",上限秒,着いてから待つミリ秒（書かなければ700）]（そこまで、せりふを送る。戦いは勝ったことに、選択肢は上を、一拍はちょうどに）
 //       ["shot",名前] ["act"]（右下の決定） ["fps",ミリ秒] ["snd",見出し]（鳴っている曲と、直前0.7秒の音の大きさ） ["run",出来事の命令の列]
-import { createRequire } from "node:module";
+import { hiraku, IPHONE } from "./hiraku.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/package.json"))("playwright");
 const root = path.resolve(import.meta.dirname, "..");
 const [out, file, wide] = process.argv.slice(2);
 const jobs = JSON.parse(fs.readFileSync(file, "utf8"));
 fs.mkdirSync(out, { recursive: true });
 const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html", ".mp4": "video/mp4", ".txt": "text/plain", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg" };
-const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
+const b = await hiraku(["--autoplay-policy=no-user-gesture-required"]);
 let bad = 0;
 async function one(job) {
   const cx = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: wide ? 1.516 : 2, isMobile: true, hasTouch: true });
   const pg = await cx.newPage();
   pg.on("pageerror", (e) => { bad++; console.log(job.name, "例外", e.message, (e.stack || "").split("\n")[1] || ""); });
   pg.on("console", (m) => { if (m.type() === "error") { bad++; console.log(job.name, "エラー", m.text().slice(0, 200)); } });
-  await pg.route("https://ev.test/**", (r) => {
+  let pipe = 0; // slow＝1秒に届くKB。頼んだ順に、1本の管を通ってくる
+  await pg.route("https://ev.test/**", async (r) => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname);
     if (p === "/blank") return r.fulfill({ contentType: "text/html", body: "<body></body>" });
     const f = path.join(root, p === "/" ? "index.html" : p);
     const ok = fs.existsSync(f) && fs.statSync(f).isFile();
     if (!ok) console.log(job.name, "無い", p);
+    if (job.slow && ok && /assets/.test(p)) {
+      if (job.log) console.log(job.name, "頼んだ", p.split("/").pop(), Math.round(fs.statSync(f).size / 1024) + "KB", "待ち", Math.max(0, Math.round((pipe - Date.now()) / 100) / 10) + "秒");
+      pipe = Math.max(Date.now(), pipe) + (fs.statSync(f).size / 1024 / job.slow) * 1000;
+      await new Promise((done) => setTimeout(done, pipe - Date.now()));
+    }
     if (/data\/ch[89]\.js$/.test(p)) return r.fulfill({ contentType: TYPE[".js"], body: fs.readFileSync(f, "utf8").replace(/CH([89])_OPEN = false/, "CH$1_OPEN = true") });
     ok ? r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
   });
@@ -54,18 +61,24 @@ async function one(job) {
     if (job.scene) { s.mode = "scene"; s.sceneId = job.scene; s.era = SCENES[job.scene].era; s.x = job.x; s.y = job.y || 640; }
     localStorage.setItem(KEY, serialize(s));
   }, job);
-  await pg.goto("https://ev.test/index.html");
+  // clear＝結末まで見た印（灯台に灯がともる）／eve＝「前の日から」の控え（記録.json）
+  if (job.clear || job.eve) await pg.evaluate(([c, e]) => { if (c) localStorage.setItem("toki.clear.v1", JSON.stringify({ light: 0, waits: 128 })); if (e) localStorage.setItem("toki.eve.v1", e); }, [!!job.clear, job.eve ? fs.readFileSync(job.eve, "utf8") : ""]);
+  await pg.goto("https://ev.test/index.html", { waitUntil: job.slow ? "domcontentloaded" : "load" });
   await pg.waitForFunction(() => document.getElementById("game"));
   await pg.waitForTimeout(job.load || 2600);
-  if (job.cpu > 1) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: job.cpu });
+  if (job.cpu > 1 && !IPHONE) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: job.cpu });
   const box = await pg.evaluate(() => { const r = document.getElementById("game").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const P = (x, y) => [box.x + (x * box.w) / 1280, box.y + (y * box.h) / 720];
   const tap = (x, y) => pg.touchscreen.tap(...P(x, y));
   const el = job.full ? null : { x: box.x, y: box.y, width: box.w, height: box.h };
   let n = 0;
+  if (job.dai) { // 題の画面だけを撮る
+    await pg.waitForTimeout(job.dai);
+    fs.writeFileSync(path.join(out, `${job.name}_dai.jpg`), await pg.screenshot({ type: "jpeg", quality: 90, ...(el ? { clip: el } : {}) }));
+  }
   await tap(640, 438); // つづきから
   await pg.waitForTimeout(700);
-  for (const [k, a, c] of job.do || [["wait", 900], ["shot", ""]]) {
+  for (const [k, a, c, d] of job.do || [["wait", 900], ["shot", ""]]) {
     if (k === "wait") await pg.waitForTimeout(a);
     else if (k === "tap") await tap(a, c);
     else if (k === "act") await tap(1186, 404);
@@ -110,7 +123,7 @@ async function one(job) {
         return `着かなかった（${T.view ? T.view.kind + " " + (T.view.text || T.view.id || "") : "出来事なし"} 場面${T.state.sceneId}）`;
       }, [a, c || 40]);
       if (at) { bad++; console.log(job.name, a, at); }
-      await pg.waitForTimeout(700);
+      await pg.waitForTimeout(d ?? 700);
     } else if (k === "run") await pg.evaluate((ev) => window.__toki.start(ev), a);
     else if (k === "fight") {
       const got = {};
@@ -147,6 +160,6 @@ async function one(job) {
 }
 // 3本ずつ並べて走らせる（PCに負担をかけすぎない）
 const rest = jobs.slice();
-await Promise.all([0, 1, 2].map(async () => { while (rest.length) await one(rest.shift()); }));
+await Promise.all(Array.from({ length: Math.max(3, Math.min(6, Math.floor(os.cpus().length / 3))) }).map(async () => { while (rest.length) await one(rest.shift()); }));
 console.log(jobs.length + "本", "エラー", bad);
 await b.close();

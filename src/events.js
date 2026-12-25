@@ -57,6 +57,7 @@ export const KNOWN = [
   "bgm",
   "beat", // 一拍を待って押す（beat.js）
   "roll", // 名前の流れ（roll.js）
+  "walk", // 話の中で、先頭の人が歩く（行き先の x、1秒に進む長さ）。待たずに次へ進む
   "keep", // 「前の日」の控えを取る
   "clear", // 結末まで見た印を残す
 ];
@@ -174,6 +175,10 @@ export function createRunner(s, opts = {}) {
           setFlag(s, "gave_" + c[1]);
           for (const id of s.party) if (s.heroes[id] && s.heroes[id].weapon === c[1]) equipBest(s);
           break;
+        case "walk":
+          if (typing) r.walk = { x: c[1], v: c[2] || 260 };
+          else s.x = c[1];
+          break;
         case "pic":
           r.pic = c[1] || null;
           if (r.pic && r.pic.startsWith("bk_")) ring("page"); // 絵本をめくる
@@ -223,6 +228,7 @@ export function createRunner(s, opts = {}) {
           visit(s, c[1]);
           break;
         case "goto": {
+          r.walk = null;
           const sc = SCENES[c[1]];
           if (sc) {
             s.mode = "scene";

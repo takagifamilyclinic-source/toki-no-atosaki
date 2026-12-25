@@ -1,6 +1,7 @@
 # Blender の中で動く。終章の場所を描く。
-#   blender -b --factory-startup -P place.py -- 出力先 名前(shimai|shimai_umi|nodo) 幅 高さ 回数
-import bpy, sys, math, os, time
+#   blender -b --factory-startup -P place.py -- 出力先 名前(shimai_suna|shimai_suna_umi|それに _z を付けた物|nodo) 幅 高さ 回数
+#   しまいの浜は、先に tools/shimai.py fuda、あとで tools/shimai.py kumu
+import bpy, sys, math, os, time, json
 import numpy as np
 from mathutils import Vector, noise as mn
 
@@ -9,13 +10,19 @@ OUT, NAME, W, H, SPP = a[0], a[1], int(a[2]), int(a[3]), int(a[4])
 LOG = open(os.path.join(OUT, "log_%s.txt" % NAME), "w", buffering=1)
 def say(*x): LOG.write(" ".join(str(v) for v in x) + "\n")
 t0 = time.time()
-UMI = NAME == "shimai_umi"
+ZED = NAME.endswith("_z")  # 奥行きの絵
+UMI = "_umi" in NAME
+URA = "_ura" in NAME  # 物のうしろ：札を見えなくして、影と映りだけ残す（奥行きのずれで、物の横に見える所）
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = "CYCLES"
 cy = sc.cycles
 cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True
+if sys.platform == "darwin":  # Mac は GPU（Metal）で描く
+    pf = bpy.context.preferences.addons["cycles"].preferences; pf.compute_device_type = "METAL"; pf.get_devices()
+    for q in pf.devices: q.use = q.type == "METAL"
+    if any(q.use for q in pf.devices): cy.device = "GPU"
 cy.max_bounces = 4; cy.diffuse_bounces = 2; cy.glossy_bounces = 3
 sc.render.threads_mode = "FIXED"; sc.render.threads = 3
 sc.render.resolution_x, sc.render.resolution_y = W, H
@@ -112,35 +119,51 @@ def join(parts):
 
 
 if NAME.startswith("shimai"):
+    # しまいの浜。砂・風紋・貝・影・水の映りをここで計算し、大きい物は tools/shimai.py の札（ゲームの絵を白くした切り抜き）を立てて砂に埋める
     sc.render.film_transparent = True
     F, CH = 1555.0, 3.25
     cam.lens = 35; cam.clip_end = 900
     co.location = (0, 0, CH); co.rotation_euler = (math.pi / 2, 0, 0)
     spot = lambda px, y: ((px - 800) * (F * CH / (y - 450)) / F, F * CH / (y - 450))
+    FUDA = json.load(open(os.path.join(OUT, "shimai.json")))
+    for c in FUDA: c["X"], c["Y"] = spot(c["x"], c["y"]); c["s"] = (c["y"] - 450) / CH  # s＝1単位が何点か
 
-    def fade(nt, p, col):
+    def fade_node(nt):
         # 遠いほど、闇に沈む
         cd = nt.nodes.new("ShaderNodeCameraData")
         mr = nt.nodes.new("ShaderNodeMapRange")
-        mr.inputs["From Min"].default_value = 24; mr.inputs["From Max"].default_value = 190
-        mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.16
+        mr.inputs["From Min"].default_value = 26; mr.inputs["From Max"].default_value = 210
+        mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.13
         nt.links.new(cd.outputs["View Distance"], mr.inputs["Value"])
+        return mr.outputs[0]
+
+    def mul(nt, a, b):
         mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1
         c = [i for i in mx.inputs if i.type == "RGBA"]
-        nt.links.new(col, c[0]); nt.links.new(mr.outputs[0], c[1])
-        out = next(o for o in mx.outputs if o.type == "RGBA")
-        nt.links.new(out, p.inputs["Base Color"])
+        nt.links.new(a, c[0]); nt.links.new(b, c[1])
+        return next(o for o in mx.outputs if o.type == "RGBA")
+
+    def wave(nt, scale, dist, dscale, turn, seed):
+        # 風紋。少し斜めに走らせ、むらで所どころ消す（まっすぐ横だと、水の波に見える）
+        wv = nt.nodes.new("ShaderNodeTexWave"); wv.bands_direction = "Y"; wv.inputs["Scale"].default_value = scale
+        wv.inputs["Distortion"].default_value = dist; wv.inputs["Detail"].default_value = 3; wv.inputs["Detail Scale"].default_value = dscale
+        c = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value = (0, 0, turn)
+        nt.links.new(c.outputs["Object"], mp.inputs["Vector"]); nt.links.new(mp.outputs[0], wv.inputs["Vector"])
+        n = tex(nt, 0.13 + 0.03 * seed, 3)
+        r = ramp(nt, n.outputs[0], [(0.42, (0.5, 0.5, 0.5)), (0.6, (1, 1, 1))])
+        m = nt.nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; nt.links.new(wv.outputs["Fac"], m.inputs[0]); nt.links.new(r.outputs[0], m.inputs[1]); return m
 
     def sand(nt, p):
-        n = tex(nt, 0.7, 10); r = ramp(nt, n.outputs[0], [(0.3, (0.5, 0.54, 0.62)), (0.7, (0.84, 0.86, 0.9))])
-        fade(nt, p, r.outputs[0]); p.inputs["Roughness"].default_value = 0.85
-        v = tex(nt, 7, 2, "ShaderNodeTexVoronoi"); b1 = bump(nt, p, v.outputs["Distance"], 0.5, 0.09)
-        n2 = tex(nt, 2.2, 8); bump(nt, p, n2.outputs[0], 0.45, 0.16, b1)
+        n = tex(nt, 0.32, 7); r = ramp(nt, n.outputs[0], [(0.32, (0.62, 0.64, 0.68)), (0.68, (0.86, 0.87, 0.89))])
+        nt.links.new(mul(nt, r.outputs[0], fade_node(nt)), p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.9
+        n0 = tex(nt, 0.5, 4); b0 = bump(nt, p, n0.outputs[0], 0.5, 0.34)  # ゆるい起伏
+        b1 = bump(nt, p, wave(nt, 0.21, 8, 1.3, 0.2, 1).outputs[0], 0.3, 0.17, b0)
+        b2 = bump(nt, p, wave(nt, 0.56, 13, 0.9, 0.33, 2).outputs[0], 0.32, 0.075, b1)
+        n2 = tex(nt, 16, 5); bump(nt, p, n2.outputs[0], 0.42, 0.035, b2)  # 砂の粒
 
     def plaster(nt, p):
-        n = tex(nt, 3, 8); r = ramp(nt, n.outputs[0], [(0.3, (0.6, 0.63, 0.7)), (0.65, (0.92, 0.93, 0.95))])
-        fade(nt, p, r.outputs[0]); p.inputs["Roughness"].default_value = 0.7
-        n2 = tex(nt, 9, 6); bump(nt, p, n2.outputs[0], 0.35, 0.05)
+        n = tex(nt, 3, 8); r = ramp(nt, n.outputs[0], [(0.3, (0.62, 0.65, 0.72)), (0.65, (0.92, 0.93, 0.95))])
+        nt.links.new(mul(nt, r.outputs[0], fade_node(nt)), p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.7
 
     SAND, PL = new_mat("sand", sand), new_mat("plaster", plaster)
 
@@ -148,78 +171,56 @@ if NAME.startswith("shimai"):
         h = 0.75 * mn.noise(Vector((x * 0.045, y * 0.028, 1.7))) + 0.22 * mn.noise(Vector((x * 0.16, y * 0.1, 4.2)))
         near = min(1, max(0, (y - 25.5) / 16)); far = min(1, max(0, (y - 60) / 120))
         z = h * near * (1 + 1.6 * far)
+        for c in FUDA:  # 根もとの吹きだまり
+            wx = max(0.5, c["w"] * c["k"] / c["s"] * 0.6); wy = max(0.5, wx * 0.55)
+            q = ((x - c["X"]) / wx) ** 2 + ((y - c["Y"] + 0.3 * wy) / wy) ** 2
+            if q < 9: z += c["mori"] / c["s"] * math.exp(-q)
         if UMI: z -= 0.03 * max(0, y - 13.2 - 1.2 * mn.noise(Vector((x * 0.09, 3.3, 0))) - 0.7 * mn.noise(Vector((x * 0.32, 8.1, 0))))
+        else:  # 右の奥は、海だった深い所へ落ちこむ
+            u = max(0.0, x - 10.4 - (y - 29) * 0.27 - 1.3 * mn.noise(Vector((y * 0.11, 2.2, 7)))) * min(1, max(0, (y - 19) / 9))
+            z -= min(900.0, 0.1 * u + 0.035 * u * u)
         return z
-    xs = np.linspace(-1, 1, 320); ys = np.concatenate([np.linspace(8, 60, 200), np.geomspace(60.5, 700, 110)])
-    V = []; 
-    for y in ys:
-        for x in xs: X = x * (y * 0.62 + 6); V.append((X, y, ground(X, y)))
+    xs = np.linspace(-1, 1, 420); ys = np.concatenate([np.linspace(8, 60, 260), np.geomspace(60.5, 700, 130)])
+    V = [(x * (y * 0.62 + 6), y, ground(x * (y * 0.62 + 6), y)) for y in ys for x in xs]
     n = len(xs); Fa = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(ys) - 1) for j in range(n - 1)]
     add("sand", V, Fa, SAND)
 
-    def put(px, y, parts, dz=0, rot=(0, 0, 0), scale=1, smooth=True):
-        X, Y = spot(px, y); z = ground(X, Y) + dz
-        return add("o", *join(parts), PL, smooth, (X, Y, z), rot, scale)
+    def card(c):
+        # 札を、カメラに向けて立てる。下の ume 点ぶんは砂の中
+        m = bpy.data.materials.new("card"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        o = nt.nodes.new("ShaderNodeOutputMaterial"); im = nt.nodes.new("ShaderNodeTexImage"); im.extension = "CLIP"
+        im.image = bpy.data.images.load(os.path.join(OUT, "fuda_%s.png" % c["n"]))
+        em = nt.nodes.new("ShaderNodeEmission"); tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mx = nt.nodes.new("ShaderNodeMixShader")
+        em.inputs["Strength"].default_value = (c.get("ya", 1) ** 2.2) * (0.62 if UMI else 1)
+        if ZED: em.inputs["Strength"].default_value = 1; nt.links.new(zed(nt), em.inputs["Color"])
+        else: nt.links.new(mul(nt, im.outputs["Color"], fade_node(nt)), em.inputs["Color"])
+        nt.links.new(im.outputs["Alpha"], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs["Surface"])
+        u = c["k"] / c["s"]; w, h, b = c["w"] * u / 2, c["h"] * u, c["ume"] * u
+        me = bpy.data.meshes.new("card"); me.from_pydata([(-w, 0, -b), (w, 0, -b), (w, 0, h - b), (-w, 0, h - b)], [], [(0, 1, 2, 3)]); me.update()
+        uv = me.uv_layers.new(name="uv")
+        for l, q in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))): l.uv = q
+        me.materials.append(m); ob = bpy.data.objects.new("card_" + c["n"], me); sc.collection.objects.link(ob)
+        ob.location = (c["X"], c["Y"], ground(c["X"], c["Y"])); ob.rotation_euler = (0, math.radians(c.get("kata", 0)), 0)
+        ob.visible_diffuse = False  # 札の白さで、砂を照らさない
+        if URA: ob.visible_camera = False
 
-    # 白い岩（はじまりの渚の岩の、減った株）
-    prof = []
-    vv, ff = lathe([(3.1 * math.sin(min(1, 0.02 + u * 1.7) * math.pi / 2) ** 0.8 * (0.78 + 0.3 * u ** 2), 3.6 * (1 - u ** 1.6) - 1.2 * u) for u in np.linspace(0, 1, 46)], 110)
-    vv = [np.array(q) * (1 + 0.16 * mn.noise(Vector(q) * 0.62) + 0.05 * mn.noise(Vector(q) * 2.1) + 0.018 * math.sin(q[2] * 11 + 2 * mn.noise(Vector(q) * 0.8))) for q in vv]
-    put(1455, 603, [(vv, ff)], -0.25, (0.07, -0.1, 0.5))
-    # 船の骨
-    ribs = []
-    for i in range(11):
-        u = i / 10; x = -7 + 14 * u; w = 3.3 * math.sin(math.pi * (0.1 + 0.8 * u)) + 0.4; hh = 3.6 + 1.6 * abs(u - 0.5) * 2
-        for sgn in (-1, 1):
-            if (i, sgn) in ((3, -1), (6, 1), (8, -1)): hh2 = hh * 0.42
-            else: hh2 = hh
-            pts = [(x, sgn * w * math.sin(min(1, t * 1.15) * math.pi / 2), hh2 * t ** 1.5) for t in np.linspace(0, 1, 9)]
-            ribs.append(tube(pts, [0.34 * (1 - 0.5 * t) for t in np.linspace(0, 1, 9)], 7, [1, 0, 0]))
-    ribs.append(tube([(x, 0, 0.05 + 0.028 * x * x) for x in np.linspace(-9.4, 9.2, 24)], 0.42, 8))
-    put(610, 552, ribs, -0.7, (0.2, 0.06, 0.66), 1.0)
-    # 倒れかけた窓の枠
-    b = [box(-1.35, 0, 1.6, 0.24, 0.22, 3.4), box(1.35, 0, 1.6, 0.24, 0.22, 3.4), box(0, 0, 3.25, 3.2, 0.24, 0.26), box(0, 0, 0.1, 3.2, 0.24, 0.26), box(0, 0, 1.7, 0.13, 0.12, 3.1), box(0, 0, 1.75, 2.7, 0.12, 0.13)]
-    put(262, 596, b, -0.6, (-0.12, 0.13, 0.3), 1.12, False)
-    # 砂にうまった家の屋根
-    r1 = [(-6, -3, 0), (6, -3, 0), (6, 0, 2.7), (-6, 0, 2.7), (-6, 3, 0), (6, 3, 0)]
-    put(1040, 522, [(r1, [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2)]), box(3.6, -0.6, 3.0, 0.9, 0.9, 1.9)], -0.35, (0.06, 0.09, 0.3), 1.15, False)
-    # かたむいた灯台（ずっと向こう）
-    lh = lathe([(2.4, -2), (2.1, 6), (1.75, 13), (2.5, 13.1), (2.5, 13.6), (1.35, 13.7), (1.35, 15.8), (2.0, 15.9), (0.05, 18.2)], 28)
-    put(118, 487, [lh], -1, (0.05, 0.17, 0), 1.0)
-    # 帆柱
-    put(858, 503, [tube([(0, 0, -1), (0.1, 0, 5), (0.3, 0, 11.5)], [0.26, 0.2, 0.09], 8), tube([(-2.9, 0, 8.3), (0.2, 0, 8.5), (3.1, 0, 8.1)], 0.1, 6), tube([(-2.2, 0, 5.2), (0.1, 0, 5.3), (2.4, 0, 4.9)], 0.09, 6)], 0, (0.05, -0.2, 0.15))
-    # ゆりかご
-    cr = []
-    half = [(1.0 * math.cos(q), 0.62 * math.sin(q)) for q in np.linspace(math.pi, 2 * math.pi, 15)]
-    v = [(x, y, z + 0.75) for x in (-1.1, 1.1) for (y, z) in half] + [(x, y * 0.92, z * 0.92 + 0.77) for x in (-1.1, 1.1) for (y, z) in half]
-    m = len(half); f = [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)] + [(2 * m + i, 3 * m + i, 3 * m + i + 1, 2 * m + i + 1) for i in range(m - 1)] + [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))]
-    cr.append((v, f))
-    for x in (-0.8, 0.8): cr.append(tube([(x, 1.15 * math.sin(q), 0.72 - 0.85 * math.cos(q)) for q in np.linspace(-0.95, 0.95, 13)], 0.07, 6))
-    hq = np.linspace(0, math.pi, 17); hx = np.linspace(-1.12, -0.18, 6)
-    for rr in (0.66, 0.6):
-        cr.append(([(x, rr * math.cos(q) * (1 + 0.05 * (i == 5)), 0.74 + rr * 1.12 * math.sin(q) * (1 + 0.05 * (i == 5))) for i, x in enumerate(hx) for q in hq], [(i * 17 + j, i * 17 + j + 1, (i + 1) * 17 + j + 1, (i + 1) * 17 + j) for i in range(5) for j in range(16)]))
-    cr.append(([(-1.12, 0.66 * math.cos(q), 0.74 + 0.74 * math.sin(q)) for q in hq], [tuple(range(17))]))
-    put(915, 612, cr, -0.1, (0.16, -0.1, 0.62), 1.05)
-    # 椀・草履・冠・櫂
-    put(752, 626, [lathe([(0.0, 0.02), (0.22, 0.0), (0.24, 0.1), (0.42, 0.16), (0.62, 0.4), (0.7, 0.66), (0.65, 0.66), (0.56, 0.42), (0.36, 0.22), (0.0, 0.18)], 40)], -0.12, (0.32, -0.2, 0), 0.85)
-    for k, dx in enumerate((-16, 16)):
-        so = [(0.24 * math.cos(q) * (1 + 0.16 * math.sin(q)), 0.56 * math.sin(q), z) for z in (0, 0.09) for q in np.linspace(0, 2 * math.pi, 25)[:-1]]
-        ff = [tuple(range(23, -1, -1)), tuple(range(24, 48))] + [(i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i) for i in range(24)]
-        put(545 + dx, 634, [(so, ff), tube([(-0.2, -0.05, 0.08), (-0.1, 0.16, 0.2), (0, 0.32, 0.1)], 0.035, 6), tube([(0.2, -0.05, 0.08), (0.1, 0.16, 0.2), (0, 0.32, 0.1)], 0.035, 6)], 0.0, (0, 0, 0.12), 0.9)
-    cz = []
-    for i in range(48):
-        q = 2 * math.pi * i / 48; cz.append((0.62 * math.cos(q), 0.62 * math.sin(q), 0)); cz.append((0.7 * math.cos(q), 0.7 * math.sin(q), 0.42 + (0.4 if i % 6 == 0 else 0.06 if i % 6 == 3 else 0.2)))
-    put(1165, 628, [(cz, [(2 * i, 2 * ((i + 1) % 48), 2 * ((i + 1) % 48) + 1, 2 * i + 1) for i in range(48)]), tube([(0.63 * math.cos(q), 0.63 * math.sin(q), 0.05) for q in np.linspace(0, 2 * math.pi, 40)], 0.055, 6)], -0.1, (0.3, 0.22, 0), 0.9, False)
-    put(1072, 606, [tube([(0, 0, -0.8), (0, 0, 3.4)], 0.1, 8), box(0, 0, 4.1, 0.6, 0.1, 1.6)], 0, (0.1, -0.42, 0.2), 0.95)
-    # 貝
+    def zed(nt):
+        # 奥行き（地面で数えると、絵の下はしが1、水平線が0）
+        cd = nt.nodes.new("ShaderNodeCameraData"); d = nt.nodes.new("ShaderNodeMath"); d.operation = "DIVIDE"; d.use_clamp = True
+        d.inputs[0].default_value = F * CH / 450; nt.links.new(cd.outputs["View Z Depth"], d.inputs[1]); return d.outputs[0]
+    for c in FUDA: card(c)
+    # 貝。波打ちぎわだった線に多く、ほかはまばらに
     sh = lathe([(0.0, 0.16), (0.08, 0.15), (0.2, 0.06), (0.24, 0.0)], 14)
     me0 = add("shell", *sh, PL); me0.hide_render = True
-    for i in range(900):
-        y = 8 + 46 * rng.uniform() ** 0.8; x = rng.uniform(-1, 1) * (y * 0.55)
-        o = bpy.data.objects.new("s", me0.data); s = rng.uniform(0.25, 0.8); o.scale = (s, s * rng.uniform(0.7, 1), s)
-        o.location = (x, y, ground(x, y) - 0.015); o.rotation_euler = (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(0, 6)); sc.collection.objects.link(o)
-    light("SUN", (-26, 4, 17), (0.8, 0.88, 1.0), 3.3 if not UMI else 2.1, aim=(0, 24, 0), angle=0.16)
-    back = light("SUN", (30, 80, 9), (0.55, 0.7, 1.0), 0.55, aim=(0, 20, 0), angle=0.3)
+    for i in range(430):
+        if i < 170: x = rng.uniform(-13, 13); y = 14.9 + 1.7 * mn.noise(Vector((x * 0.17, 5.5, 0))) + rng.normal(0, 0.26)
+        elif i < 270: x = rng.uniform(-22, 13); y = 24.6 + 3.2 * mn.noise(Vector((x * 0.11, 9.5, 0))) + rng.normal(0, 0.4)
+        else: y = 8 + 40 * rng.uniform() ** 0.8; x = rng.uniform(-1, 1) * (y * 0.55)
+        if min((abs(x - c["X"]) / (c["w"] * c["k"] / c["s"] * 0.5) + abs(y - c["Y"]) * 0.7) for c in FUDA) < 1: continue
+        o = bpy.data.objects.new("s", me0.data); s = rng.uniform(0.2, 0.5) * (1 if rng.uniform() < 0.86 else 1.5); o.scale = (s, s * rng.uniform(0.7, 1), s)
+        o.location = (x, y, ground(x, y) - 0.02); o.rotation_euler = (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(0, 6)); sc.collection.objects.link(o)
+    light("SUN", (-30, 6, 16), (0.9, 0.94, 1.0), 5.6 if not UMI else 2.4, aim=(0, 24, 0), angle=0.05)
+    back = light("SUN", (30, 80, 9), (0.55, 0.7, 1.0), 0.45, aim=(0, 20, 0), angle=0.3)
     back.visible_glossy = False  # 水に白く焼きつかないように
     bg.inputs[0].default_value = (0.045, 0.07, 0.135, 1) if not UMI else (0.035, 0.07, 0.17, 1); bg.inputs[1].default_value = 0.6 if not UMI else 0.8
     if UMI:
@@ -231,6 +232,13 @@ if NAME.startswith("shimai"):
             bump(nt, p, n1.outputs[0], 0.55, 0.4)
         WT = new_mat("water", water)
         add("water", [(-900, 6, 0.0), (900, 6, 0.0), (900, 1500, 0.0), (-900, 1500, 0.0)], [(0, 1, 2, 3)], WT, False, (0, 0, -0.03))
+    if ZED:  # 奥行きだけを、明るさで書き出す
+        for m in bpy.data.materials:
+            if m.name.startswith("card"): continue
+            nt = m.node_tree; nt.nodes.clear(); o = nt.nodes.new("ShaderNodeOutputMaterial"); em = nt.nodes.new("ShaderNodeEmission")
+            nt.links.new(zed(nt), em.inputs["Color"]); nt.links.new(em.outputs[0], o.inputs["Surface"])
+        cy.samples = 1; cy.use_denoising = False; cy.use_adaptive_sampling = False; cy.pixel_filter_type = "BOX"
+        sc.view_settings.view_transform = "Raw"; sc.render.image_settings.color_depth = "16"
 else:
     # のどの奥：暗い筒の内がわに、飲まれた町。まんなかに、糸の根が食いこむ所
     cam.lens = 24; cam.clip_end = 200

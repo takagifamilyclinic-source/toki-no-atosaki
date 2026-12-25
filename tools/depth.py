@@ -14,6 +14,7 @@ ker = lambda w, h: cv2.getStructuringElement(cv2.MORPH_RECT, (w, h))
 session = None
 if os.name == "nt":  # 長くかかるので、ほかの作業のじゃまをしない低い優先度で
     import ctypes; ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+else: os.nice(10)
 # 推定が苦手な所の手直し。[多角形（高さ900の絵の座標）, 奥行き]。奥行きの書き方は3つ
 #   0〜1 の数＝その値の1枚の板にする（斜めに開いた扉など）／(x, y)＝その点と同じ奥行きにする（塔を船とひと続きに）
 #   ["row", 下限]＝下限より手前の物を、高さごとに同じ奥行きへそろえる（枝・綱・柱が入り組んだ所）
@@ -25,7 +26,7 @@ FIX["shrine_dusk"] = [([(640, 100), (1600, 100), (1600, 730), (640, 730)], ["row
 FIX["hinowa"] = [([(860, 625), (1600, 625), (1600, 885), (860, 885)], ["row", .2]), ([(991, 535), (1600, 535), (1600, 745), (991, 745)], (1200, 650))]
 FIX["shiro_now"] = [([(1226, 398), (1600, 398), (1600, 640), (1354, 640), (1294, 694), (1280, 694), (1280, 650), (1226, 640)], (1400, 500))]
 # ずれの控えめ度（1＝ふつう）。帆柱や枝など、細い物が密な絵は粗が見えやすいので弱くする
-GAIN = {"toki_sail": .3, "mio_sail": .5, "dock_sail": .5, "shrine_dusk": .65, "hinowa": .55, "kare_kodai": .8, "uro_now": .7, "uro_oya": .7, "uro_oya_ato": .7, "tou_now": .8, "tou_oya": .8}
+GAIN = {"shimai_umi": .3, "toki_sail": .3, "mio_sail": .5, "dock_sail": .5, "shrine_dusk": .65, "hinowa": .55, "kare_kodai": .8, "uro_now": .7, "uro_oya": .7, "uro_oya_ato": .7, "tou_now": .8, "tou_oya": .8}
 
 def fix(name, d):
     h = d.shape[0]
@@ -74,6 +75,8 @@ def make(name):
     wide = (cv2.dilate(hole, ker(2 * r + 1, 1)) & deep) | hole
     H = 450; W = int(im.shape[1] * H / im.shape[0]); m = cv2.resize(wide, (W, H), interpolation=cv2.INTER_NEAREST)
     fill = ume(cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), m, cv2.resize(d, (W, H), interpolation=cv2.INTER_NEAREST), cv2.resize(back, (W, H), interpolation=cv2.INTER_AREA))
+    if os.path.exists(f"art-raw/depth/{name}_ura.npy"):  # うしろを計算で描いてある絵（tools/shimai.py）は、それを使う
+        back = np.minimum(np.load(f"art-raw/depth/{name}_ura.npy"), d); fill = cv2.resize(cv2.imdecode(np.fromfile(f"art-raw/depth/{name}_ura.png", np.uint8), 1), (W, H), interpolation=cv2.INTER_AREA)
     g = np.median(d[int(h * .767):int(h * .8)]); k = GAIN.get(name, 1)
     d, back = g + (d - g) * k, g + (back - g) * k
     two = (np.vstack([d, back]) * 255).round().clip(0, 255).astype(np.uint8)  # 上半分＝見えている面、下半分＝その後ろ

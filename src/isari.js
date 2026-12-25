@@ -116,7 +116,12 @@ export function drawIsari(ctx, st, hit = 0) {
   g.addColorStop(0, "rgba(4,6,14,0)");
   g.addColorStop(1, "rgba(4,6,14,0.92)");
   ctx.fillStyle = g;
-  ctx.fillRect(560, 430, W - 560, 130);
+  for (let i = 0; i < 14; i++) {
+    ctx.globalAlpha = (i + 1) / 15; // 左のはしは、砂へなじませる
+    ctx.fillRect(470 + i * 14, 430, 14, 130);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillRect(666, 430, W - 666, 130);
   thread(ctx, st, p);
   // 竿
   const r = { x: p.x + ROOT.x * BOX.w, y: p.y + ROOT.y * BOX.h };
@@ -269,7 +274,131 @@ export function drawFather(ctx, st) {
   ctx.save();
   ctx.translate(62, 470);
   ctx.rotate(-0.1 * st.pull + (st.pull > 0.6 ? Math.sin(st.t * 40) * 0.006 : 0));
-  drawArt(ctx, "npc_father", 0, 0, 158, st.flipFather);
+  drawArt(ctx, "npc_father_ito", 0, 0, 158, st.flipFather);
+  ctx.restore();
+}
+
+// ---- 戦いの前と後の、しまいの浜 ----
+const OKI = { x: 1326, y: 88, w: 482, h: 428, sea: 398 }; // 沖にいるイサリ。sea＝海面の高さ
+const mark = {}; // 旗が立ってからの時間を数える
+export const since = (flags, f, t) => {
+  if (!flags[f]) delete mark[f];
+  else if (mark[f] === undefined) mark[f] = t;
+  return flags[f] ? t - mark[f] : -1;
+};
+export function drawHama(ctx, cam, flags, t) {
+  ctx.save();
+  ctx.translate(-cam, 0);
+  if (!flags.x_nekiri) {
+    // 暗がりの灯。来た時から、ずっとある
+    const x = 1522 + Math.sin(t * 0.6) * 7;
+    const y = 318 + Math.sin(t * 0.83 + 1) * 4;
+    const k = 0.86 + 0.09 * Math.sin(t * 5.1) + 0.05 * Math.sin(t * 11.3);
+    ctx.globalCompositeOperation = "lighter";
+    for (const [r, a] of [[92, 0.3], [30, 0.6], [8, 1]]) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,${r < 10 ? 240 : 190},${r < 10 ? 206 : 110},${a * k})`);
+      g.addColorStop(1, "rgba(255,140,60,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // 父の手から、闇の奥へのびる糸
+    ctx.lineCap = "round";
+    const hum = Math.sin(t * 31) * 0.7 * Math.max(0, Math.sin(t * 0.7));
+    for (const [w, c] of [[5, "rgba(170,208,255,0.16)"], [1.8, "rgba(246,250,255,0.86)"]]) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(1346, 566);
+      ctx.quadraticCurveTo(1452, 552 + hum * 4, 1620, 452);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  // 海が戻ったあと：灯の消えたイサリが、口を開けたまま、沖にいる。目を閉じて、しずかに沈む
+  const im = ART.isa_7a;
+  want("isa_7a");
+  const s = since(flags, "x_shizumu", t);
+  const me = since(flags, "x_me", t);
+  const down = s < 0 ? 0 : Math.min(1, s / 6.5);
+  if (im && down < 1) {
+    const { x, y, w, h, sea } = OKI;
+    const dy = down * down * (3 - 2 * down) * (sea - y) + Math.sin(t * 0.7) * 3;
+    ctx.beginPath();
+    ctx.rect(x - 60, 0, 700, sea + Math.sin(t * 1.3) * 1.5);
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.94;
+    ctx.drawImage(im, x, y + dy, w, h);
+    // 食べた物は、もう口の中に無い（町の灯を消す）
+    const mx = x + 0.405 * w;
+    const my = y + dy + 0.53 * h;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.scale(0.62, 1.06);
+    const q = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.25 * w);
+    q.addColorStop(0, "rgba(9,12,26,0.97)");
+    q.addColorStop(0.62, "rgba(9,12,26,0.95)");
+    q.addColorStop(1, "rgba(9,12,26,0)");
+    ctx.fillStyle = q;
+    ctx.fillRect(-0.26 * w, -0.26 * w, 0.52 * w, 0.52 * w);
+    ctx.restore();
+    if (me >= 0) {
+      ctx.globalAlpha = Math.min(1, me / 0.7);
+      ctx.fillStyle = "#1a2238";
+      ctx.beginPath();
+      ctx.ellipse(x + 0.446 * w, y + dy + 0.232 * h, 0.036 * w, 0.03 * h, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(120,146,196,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x + 0.446 * w, y + dy + 0.232 * h, 0.034 * w, 0.018 * h, 0.05, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // 水ぎわの波と、映り
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 7; i++) {
+      const u = (t * 0.16 + i / 7) % 1;
+      ctx.strokeStyle = `rgba(150,190,240,${0.3 * (1 - u) * (1 - down * 0.4)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(x + w * 0.42, sea + 4 + u * 26, w * (0.3 + 0.3 * u), 2 + 9 * u, 0, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // 投げ入れた、握り飯
+  const n = since(flags, "x_nage", t);
+  if (n >= 0.3 && n < 1.8) {
+    const u = (n - 0.3) / 1.5;
+    const x = 1112 + (OKI.x + 0.3 * OKI.w - 1112) * u;
+    const y = 520 + (306 - 520) * u - 190 * Math.sin(Math.PI * u);
+    const k = 1.75 - 0.85 * u;
+    ctx.translate(x, y);
+    ctx.rotate(u * 6.6);
+    ctx.scale(k, k);
+    ctx.lineJoin = "round";
+    ctx.fillStyle = "#faf7ee";
+    ctx.strokeStyle = "#23263a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-3, -11);
+    ctx.quadraticCurveTo(0, -13, 3, -11);
+    ctx.lineTo(12, 5);
+    ctx.quadraticCurveTo(13, 10, 8, 10);
+    ctx.lineTo(-8, 10);
+    ctx.quadraticCurveTo(-13, 10, -12, 5);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = "rgba(150,164,200,0.5)";
+    ctx.fillRect(-9, 7, 18, 2);
+    ctx.fillStyle = "#27332d";
+    ctx.fillRect(-4, 4, 8, 6);
+  }
   ctx.restore();
 }
 

@@ -57,8 +57,10 @@ export const CH9B_SCENES = {
       M("kai4", 1050, "貝", "x_kai4", {
         when: { all: [{ not: "x_kai4" }, { not: "x_nekiri" }] },
       }),
-      P("father", 1330, "父", "x_chichi", { when: { not: "x_nekiri" } }),
-      P("father", 1250, "父", "x_nop", { when: "x_nekiri" }),
+      P("father_ito", 1330, "父", "x_chichi", {
+        when: { not: "x_nekiri" },
+      }),
+      P("father_te", 1250, "父", "x_nop", { when: "x_nekiri" }),
     ],
     exits: [],
     enter: [
@@ -123,7 +125,7 @@ export const CH9B_SCENES = {
       P("tsugumi", 820, "ツグミ", "x_nop", { when: "x_suwaru" }),
       P("hiwa", 1010, "ヒワ", "x_nop"),
       P("wakamono", 1110, "若者", "x_nop"),
-      P("father", 235, "父", "x_nop", { when: "x_suwaru" }),
+      P("father_te", 235, "父", "x_nop", { when: "x_suwaru" }),
     ],
     exits: [],
     enter: [{ when: { not: "x_asa" }, event: "x_asa" }],
@@ -143,7 +145,7 @@ export const CH9B_SCENES = {
     objs: [
       M("a_neru", 260, "寝床", "a_neru"),
       P("mother", 1040, "セリ", "a_haha_ie", { when: { not: "x_tadaima" } }),
-      P("father", 1235, "トウマ", "a_nerutoku", {
+      P("father_te", 1235, "トウマ", "a_nerutoku", {
         when: { not: "x_tadaima" },
       }),
       P("father", 520, "トウマ", "a_nerutoku", { when: "x_tsugi" }),
@@ -252,7 +254,9 @@ export const CH9B_SCENES = {
       P("nazunako", 760, "ナズナの子", "a_hiwa", { when: "x_tadaima" }),
       P("hakari", 930, "ハカリ", "a_hakari"),
       M("kane", 1060, "鐘", "a_kane"),
-      P("father", 1200, "父", "a_chichi", { when: { not: "x_tsugi" } }),
+      P("father_te", 1200, "父", "a_chichi", {
+        when: { not: "x_tsugi" },
+      }),
       P("ganji", 1290, "ガンジ", "x_nop", {
         when: { all: ["x_tadaima", { not: "a_wabi" }] },
       }),
@@ -647,13 +651,16 @@ const MODORI = T(`
 トウマ「腹が、減ってるだけだ。」
 ・ナギは、ふところから、握り飯を1つ出した。
 ナギ「いつも、1つ多いんだ。うちのは。」
+@flag x_nage
 ・開いた口へ、投げ入れた。
 ・ごとり、と、固い音がした。
 ハヤセ「……噛んだぞ、あいつ。」
 トウマ「固いだろ。」
 ・だれも、急がなかった。飲みこむまで、待った。
 ホムラ「きょうの、ごはんだ。……はじめて食べたんだよ、あれは。」
+@flag x_me
 ・大きな目が、1度、閉じた。
+@flag x_shizumu
 ・イサリは、しずかに、沈んでいった。波が、そのあとを、ならした。
 ツグミ「おなか、いっぱいかな。」
 ミギワ「足りなきゃ、また来るだろ。そしたら、また握ってもらいな。」
@@ -1257,10 +1264,12 @@ const EHON2 = T(`
 @goto ato_iwa 760
 ・帰りに、沖の沈塔へ寄った。サヨが、寄りたいと言った。
 ・水の下だった岩に、字が彫ってある。貝がらで引っかいたような、細い字だ。
+@pic x_iwa
 ・「サヨ　ふねは　みぎに　とりすぎ」。
 ・「さかなが　うまい　よく　ねてる」。
 ・「1かいしか　ほらないよ」。
 サヨ「……3行も、彫ってるじゃん。」
+@pic null
 ・サヨは、それきり、何も言わなかった。
 ・帰りの舵は、指1本ぶん、左だった。
 ;

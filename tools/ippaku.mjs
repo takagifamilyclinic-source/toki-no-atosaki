@@ -1,14 +1,12 @@
 // 一拍（石を割る・糸の根を斬る）の画面を、決めた瞬間だけ描かせて、1枚の表にして撮る
 // 使い方: node tools/ippaku.mjs <出力.jpg> '[["ishi","wait",500],["ishi","hit",140]…]' [列=2]   （[どちら, 段, その段に入ってからのミリ秒]）
-import { createRequire } from "node:module";
+import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/package.json"))("playwright");
 const root = path.resolve(import.meta.dirname, "..");
 const [out, jobs, cols = "2"] = process.argv.slice(2);
 const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
-const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
+const b = await hiraku();
 const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
 pg.on("pageerror", (e) => console.log("例外", e.message, (e.stack || "").split("\n")[1] || ""));
 pg.on("console", (m) => m.type() === "error" && console.log(m.text().slice(0, 300)));

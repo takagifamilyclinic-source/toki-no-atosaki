@@ -1,14 +1,12 @@
 // 画面を撮って確かめる（ブラウザの中で部品を直接動かす。サーバーは立てない）
 // 使い方: node tools/look.mjs <出力先> walk | battle:<組>:<戦いid>:<attack|tech|duo|trio>[:<ミリ秒,…>]
-import { createRequire } from "node:module";
+import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/package.json"))("playwright");
 const root = path.resolve(import.meta.dirname, "..");
 const [out, ...jobs] = process.argv.slice(2);
 const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html" };
-const b = await chromium.launch({ channel: "chrome" });
+const b = await hiraku();
 await Promise.all(jobs.map(async (job, n) => {
   const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
   pg.on("pageerror", (e) => console.log(job, "例外", e.message));

@@ -223,11 +223,24 @@ export const CH9_SCENES = {
       { when: "x_kie", name: "hillcellar_oya", tint: "yami", melt: 0.35 }, // 芯の火が消えた
       { name: "hillcellar_yu" },
     ],
-    cast: ["nagi", "ganji", "homura"],
+    // 糸が跳ねたら、走るのはナギだけ。ふたりは火のそばに残る
+    cast: [
+      { when: "x_haneru", ids: ["nagi"] },
+      { ids: ["nagi", "ganji", "homura"] },
+    ],
+    stand: [
+      {
+        when: "x_haneru",
+        at: [
+          ["ganji", 400, 1, 600],
+          ["homura", 340, 1, 600],
+        ],
+      },
+    ],
     stuck: IMA,
     objs: [
-      P("father", 330, "父", "x_nop", {
-        when: { all: ["tie_father", { not: "x_wari" }] },
+      P("father", 700, "父", "x_nop", {
+        when: { all: ["tie_father", { not: "x_tobi" }] },
       }),
     ],
     exits: [],
@@ -931,23 +944,35 @@ const ISHI2 = T(`
 ・石は、声を上げずに、2つに割れた。
 ガンジ「……いい石だった。」
 @bgm kage
+@flag x_haneru
 ・床の下で、留めを無くした糸が、跳ねた。白い端が、床を打って、港のほうへ走る。
+@walk 620 380
 ナギ「待て、そっちは——」
 ホムラ「浜に、掛かる！」
 ?tie_father
+@flag x_tobi
 ・父が、糸の端へ、飛びついた。
+@flag x_suberu
 ・両手に、ひと巻き。足が、床をすべっていく。
 @flag x_wari
+@walk 850 400
 ナギ「父さん！　離せ！」
 トウマ「段取りは、よかった。……端のことを、だれも考えてなかったな。おれもだ。」
 ナギ「離せって！」
 トウマ「離したら、浜に掛かる。」
 トウマ「番だ。」
+@flag x_kabe
+@walk 960 400
 ・壁の石が、水のようにへこんだ。父を向こうへ通して、もとの壁に戻った。
 :
+@flag x_tobi
 ・石に残っていた、大きい手の形が、動いた。
 @flag x_wari
+@flag x_suberu
+@walk 800 400
 ・床の埃に、かかとの跡が、2本。壁のほうへ、引きずられていく。
+@flag x_kabe
+@walk 960 400
 ・壁まで行って、そこで、消えた。
 ・糸は、港へは、走らなかった。
 ナギ「……父さん。」

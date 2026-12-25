@@ -1,13 +1,11 @@
 // 書き出した音の、くり返しのつなぎ目を本物のブラウザで確かめる。つなぎ目の前後 0.25 秒ずつが、同じ波形かどうか
 // 使い方: node tools/oto.mjs
-import { createRequire } from "node:module";
+import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/package.json"))("playwright");
 const root = path.resolve(import.meta.dirname, "..");
 const { BGM, AMB, SE } = await import("../src/data/sounds.js");
-const b = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+const b = await hiraku(["--autoplay-policy=no-user-gesture-required"]);
 const list = [...Object.entries(BGM).map(([n, v]) => ["bgm_" + n, v.loop, v.sec]), ...Object.entries(AMB).map(([n, v]) => ["amb_" + n, v.loop, 0]), ["se", null, 0]];
 const run = async (part) => {
   const pg = await (await b.newContext()).newPage();

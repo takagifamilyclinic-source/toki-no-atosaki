@@ -40,7 +40,7 @@ const ROUTE = {
   lhtop_yoru: YORU,
   kane_x: ["hiwa", "wakamono", "obaba", "hakari", "kane"],
   port_x: ["shop", "fisher", "granny", "kid", "misago", "uro", "mother", "hakari", "hiwa", "kane_onna_now", "atosaki_p"],
-  shimai: ["kai1", "kai2", "kai3", "kai4", "father"],
+  shimai: ["kai1", "kai2", "kai3", "kai4", "father_ito"],
   kuchi: ["father", "k_hashira", "mother"],
 };
 // opts：state 記録／pick 選択肢の選び方 (問い, 札の数)→番号／at 止まるたび (s, 場面, 直前の話)／say せりふごと／view 戦い・一拍など

@@ -215,40 +215,90 @@ export const HAVE = [
   "obj_ashita",
 ];
 
-export const ART = {};
+// ---- 絵を読む ----
+// 一度に頼むのは LANES 枚まで。画面でいま使おうとした絵は、列を飛ばしてすぐ読む（見えている物から届く）
+const LANES = 6;
+const LOADED = {};
+const line = new Set(); // 順番待ちの名（入れた順）
+const going = new Set(); // いま読んでいる名
+const hot = new Set(); // 画面が待っている名
+const lost = new Set(); // 何度読んでも来なかった名
+export const ART = new Proxy(LOADED, {
+  get(o, name) {
+    const im = o[name];
+    if (!im && line.has(name)) fetchArt(name, true);
+    return im;
+  },
+});
 
 export const fileOf = (name) =>
   name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at|isa|gt)_/.test(name) ? ".webp" : ".png");
-function fetchArt(name) {
+function fetchArt(name, now = false, n = 0) {
+  line.delete(name);
+  going.add(name);
   const im = new Image();
+  if (now) {
+    hot.add(name);
+    im.fetchPriority = "high";
+  }
+  const end = () => {
+    going.delete(name);
+    hot.delete(name);
+    next();
+  };
   im.onload = () => {
-    ART[name] = im;
+    LOADED[name] = im;
+    end();
+  };
+  im.onerror = () => {
+    // 電波が切れた時は、少し待ってもう一度（3回まで）
+    if (n < 3) return void setTimeout(() => fetchArt(name, now, n + 1), 1200 * (n + 1));
+    lost.add(name);
+    end();
   };
   im.src = "./assets/" + fileOf(name);
 }
-
-export function loadArt() {
-  if (typeof Image === "undefined") return;
-  HAVE.forEach(fetchArt);
+function next() {
+  for (const name of line) {
+    if (going.size >= LANES) return;
+    fetchArt(name);
+  }
 }
+function queue(names) {
+  if (typeof Image === "undefined") return;
+  for (const n of names) if (!LOADED[n] && !going.has(n) && !lost.has(n)) line.add(n);
+  next();
+}
+// すぐに読む
+export function want(name) {
+  if (typeof Image === "undefined" || LOADED[name] || going.has(name) || lost.has(name)) return;
+  fetchArt(name, true);
+}
+// もうすぐ届くはずの絵か。届くまでは、仮の形を出さずに待つ
+export const coming = (name) => !LOADED[name] && (line.has(name) || going.has(name));
+
+// 画面が、まだ絵を待っているか（待っているあいだは、先読みの曲を頼まない）
+export const artBusy = () => hot.size > 0;
+
+export const loadArt = () => queue(HAVE);
 
 // 終章の絵。題の画面では読まず、近づいた時（wantAll）か、初めて使う時（want）に読む
 const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka port_x shimai shimai_umi";
-const BUHIN = "fune oya sail past kodai taiko misago mi1 mi2 mi3 mi4 onna mi5a mi5b te0 te1 ude tsuchi nomi owa kaeri hoshi kumo hama_y hama_a suwaru todai hiru ji ji_h";
+const BUHIN = "fune oya sail past kodai taiko misago mi1 mi2 mi3 mi4 onna mi5a mi5b te0 te1 ude tsuchi nomi owa kaeri hoshi kumo hama_y hama_a suwaru todai hiru ji ji_h iwa";
 export const LATER = [
   ...YORU.split(" ").map((n) => "bg_" + n),
   "op_nodo",
   ...BUHIN.split(" ").map((n) => "gt_" + n),
+  "npc_father_ito",
+  "npc_father_te",
+  "npc_father_hiku",
+  "obj_kai",
+  "obj_kai2",
   ...Array.from({ length: 8 }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat(),
 ];
-const asked = new Set();
-export function want(name) {
-  if (typeof Image === "undefined" || ART[name] || asked.has(name)) return;
-  asked.add(name);
-  fetchArt(name);
-}
-export const wantAll = () => LATER.forEach(want);
+export const wantAll = () => queue(LATER);
 const LATE = new Set(LATER);
+const HAS_ART = new Set([...HAVE, ...LATER]);
 
 // 場面の背景。絵の左はしが場面の x=0。縦 900 の絵を、画面では 100 上へずらして描く
 // （絵の下3分の1が地面で、画面の y=500 から下に来る）。描けたら true
@@ -274,11 +324,15 @@ function depthOf(name) {
   }
   return d.n === 2 ? d : null;
 }
+// 場面の背景が、まだ届いていないか（近い場面の絵を借りる所は、その絵で見る）
+export const bgComing = (name) => coming(LOADED[name] ? name : BORROW[name] || name);
 // 次に使う背景を、先に読んでおく（奥行きの絵も）
 export function wantBg(name) {
   if (typeof Image === "undefined") return;
-  want(name);
-  depthOf(name.slice(3));
+  const real = HAS_ART.has(name) ? name : BORROW[name];
+  if (!real) return;
+  want(real);
+  depthOf(real.slice(3));
 }
 export function drawBg(ctx, name, cam, sceneW = 1280, t = 0) {
   flat();

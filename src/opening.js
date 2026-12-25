@@ -69,9 +69,13 @@ const HAS_MOVIE = ["title", "op_4"];
 const VIDEO = {};
 
 // 動画があるか、起動のときに一度だけ確かめる。無ければ何もしない
-export function loadMovies() {
+// 題の動画だけを先に。物語の頭の動画は、その場面の手前で読む
+const askedMovie = new Set();
+export function loadMovies(names = ["title"]) {
   if (typeof document === "undefined") return;
-  for (const name of HAS_MOVIE) {
+  for (const name of names) {
+    if (!HAS_MOVIE.includes(name) || askedMovie.has(name)) continue;
+    askedMovie.add(name);
     const v = document.createElement("video");
     v.muted = true;
     v.loop = true;
@@ -94,6 +98,7 @@ const rnd = (i) => {
 // 絵（か動画）を描き、絵の中の点を画面の点へ移す関数を返す
 function place(ctx, name, local, alpha) {
   const cut = CUTS[name] || CUTS.op_1;
+  if (name.startsWith("op_")) loadMovies(["op_4"]);
   const video = VIDEO[name];
   const src = video || ART[name];
   let z = 1;

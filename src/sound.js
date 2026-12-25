@@ -3,6 +3,7 @@
 // 効果音は assets/se.mp3 の1本にまとめてある。くり返す所や、何秒めに何があるかは data/sounds.js。
 // どの場面で何を鳴らすかは data/tunes.js。
 // iPhone・iPad は、画面に一度触れるまで音が出せない。最初に押されたときに unlock() を呼ぶ。
+import { artBusy } from "./art.js";
 import { BGM, AMB, SE } from "./data/sounds.js";
 
 const KEY = "toki-sound-off";
@@ -73,8 +74,9 @@ if (has && typeof document !== "undefined") {
   });
 }
 
+// 曲は大きいので、画面の絵より後でよい
 const grab = (name) =>
-  fetch("assets/" + name + ".mp3").then((r) => {
+  fetch("assets/" + name + ".mp3", name === "se" ? {} : { priority: "low" }).then((r) => {
     if (!r.ok) throw new Error(name + " " + r.status);
     return r.arrayBuffer();
   });
@@ -203,10 +205,18 @@ export function pinBgm(...names) {
   pins = names.filter((n) => BGM[n]).map((n) => "bgm_" + n);
   preload(...names);
 }
-// 次に要りそうな曲を、先に読んでおく
+// 次に要りそうな曲を、先に読んでおく。画面の絵がそろってから、1曲ずつ
+const later = new Map(); // 名 → 頼まれた時刻
 export function preload(...names) {
   if (off) return;
-  for (const n of names) if (BGM[n]) load("bgm_" + n);
+  for (const n of names) if (BGM[n] && !bufs["bgm_" + n] && !later.has(n)) later.set(n, Date.now());
+}
+function loadLater() {
+  if (!later.size || Object.keys(wait).length) return;
+  const [n, at] = later.entries().next().value;
+  if (artBusy() && Date.now() - at < 5000) return;
+  later.delete(n);
+  load("bgm_" + n);
 }
 
 // いま曲のどこを鳴らしているか（秒）
@@ -266,6 +276,7 @@ export function updateSound() {
     }
     return;
   }
+  loadLater();
   const t = now();
   if (duckT && t > duckT) {
     duckT = 0;

@@ -1,6 +1,7 @@
 import { ERAS, ERA_NAME } from "./state.js";
 import { canSwitch, WHY_TEXT } from "./era.js";
 import { W, H } from "./data/world.js";
+import { wrapText } from "./wrap.js";
 
 export const WATCH = { x: 1196, y: 76, r: 50 };
 const MENU = { x: 880, y: 150, w: 370, row: 78 };
@@ -33,31 +34,16 @@ export function hitMenu(px, py) {
   return null;
 }
 
-// 行の頭に置かない字。1字ならはみ出させ、入らなければ前の1字を連れて次の行へ下ろす
-const NO_HEAD = "。、」』）！？…";
+// 折り返しは、文ごとに1回だけ決めて覚えておく
+const FOLDED = new Map();
 function wrap(ctx, text, maxW) {
-  const lines = [];
-  let line = "";
-  for (const ch of text) {
-    if (ctx.measureText(line + ch).width > maxW && line) {
-      if (NO_HEAD.includes(ch)) {
-        if (ctx.measureText(line + ch).width <= maxW + 34) {
-          line += ch;
-          continue;
-        }
-        const cs = [...line];
-        if (cs.length > 1) {
-          const tail = cs.pop();
-          lines.push(cs.join(""));
-          line = tail + ch;
-          continue;
-        }
-      }
-      lines.push(line);
-      line = ch;
-    } else line += ch;
+  const key = ctx.font + maxW + text;
+  let lines = FOLDED.get(key);
+  if (!lines) {
+    lines = wrapText(text, (v) => ctx.measureText(v).width, maxW);
+    if (FOLDED.size > 60) FOLDED.clear();
+    FOLDED.set(key, lines);
   }
-  if (line) lines.push(line);
   return lines;
 }
 

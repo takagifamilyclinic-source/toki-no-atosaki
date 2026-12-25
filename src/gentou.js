@@ -1203,7 +1203,11 @@ function ehon(ctx, name, local, t) {
     const s = since(name, e.word, t);
     if (s < 0) return;
     const q = pen.at[n];
-    const goal = Math.max(0, s - (n ? 0.2 : 0.9)) * (n === 1 ? 1500 : 1050);
+    // 急いで送っても、描きかけのまま終わらない：次の文が出たら、残りを一気に描く
+    const past = EH[n + 1] ? since(name, EH[n + 1].word, t) : -1;
+    const goal =
+      Math.max(0, s - (n ? 0.2 : 0.9)) * (n === 1 ? 1500 : n === 3 ? 2400 : 1050) +
+      Math.max(0, past) * 14000;
     while (q.i < e.s.length && q.len < goal) {
       const o = e.s[q.i];
       if (!q.pts) q.pts = smooth(o.p, 3);
@@ -1361,6 +1365,48 @@ function ji(ctx, name, local, t) {
   }
 }
 
+// ---- 沖の岩に、貝がらで引っかいた字。読んだ行が、順に明るむ ----
+function iwa(ctx, name, local, t) {
+  const z = 1 + 0.012 * Math.min(12, local);
+  ctx.save();
+  ctx.translate(W / 2, 250);
+  ctx.scale(z, z);
+  ctx.translate(-W / 2, -250);
+  put(ctx, "gt_iwa", 0, 0);
+  ctx.restore();
+  // 読んでいる行に、日が当たる（まわりは、少し陰る）
+  const lit = ["ふねは", "さかなが", "1かいしか"].map((w) =>
+    after(name, w, t, 1.3),
+  );
+  const g = ctx.createLinearGradient(0, 40, 0, 500);
+  for (let i = 0; i <= 23; i++) {
+    const y = 40 + i * 20;
+    let k = 0;
+    lit.forEach((v, n) => {
+      const d = (y - (122 + n * 126)) / 74;
+      const old = lit[n + 1] || 0; // 次の行へ移ると、少し陰る
+      k = Math.max(k, v * (1 - 0.5 * old) * Math.exp(-d * d));
+    });
+    g.addColorStop(i / 23, `rgba(16,28,54,${0.44 * (1 - k)})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // 水の照り返し
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 8; i++) {
+    ctx.strokeStyle = `rgba(196,226,240,${0.045 + 0.03 * Math.sin(t * 0.7 + i)})`;
+    ctx.lineWidth = 8 + (i % 3) * 6;
+    ctx.beginPath();
+    for (let x = -20; x <= W + 20; x += 40) {
+      const y = 40 + i * 62 + Math.sin(x * 0.007 + t * 0.6 + i * 2.1) * 24 + Math.sin(x * 0.019 - t * 0.8 + i) * 8;
+      x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- 夜の丘と灯台（最後の一枚。名前の流れでも使う） ----
 export const LAMP = [973, 221];
 const HT = 316; // 水平線
@@ -1425,6 +1471,88 @@ export function todai(ctx, t, k = 1, art = "gt_todai") {
 
 // ---- 名の表 ----
 // group＝同じ組のあいだは、溶け替えをせずに続けて動かす
+// のどの奥。糸の根を断つと、糸は引っこみ、町の灯がほどけて舞い上がり、ぜんぶ潮になる
+function nodo(ctx, name, local, t) {
+  const kiru = since(name, "——いま", t);
+  const oto = since(name, "いっぺんに", t);
+  const shio = since(name, "潮になった", t);
+  drawNodo(ctx, t, {
+    cut: kiru >= 0,
+    up: after(name, "断った", t, 0.7),
+    dim: 0.42 * after(name, "いっぺんに", t, 2.2),
+  });
+  ctx.save();
+  if (oto >= 0) {
+    // 戻ってきた音が、輪になってひろがる
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const u = (oto * 0.42 + i / 6) % 1;
+      if (oto * 0.42 + i / 6 < 1) continue;
+      ctx.strokeStyle = `rgba(206,226,255,${0.34 * (1 - u) * Math.min(1, u * 5)})`;
+      ctx.beginPath();
+      ctx.ellipse(640, 340, 60 + 720 * u, 46 + 540 * u, 0, 0, PI2);
+      ctx.stroke();
+    }
+    // 町の灯が、1つずつ離れて、上がっていく
+    const blue = after(name, "潮になった", t, 1.4);
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 130; i++) {
+      const born = rnd(i) * 3.2;
+      const age = (oto - born) * (0.7 + 0.6 * rnd(i + 200));
+      if (age <= 0) continue;
+      const u = (age * 0.17) % 1;
+      const a0 = rnd(i + 400) * PI2;
+      const r0 = 110 + 500 * rnd(i + 600);
+      const a = a0 + u * 1.5 * (rnd(i + 800) - 0.3);
+      const r = r0 * (1 - 0.35 * u);
+      const x = 640 + Math.cos(a) * r * 1.15;
+      const y = 350 + Math.sin(a) * r * 0.72 - u * u * 560;
+      const k = Math.min(1, u * 9) * Math.min(1, (1 - u) * 3);
+      const c = mix([255, 204, 118], [178, 222, 255], blue);
+      const s = 3 + 3 * rnd(i + 900);
+      ctx.fillStyle = rgb(c, 0.9 * k);
+      ctx.fillRect(two(x), two(y), s, s);
+      ctx.fillStyle = rgb(c, 0.13 * k);
+      ctx.beginPath();
+      ctx.arc(x + s / 2, y + s / 2, 13, 0, PI2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  if (shio >= 0) {
+    // 潮。下から満ちて、のどを洗い流す
+    const y0 = 700 - 790 * ease(shio / 2.6);
+    const top = (x) => y0 + Math.sin(x * 0.011 + t * 2.6) * 13 + Math.sin(x * 0.027 - t * 3.4) * 6;
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + 620);
+    g.addColorStop(0, "rgba(132,190,236,0.95)");
+    g.addColorStop(0.12, "rgba(62,124,196,0.95)");
+    g.addColorStop(1, "rgba(14,38,88,0.98)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-10, H + 100);
+    for (let x = -10; x <= W + 20; x += 20) ctx.lineTo(x, top(x));
+    ctx.lineTo(W + 20, H + 100);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(236,248,255,0.9)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = -10; x <= W + 20; x += 20) x < 0 ? ctx.moveTo(x, top(x)) : ctx.lineTo(x, top(x));
+    ctx.stroke();
+    ctx.fillStyle = "rgba(226,244,255,0.75)";
+    for (let i = 0; i < 60; i++) {
+      const u = (t * (0.24 + 0.3 * rnd(i + 30)) + rnd(i)) % 1;
+      const x = rnd(i + 60) * W;
+      const y = top(x) + 10 + (1 - u) * 420 * rnd(i + 90);
+      ctx.fillRect(two(x + Math.sin(t * 2 + i) * 6), two(y), 2 + 2 * (i % 2), 2 + 2 * (i % 2));
+    }
+  }
+  if (kiru >= 0 && kiru < 1.1) {
+    ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - ease(kiru / 1.1))})`;
+    ctx.fillRect(-20, -20, W + 40, H + 140);
+  }
+  ctx.restore();
+}
+
 const G = (draw, group) => ({ draw, group: group || null });
 export const GENTOU = {
   x_nami: G(nami),
@@ -1443,9 +1571,10 @@ export const GENTOU = {
   x_umi_kaeri: G(kaeri),
   x_umi_asa: G(hitotsuki),
   x_owaranai: G(owaranai),
-  x_nodo: G((ctx, name, local, t) => drawNodo(ctx, t)),
+  x_nodo: G(nodo),
   x_ehon: G(ehon),
   x_ji: G(ji),
+  x_iwa: G(iwa),
   x_todai: G((ctx, name, local, t) => todai(ctx, t, ease(local / 2))),
 };
 for (let i = 1; i <= 9; i++) GENTOU["x_sora" + i] = G(sora, "sora");

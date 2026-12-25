@@ -1,14 +1,12 @@
 // スマホ横（844×390）で本物のページを開き、続きから→歩く→戦う→2人技まで指で操作して撮る。速さも測る
 // 使い方: node tools/phone.mjs <出力先> [cpuの遅さ=1] [walk|duo|fps|at:場面:x,x…]（at=その場面のその位置に立って撮る, duo=2人技を撮る, fps=撮らずに速さだけ）
-import { createRequire } from "node:module";
+import { hiraku, IPHONE } from "./hiraku.mjs";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-const { chromium } = createRequire(path.join(os.homedir(), "pw-webkit-check/package.json"))("playwright");
 const root = path.resolve(import.meta.dirname, "..");
 const [out, slow = "1", what = "walk"] = process.argv.slice(2);
 const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html", ".mp4": "video/mp4", ".txt": "text/plain" };
-const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
+const b = await hiraku();
 const cx = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const pg = await cx.newPage();
 let bad = 0;
@@ -44,7 +42,7 @@ await pg.evaluate(async (what) => {
 }, what);
 await pg.goto("https://ev.test/index.html");
 await pg.waitForTimeout(2500);
-if (+slow > 1) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: +slow });
+if (+slow > 1 && !IPHONE) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: +slow });
 const box = await pg.evaluate(() => { const r = document.getElementById("game").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
 const P = (x, y) => [box.x + (x * box.w) / 1280, box.y + (y * box.h) / 720];
 const tap = async (x, y) => pg.touchscreen.tap(...P(x, y));
