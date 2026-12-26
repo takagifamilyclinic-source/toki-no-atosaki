@@ -1579,7 +1579,7 @@ export const KOKORO_HITO = {
     { id: "ura_e", x: 1130, y: 540, h: 38, art: "mu_ura3", when: open(NANA) },
     { id: "ura_f", x: 1012, y: 546, h: 38, art: "mu_ura2", when: open(NANA) },
     { id: "ura_g", x: 1306, y: 702, h: 60, art: "mu_ura2", when: open(NANA) },
-    { id: "deshi", x: 1396, y: 612, h: 112, art: "mu_deshi_w1", when: open({ all: [DAIKU_IRU, "mk_sail"] }) },
+    { id: "deshi", x: 1396, y: 612, h: 112, when: open({ all: [DAIKU_IRU, "mk_sail"] }) },
   ],
 };
 

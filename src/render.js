@@ -90,17 +90,19 @@ import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 import { drawHama } from "./isari.js";
 
 export const NOMI_SEC = 1.05; // 石工の頭が、槌を打つ間
-const horu = (n, z, sec) => (t) => ((t + z) % sec < 0.18 ? `mu_${n}_w2` : `mu_${n}_w1`); // 座って、石にのみを入れている人
+// 槌を打っている人 [ずれ, 間]。音（main.js の uchiOto）も、この時刻に合わせる
+export const UCHI = { iwa2: [0.4, 1.27], senzo: [0.2, 1.16], mukashi6: [0.7, 1.33], deshi: [0.3, 0.86] };
+const horu = (n, [z, sec] = UCHI[n]) => (t) => ((t + z) % sec < 0.18 ? `mu_${n}_w2` : `mu_${n}_w1`); // 座って、石にのみを入れている人
 // 話の進みで、持ち物や形が変わる人と物（先に合った物を使う）
 const KAWARI = {
   guard: [[{ all: ["n_ban", { not: "n_end" }] }, "npc_guard_abura"]], // 火の番を引いて、油の壺を提げている
   ido: [["well", "obj_ido_futa"]], // 蓋をした。鈴は butai.js で
   ishigashira: [[undefined, (t) => (t % NOMI_SEC < 0.17 ? "mu_ishigashira_w2" : "mu_ishigashira_w1")]], // 座って、石にのみを当てている
-  iwa2: [[undefined, horu("iwa2", 0.4, 1.27)]], // 里の石工も
-  senzo: [[undefined, horu("senzo", 0.2, 1.16)]], // 150年前に、家の印を彫る人たち
-  mukashi6: [[undefined, horu("mukashi6", 0.7, 1.33)]],
-  mukashi7: [[undefined, horu("mukashi6", 0.1, 1.21)]],
-  deshi: [[undefined, horu("deshi", 0.3, 0.86)]], // 舟釘を打つ、舟大工の弟子
+  iwa2: [[undefined, horu("iwa2")]], // 里の石工も
+  senzo: [[undefined, horu("senzo")]], // 150年前に、家の印を彫る人たち
+  mukashi6: [[undefined, horu("mukashi6")]],
+  mukashi7: [[undefined, horu("mukashi6", [0.1, 1.21])]],
+  deshi: [[undefined, horu("deshi")]], // 舟釘を打つ、舟大工の弟子
 };
 const kawari = (o, flags, art, t) => {
   if (o.art) return o.art; // 場面の表で、姿を決めてある人

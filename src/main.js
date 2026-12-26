@@ -26,7 +26,7 @@ import {
   eraNameOf,
 } from "./scene.js";
 import { test } from "./cond.js";
-import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC } from "./render.js";
+import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC, UCHI } from "./render.js";
 import { toll, tollKo, tsunaHito } from "./kane.js";
 import { rinNaru, takeSnd } from "./butai.js";
 import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
@@ -240,6 +240,21 @@ function resetTrail() {
   target = null;
   pending = null;
   moving = false;
+}
+
+// ほかの、槌を打っている人の音。絵の槌が当たる所に合わせ、遠いほど小さく
+const uchiN = {};
+function uchiOto() {
+  if (s.mode !== "scene" || battle || yomi || menuOpen || bag) return;
+  for (const o of visibleHito(SCENES[s.sceneId], s.flags)) {
+    const u = UCHI[o.id];
+    if (!u || o.art) continue; // art のある時は、手を止めて立っている
+    const n = Math.floor((time + u[0]) / u[1]);
+    if (n === uchiN[o.id]) continue;
+    uchiN[o.id] = n;
+    const vol = (o.id === "deshi" ? 0.34 : 0.16) * Math.max(0, 1 - Math.abs(s.x - o.x) / 800);
+    if (vol > 0.015) sfx(o.id === "deshi" ? "kugi" : "nomi", { vol, rate: 0.9 + 0.16 * ((n * 0.618) % 1) });
+  }
 }
 
 // 石工の頭の、のみの音。絵の槌が当たる所に合わせ、遠いほど小さく
@@ -809,6 +824,7 @@ function update(dt) {
   wasBusy = runner.busy;
   for (const n of ugokiKatazuke(time, s.mode === "scene" ? s.sceneId : null, runner.busy)) Array.isArray(n) ? sfx(...n) : sfx(n);
   nomiOto();
+  uchiOto();
   if (runner.walk) {
     if (runner.busy) return stepWalk(dt);
     if (!target) target = { x: runner.walk.x, y: s.y }; // 話が先に終わったら、残りはふつうに歩く

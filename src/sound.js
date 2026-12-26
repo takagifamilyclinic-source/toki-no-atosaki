@@ -167,6 +167,19 @@ const TSUKURU = {
     }
     return a;
   },
+  // 舟の板に、釘を打つ「トン」。板の低い響きに、釘の頭の短い音がのる
+  kugi: (sr) => {
+    const a = new Float32Array(Math.floor(sr * 0.22));
+    let z = 0;
+    for (let i = 0; i < a.length; i++) {
+      const t = i / sr;
+      z += (Math.random() * 2 - 1 - z) * 0.3;
+      let v = z * 0.5 * Math.exp(-t / 0.005);
+      for (const [f, g, k] of [[214, 0.42, 0.03], [388, 0.26, 0.022], [735, 0.13, 0.013], [3120, 0.07, 0.018]]) v += Math.sin(2 * Math.PI * f * t) * g * Math.exp(-t / k);
+      a[i] = v * 0.7;
+    }
+    return a;
+  },
   // 吊り板を木槌で打つ「コーン」。厚い板の、低くて乾いた音
   ita: (sr) => {
     const a = new Float32Array(Math.floor(sr * 0.9));
