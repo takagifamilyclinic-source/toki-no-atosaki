@@ -59,7 +59,7 @@ const drip = (x, y1, y0 = 0, per = 3.4) => ({ k: "drip", x, y0, y1, per });
 const yura = (x, y, w, h, soko, col = "150,190,186") => ({ k: "yura", x, y, w, h, soko, col });
 const rays = (x, y, len, ang, n = 3) => ({ k: "rays", x, y, len, ang, n });
 // 煙突のけむり
-const smoke = (x, y, n = 6, h = 150, col = "226,226,232") => ({ k: "smoke", x, y, n, h, col });
+const smoke = (x, y, n = 6, h = 150, col = "226,226,232", a = 1) => ({ k: "smoke", x, y, n, h, col, a });
 // 灯台の灯が回ってくるたびに、ふっと明るむ所
 const sweep = (x, y, r, col, a = 0.5) => ({ k: "sweep", x, y, r, col, a });
 // 漂うもの。front は人より手前に描く
@@ -387,7 +387,7 @@ const AMB = {
   kane_x_asa: [
     glint(440, 1040, 350, 490, 14, { col: "255,250,222" }),
     glint(1330, 1600, 350, 490, 4, { col: "255,250,222" }),
-    smoke(366, 306),
+    smoke(366, 306, 16, 230, "92,96,120", 2.4), // 朝の明るい空では、暗い色のほうが見える
     birds(40, 220, 5),
     drift("leaf", { x0: 1330, x1: 1600, y0: 380, y1: 620, n: 7, col: "250,186,200", vx: 24, vy: 20, size: 3 }),
   ],
@@ -626,7 +626,7 @@ function drawSmoke(ctx, e, cam, t, idx) {
     const u = (t * 0.09 + i / n + rnd(idx, 1)) % 1;
     const r = 7 + u * 26;
     const x = x0 + u * u * 70 + Math.sin(u * 6 + i) * 7 * u;
-    ctx.globalAlpha = 0.34 * Math.min(1, u * 6) * (1 - u);
+    ctx.globalAlpha = Math.min(1, (e.a || 1) * (0.34 * Math.min(1, u * 6) * (1 - u)));
     ctx.drawImage(im, x - r, e.y - u * e.h - r, r * 2, r * 2);
   }
   ctx.globalAlpha = 1;

@@ -6,7 +6,7 @@ import { T } from "./daihon.js";
 import { TIE_FULL } from "./ch8.js";
 
 // 終章を開けるか。夜の絵と戦いがそろうまで閉じておく
-export const CH9_OPEN = false;
+export const CH9_OPEN = true;
 
 const BAND = [540, 680];
 const BAND2 = [560, 700];

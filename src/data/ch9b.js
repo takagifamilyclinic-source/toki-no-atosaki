@@ -268,7 +268,7 @@ export const CH9B_SCENES = {
       P("hiwa", 680, "ヒワ", "a_hiwa", { when: "x_tadaima" }),
       P("nazunako", 760, "ナズナの子", "a_hiwa", { when: "x_tadaima" }),
       // 朝を知らせる鐘は、ハカリが撞く（綱を引く姿は kane.js が描く）
-      P("hakari", 930, "ハカリ", "a_hakari", { when: "x_yonda0" }),
+      P("hakari", 984, "ハカリ", "a_hakari", { when: "x_yonda0" }),
       M("kane", 1060, "鐘", "a_kane"),
       P("father_te", 950, "父", "a_chichi", { when: { not: "x_yonda0" } }),
       P("father_te", 1200, "父", "a_chichi", {

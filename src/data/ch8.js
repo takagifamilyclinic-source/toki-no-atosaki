@@ -30,7 +30,7 @@ const BAND = [540, 680];
 const BAND2 = [560, 700];
 
 // 絵がそろうまで、入口を閉じておく
-export const CH8_OPEN = false;
+export const CH8_OPEN = true;
 
 // ---- 時の区切り ----
 const SAKI = { all: ["z_shizuka", { not: "z_kane" }] }; // ツグミは、先に鐘の浜へ走っていった

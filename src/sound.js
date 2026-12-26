@@ -228,7 +228,7 @@ export function sfx(name, opts = {}) {
     to.connect(out.se);
   }
   src.connect(to);
-  src.start(now() + 0.003 + Math.max(0, opts.delay || 0), at + shift, sec + 0.02);
+  src.start(now() + 0.003 + Math.max(0, opts.delay || 0), Math.max(0, at + shift), sec + 0.02);
   if (to !== out.se) src.onended = () => to.disconnect();
 }
 
@@ -274,8 +274,9 @@ function loadLater() {
 }
 
 // いま曲のどこを鳴らしているか（秒）
-function posOf(p, loop) {
-  let t = p.from + (now() - p.t0);
+// 鳴り始めは 0.02秒 先に頼んであるので、その前に入れかわると差がマイナスになる。マイナスの続きからは鳴らせない
+export function posOf(p, loop, at = now()) {
+  let t = p.from + Math.max(0, at - p.t0);
   if (loop && t > loop[1]) t = loop[0] + ((t - loop[0]) % (loop[1] - loop[0]));
   return t;
 }
