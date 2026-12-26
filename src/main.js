@@ -172,6 +172,7 @@ let shop = null; // 店を開いているあいだ
 let sea = null; // 内海の図を開いているあいだ
 let beat = null; // 一拍を待って押す所
 let roll = null; // 名前の流れ
+let nami = null; // 戦いに入るとき、波が画面を横切って替わる {t, dur}
 let melt = null; // 場面が替わるときの、短い溶け替え {t, dur}
 let seen = null; // 前のコマに映していた場面
 let seaStill = null; // 会話の後ろに出す、動かない海の図
@@ -362,6 +363,7 @@ function begin(how) {
   beat = null;
   roll = null;
   melt = null;
+  nami = null;
   seen = null;
   endMovie();
   bag = null;
@@ -706,6 +708,7 @@ function update(dt) {
   if (yomi) return void yomi.update(dt); // 開いているあいだは、話も戦いも待つ
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   if (melt && (melt.t += dt) >= melt.dur) melt = null;
+  if (nami && (nami.t += dt) >= nami.dur) nami = null;
   const gap = runner.view && runner.view.kind === "ma" ? runner.view : null; // 間のあいだは、窓が無いので下げる
   const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : talkUp(SCENES[s.sceneId])) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
@@ -727,11 +730,17 @@ function update(dt) {
     if (!battle) {
       battle = createSession(s, runner.view.id, !!fighting || LEAVE_OK.has(runner.view.id));
       sfx("encounter");
+      hikae();
+      nami = { t: 0, dur: 0.7 };
+      melt = null;
     }
-    battle.update(dt * 1000);
+    if (!nami || nami.t > 0.5) battle.update(dt * 1000); // 波が過ぎるまで、だれも動かない
     if (battle.done === "win" || battle.done === "leave") {
       leftFight = battle.done === "leave";
       battle = null;
+      nami = null;
+      hikae();
+      melt = { t: 0, dur: 0.5 };
       // 調べて始まる強い相手から引き返したときは、出来事ごとやめる（倒したことにしない）
       if (leftFight && !fighting) {
         leftFight = false;
@@ -995,6 +1004,50 @@ function watchScene() {
   }
   melt = { t: 0, dur: (old.sc === sc && alt && alt.melt) || 0.45 };
 }
+// いま見えている画面を、控えの紙に写す
+function hikae() {
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.globalAlpha = 1;
+  sctx.drawImage(canvas, 0, 0);
+}
+// 波の先が左から右へ走り、通ったあとが戦いの場になる
+function drawNami() {
+  if (!nami) return;
+  const k = nami.t / nami.dur;
+  const e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+  const x0 = -190 + e * (W + 330);
+  const saki = [];
+  for (let y = -20; y <= H + 20; y += 20) saki.push([x0 + (H - y) * 0.13 + Math.sin(y / 74 + nami.t * 9) * 22 + Math.sin(y / 31 - nami.t * 13) * 7, y]);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(W + 400, -20);
+  for (const [x, y] of saki) ctx.lineTo(x, y);
+  ctx.lineTo(W + 400, H + 20);
+  ctx.closePath();
+  ctx.clip();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(snap, 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.lineJoin = "round";
+  for (const [haba, zure, iro] of [[120, -70, "rgba(70,140,175,0.30)"], [64, -38, "rgba(143,211,238,0.42)"], [22, -8, "rgba(233,248,255,0.75)"], [6, 0, "#ffffff"]]) {
+    ctx.strokeStyle = iro;
+    ctx.lineWidth = haba;
+    ctx.beginPath();
+    for (const [x, y] of saki) ctx.lineTo(x + zure, y);
+    ctx.stroke();
+  }
+  // しぶき
+  ctx.fillStyle = "rgba(240,250,255,0.85)";
+  for (let i = 0; i < 26; i++) {
+    const [x, y] = saki[(i * 7) % saki.length];
+    const u = (i * 0.37 + nami.t * 2.2) % 1;
+    ctx.beginPath();
+    ctx.arc(x + 10 + u * (50 + (i % 5) * 16), y + ((i % 7) - 3) * 9 + u * u * 40, (1 - u) * (3 + (i % 3) * 2), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 function drawMelt() {
   if (!melt) return;
   const k = melt.t / melt.dur;
@@ -1110,6 +1163,7 @@ function draw() {
     drawYomiBtn(ctx, YOMI_BTN);
   }
   if (battle) battle.draw(ctx, time);
+  drawNami();
   // まんなかでの会話のあいだは、海の図を後ろに出したままにする
   if (sea) sea.draw(ctx, time);
   else if (s.seaAt && runner.busy) {

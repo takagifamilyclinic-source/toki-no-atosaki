@@ -6,6 +6,7 @@
 // 仕事 = [{name, scene, x, y?, flags:["z_asa"…], team?, party?, lv?, items?, cpu?, do:[[手, 引数…]…]}]
 //   手: ["wait",ミリ秒] ["tap",x,y]（1280×720 の座標） ["talk",回数]（せりふを送る） ["walk",dx]（右左へ歩く。dx は歩く長さ）
 //       ["fight",秒,"link"など]（戦いを自動で進める。れんけい・わざ・たたかうの順に選ぶ。鳴った音の名を出す）
+//       ["kiku"]→["fight",秒,"link"]→["kiita"]（合体技の音が、始まりから何ミリ秒で鳴ったか）
 //       ["ev","出来事の名"]（歩かずに、その出来事を始める）
 //       ["till","文の一部"か"@battle""@beat""@choice""@roll""@end",上限秒,着いてから待つミリ秒（書かなければ700）]（そこまで、せりふを送る。戦いは勝ったことに、選択肢は上を、一拍はちょうどに）
 //       ["zenbu",上限秒,行ごとに待つミリ秒]（話し手のいない地の文を、1行ずつ全部撮りながら進む）
@@ -151,18 +152,21 @@ async function one(job) {
         } else await pg.waitForTimeout(v === null ? 120 : 30);
       }
     } else if (k === "run") await pg.evaluate((ev) => window.__toki.start(ev), a);
+    else if (k === "kiku") await pg.evaluate(() => { window.__toki.heard(); window.__kiku = []; const f = () => { for (const n of window.__toki.heard()) { (window.__heard ||= []).push(n); window.__kiku.push([n, Math.round(performance.now())]); } setTimeout(f, 3); }; f(); });
+    else if (k === "kiita") console.log(job.name, "鳴った時刻", await pg.evaluate(() => { const L = window.__kiku, i = L.findIndex((v) => v[0] === "link"); return i < 0 ? "合体技なし" : L.slice(i).filter((v) => v[1] - L[i][1] < 2600).map((v) => v[0] + " " + (v[1] - L[i][1])).join(" / "); }));
     else if (k === "fight") {
       const got = {};
       for (const t0 = Date.now(); Date.now() - t0 < a * 1000; ) {
         const q = await pg.evaluate((want) => {
           const T = window.__toki, B = T.battle;
-          for (const n of T.heard ? T.heard() : []) (window.__heard ||= []).push(n);
+          if (!window.__kiku) for (const n of T.heard ? T.heard() : []) (window.__heard ||= []).push(n);
           if (!B) return null;
           if (B.report || B.battle.result) return { x: 900, y: 350, w: 1, h: 1, end: B.battle.result };
           if (B.pick) { const j = B.battle.foes.findIndex((f) => f.hp > 0); const p = B.pick.side === "foe" ? B.foePos(j) : B.heroPos(0); return { x: p.x, y: p.y - 55, w: 1, h: 1 }; }
           const L = B.buttons().filter((b) => !b.off);
           if (!L.length) return { none: true };
           const root = B.page === "root";
+          if (root && want === "link" && !L.some((b) => b.go === "link")) { const w = L.find((b) => b.cmd && b.cmd.type === "wait"); return w ? { x: w.x + 20, y: w.y + w.h / 2, w: 1, h: 1 } : { none: true }; } // 2人そろうまで待つ
           const pick = root ? L.find((b) => b.go === (want || (Math.random() < 0.6 ? "tech" : "")) ) || L.find((b) => b.go === "link") || L.find((b) => b.needsFoe) || L[0] : L[Math.floor(Math.random() * Math.max(1, L.length))];
           return { x: pick.x + 20, y: pick.y + pick.h / 2, w: 1, h: 1 };
         }, c);

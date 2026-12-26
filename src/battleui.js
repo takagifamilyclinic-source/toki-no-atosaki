@@ -531,8 +531,14 @@ export function createSession(s, battleId, canLeave = false) {
           spawn("motif", x, y, { id: r.id, dur: 760, gy: y + (own ? 74 : 66), from: heroPos(i) });
           for (const j of st.foes) flash["foe" + j] = 130;
           if (!own) shake = 150;
-          sfx(own ? (r.id === "tsugumi" ? "bell" : "buff") : HIT_SE[r.id] || "slash", { vol: 0.8 });
         }
+      // 音は、当たる瞬間に山が来るように、少し早く鳴らす
+      for (const r of st.runs || []) {
+        const own = !st.foes.length;
+        const name = own ? (r.id === "tsugumi" ? "bell" : "buff") : HIT_SE[r.id] || "slash";
+        const at = r.hit - (LEAD[name] || 0) * 1000;
+        if (was < at && st.t >= at) sfx(name, { vol: 0.8 });
+      }
       if (was < st.at && st.t >= st.at) strike();
       if (st.t >= st.dur) stage = null;
       if (st.t < st.at) return; // 打つまでは、勝ち負けの知らせも待つ
