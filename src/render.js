@@ -3,7 +3,8 @@ import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits, labelOf } from "./scene.js";
 import { drawChika } from "./miseba.js";
-import { drawKane, drawHamabe, hamaPeople, hamaOnly } from "./kane.js";
+import { drawKane, drawHamabe, hamaPeople, hamaOnly, tsunaPerson } from "./kane.js";
+import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
 import { drawArt, drawBg, setShade, ART, coming, bgComing } from "./art.js";
 import { shiftAt } from "./relief.js";
 import { drawAmbient } from "./ambient.js";
@@ -622,6 +623,8 @@ const LIGHT = {
   home_yoru: { base: "120,118,160", at: [[600, 880, 330, 0.88]] },
   lhtop_yoru: { base: "120,126,156", at: [[880, 1080, 340, 0.88]] },
   kane_x_yoru: { base: "120,130,188", at: [] },
+  wakare: { base: "244,212,196", at: [] }, // 夕日を背にした浜
+  wakare_yoru: { base: "124,134,190", at: [] },
   yami: { base: "92,100,150", at: [] }, // 火の消えた地下
   shimai: { base: "208,218,242", at: [] },
   shimai_umi: { base: "158,174,220", at: [] },
@@ -667,6 +670,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   if (painted) drawKane(ctx, cam, bgName, t);
   if (painted && hamaOnly(scene) && !bare) drawHamabe(ctx, cam, s.flags, t);
   if (painted && scene.id === "shimai" && !bare) drawHama(ctx, cam, s.flags, t);
+  if (painted && isWakare(scene)) drawWakare(ctx, cam, s.flags, t, scene.width);
   if (painted && scene.id === "cellar_x" && !bare) drawChika(ctx, cam, s.flags, t);
   const tint = painted && alt && TINTS[alt.tint];
   if (tint) wash(ctx, tint, t);
@@ -720,10 +724,13 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   }
   const drawables = [];
   // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
-  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : painted && isFune(o) && inFront(scene) ? 900 : 556, o }); // 物（船など）は、人の後ろに
+  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : painted && isFune(o) ? (inFront(scene) ? 900 : isWakare(scene) ? 300 : 556) : 556, o }); // 物（船など）は、人の後ろに
   for (const a of actors) drawables.push({ y: a.y, a });
   for (const r of roamers) drawables.push({ y: r.y, r });
   if (painted && hamaOnly(scene)) for (const q of hamaPeople(ctx, cam, s.flags, t, playerX, bare)) drawables.push({ y: q.y, q });
+  const tsuna = painted && !bare && tsunaPerson(ctx, cam, scene, s.flags, t, playerX, talk);
+  if (tsuna) drawables.push({ y: tsuna.y, q: tsuna });
+  if (painted && isWakare(scene)) for (const q of wakarePeople(ctx, cam, s.flags, t, inWater)) drawables.push({ y: q.y, q });
   drawables.sort((a, b) => a.y - b.y);
   const marks = [];
   const lamp = painted && ((alt && LIGHT[alt.tint]) || LIGHT[bgName]);

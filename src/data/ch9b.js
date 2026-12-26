@@ -177,7 +177,10 @@ export const CH9B_SCENES = {
       P("wakamono", 620, "若者", "a_fisher"),
       P("granny", 860, "網を繕うばあさん", "a_granny"),
       P("kid", 980, "浜の子", "a_kid"),
-      P("homura", 1160, "ホムラ", "a_homura", { when: { not: ATO } }),
+      // ガンジとホムラは、先に鐘の浜へ行っている（a_wabi）。港へもどるのは、そのあと
+      P("homura", 1160, "ホムラ", "a_homura", {
+        when: { all: ["a_wabi", { not: ATO }] },
+      }),
       M("atosaki_p", 1330, "アトサキ号", "a_fune"),
       P("migiwa", 1460, "ミギワ", "a_migiwa", { when: { not: "x_saigo" } }),
       P("sayo", 1590, "サヨ", "a_sayo", { when: { not: ATO } }),
@@ -190,10 +193,12 @@ export const CH9B_SCENES = {
       M("a_kai", 2040, "古い櫂", "a_kai", { when: { not: "tie_uro" } }),
       M("mound", 2180, "履物塚", "a_tsuka"),
       P("ishigashira", 2300, "石工の頭", "a_ishi", {
-        when: { not: "x_tsugi" },
+        when: { all: ["a_wabi", { not: "x_tsugi" }] },
       }),
-      P("ganji", 2400, "ガンジ", "a_ishi"),
-      P("tagane", 2500, "タガネ", "a_ishi", { when: { not: "x_tsugi" } }),
+      P("ganji", 2400, "ガンジ", "a_ishi", { when: "a_wabi" }),
+      P("tagane", 2500, "タガネ", "a_ishi", {
+        when: { all: ["a_wabi", { not: "x_tsugi" }] },
+      }),
       P("hayase", 2660, "ハヤセ", "a_hayase", { when: { not: "x_saigo" } }),
       M("a_hashi", 2590, "橋の一番杭", "a_hashi", { when: ATO }),
     ],
@@ -252,10 +257,12 @@ export const CH9B_SCENES = {
       P("nazuna", 580, "ナズナ", "a_hiwa", { when: "x_tadaima" }),
       P("hiwa", 680, "ヒワ", "a_hiwa", { when: "x_tadaima" }),
       P("nazunako", 760, "ナズナの子", "a_hiwa", { when: "x_tadaima" }),
-      P("hakari", 930, "ハカリ", "a_hakari"),
+      // 朝を知らせる鐘は、ハカリが撞く（綱を引く姿は kane.js が描く）
+      P("hakari", 930, "ハカリ", "a_hakari", { when: "x_yonda0" }),
       M("kane", 1060, "鐘", "a_kane"),
+      P("father_te", 950, "父", "a_chichi", { when: { not: "x_yonda0" } }),
       P("father_te", 1200, "父", "a_chichi", {
-        when: { not: "x_tsugi" },
+        when: { all: ["x_yonda0", { not: "x_tsugi" }] },
       }),
       P("ganji", 1290, "ガンジ", "x_nop", {
         when: { all: ["x_tadaima", { not: "a_wabi" }] },
@@ -274,28 +281,24 @@ export const CH9B_SCENES = {
   port_saigo: {
     place: "port",
     outdoor: true,
-    width: 3080,
-    band: BAND,
-    entryX: 1560,
-    title: "港町 潮待　夕方",
-    bgAlt: [{ name: "port_now_pile", tint: "yu" }],
+    width: 1600,
+    band: BAND2,
+    entryX: 655,
+    title: "港の浜　夕方",
+    bgAlt: [{ when: "x_kure", name: "wakare_yoru", melt: 6 }, { name: "wakare" }],
     cast: ["nagi"],
+    // ハヤセ・ミギワ・ガンジは、動くので wakare.js が描く
     stand: [
       {
         at: [
-          ["homura", 1330, 1, 614],
-          ["ganji", 1405, 1, 602],
-          ["sayo", 1480, 1, 612],
-          ["tsugumi", 1650, 1, 604],
+          ["homura", 432, 1, 614],
+          ["sayo", 582, 1, 612],
+          ["tsugumi", 738, 1, 606],
         ],
       },
     ],
     stuck: MOU,
-    objs: [
-      M("atosaki_p", 1330, "アトサキ号", "x_nop"),
-      P("hayase", 1760, "ハヤセ", "x_nop", { when: { not: "x_kaeru" } }),
-      P("migiwa", 1870, "ミギワ", "x_nop", { when: { not: "x_kaeru" } }),
-    ],
+    objs: [M("atosaki_p", 1118, "アトサキ号", "x_nop")],
     exits: [],
     enter: [{ when: { not: "x_saigo" }, event: "x_saigo" }],
   },
@@ -906,11 +909,15 @@ const ASA_EVENTS = {
   a_sayo: T(`
 サヨ「針、まだ動いてる。……ゆっくりだけど。」
 サヨ「夕方の満ちが、最後の潮だと思う。」
+?!a_wabi
+サヨ「その前に、鐘の浜へ行ってきなよ。……ナギのお父さん、あっちに行ったよ。ガンジさんも、ホムラも。」
+:
 ??ここで、夕方を待つ？
 >待つ
-@goto port_saigo 1560
+@goto port_saigo 655
 >もう少し、歩いてくる
 サヨ「うん。……みんなの顔、見てきなよ。」
+;
 ;
 `),
   a_misago: T(`
@@ -1029,9 +1036,9 @@ const ASA_EVENTS = {
 `),
   a_hakari: T(`
 ?x_end
-ハカリ「31です。」
-ナギ「何が。」
-ハカリ「見た朝の、数です。」
+ハカリ「けさも、数えました。」
+ナギ「何を。」
+ハカリ「見た朝を。1つずつ、です。」
 ナギ「数えるのは、もういいって言ってただろ。」
 ハカリ「これは、楽しいので。」
 :
@@ -1114,7 +1121,7 @@ const ASA_EVENTS = {
 // ---- 11. 最後の満ち潮 ----
 const SAIGO = T(`
 @bgm wakare
-・夕方。満ち潮が、桟橋の下まで来ていた。
+・夕方。港の浜に、満ち潮が、上がってきていた。
 サヨ「針が、止まりかけてる。……この潮で、最後。」
 ハヤセ「知ってる。」
 ミギワ「あたいもだ。」
@@ -1122,8 +1129,10 @@ const SAIGO = T(`
 ハヤセ「聞くなって顔、してたからな。ずっと。」
 ・サヨは、口をあけて、閉じた。
 サヨ「……帰る人は、足を、水に入れて。自分の時へは、潮が、勝手に連れてってくれるから。」
-・ハヤセとミギワが、浜へ下りて、水に入った。
-ミギワ「サヨ。この子を頼むよ。年に1度は、腹を乾かしな。」
+@flag x_hairu
+・ハヤセとミギワが、水に入った。
+・ミギワは、沖に泊めた船を、見ていた。
+ミギワ「サヨ。あの子を頼むよ。年に1度は、腹を乾かしな。」
 サヨ「うん。」
 ミギワ「泣くんじゃないよ。塩気は、木に悪いんだ。」
 サヨ「……いつも、海に浮いてるじゃん。」
@@ -1131,6 +1140,7 @@ const SAIGO = T(`
 ミギワ「ホムラ。あんたは、いいのかい。」
 ホムラ「ガンジが、釣りを教えるって言ったから。まだ、1匹も釣ってない。」
 ホムラ「それに、ぼくの国には、もう、あしたが無いんだ。……待つのは、ここで覚える。」
+@flag x_gmae
 ・ガンジが、ハヤセの前まで来て、止まった。
 ガンジ「……いい杭だ。」
 ハヤセ「なんだよ、急に。」
@@ -1155,14 +1165,23 @@ const SAIGO = T(`
 ミギワ「また、あした。」
 @snd splash
 @flag x_kaeru
+@ma 2700
+@flag x_hiku
+@ma 3600
 ・潮が、引いた。
 ・ぬれた砂に、足あとが、2人ぶん、残っていた。
+@flag x_kesu
+@ma 3900
 ・波が来て、それも、消した。
 ・サヨが、月盤を、耳に当てた。
 サヨ「……止まった。」
 サヨ「もう、ただの海だよ。」
 ナギ「うん。」
+@ma 1200
+@flag x_kure
+@ma 6200
 ・ただの海を、暗くなるまで、見ていた。
+@ma 1200
 @flag x_saigo
 @bgm null
 @goto home_asa 1080

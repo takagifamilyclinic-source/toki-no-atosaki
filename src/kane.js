@@ -74,6 +74,52 @@ export function drawKane(ctx, cam, bg, t) {
   ctx.restore();
 }
 
+// ---- 綱を引く人 ----
+// 話のあいだ、綱のそばまで歩いて行って握る。鐘が鳴るたびに、体ごと沈む。x＝立つ所（絵の手が、綱の所へ来る）
+const HIKU = {
+  kane_dusk: { id: "tsugumi", x: 1170, y: 604, h: 102, now: (f, busy) => busy && f.t_tsuna && !f.t_bell, from: "t_tsuna" },
+  kane_x: { id: "tsugumi", x: 1170, y: 604, h: 102, now: (f, busy) => busy && f.x_tsuna, from: "x_tsuna" },
+  hama_asa: { id: "hakari", x: 1219, y: 606, h: 132, now: (f) => !f.x_yonda0 },
+};
+const deta = {};
+// いま綱を引いている人（列や、町に立つ人からは外す）
+export const tsunaHito = (scene, flags, busy) => {
+  const q = HIKU[scene.id];
+  return q && q.now(flags, busy) ? q.id : null;
+};
+export function tsunaPerson(ctx, cam, scene, flags, t, playerX, busy) {
+  if (!tsunaHito(scene, flags, busy)) {
+    delete deta[scene.id];
+    return null;
+  }
+  const q = HIKU[scene.id];
+  const art = `npc_${q.id}_te`;
+  want(art);
+  let x = q.x;
+  if (q.from) {
+    const x0 = (deta[scene.id] ??= Math.min(q.x, playerX + 24));
+    x = Math.min(q.x, x0 + 150 * since(flags, q.from, t));
+  }
+  if (x < q.x) return { x, y: q.y, h: q.h, draw: () => drawCel(ctx, "pc_" + q.id, walkCel(q.id + "9", x, q.y, true, t, q.h), x - cam, q.y + 8, q.h, false) };
+  const v = lastToll(t);
+  const p = pull(v);
+  const dir = q.id === "hakari" ? -1 : 1; // 綱のある側
+  return {
+    x,
+    y: q.y,
+    h: q.h,
+    draw: () => {
+      ctx.save();
+      ctx.translate(x - cam, q.y + 8);
+      ctx.rotate(-0.07 * p * dir);
+      ctx.scale(1 + 0.02 * p, 1 - 0.07 * p);
+      const ok = drawArt(ctx, art, 0, 0, q.h, false, p ? 0 : breath(t, 5));
+      ctx.restore();
+      return ok;
+    },
+  };
+}
+
 // ---- 8章の浜：背景のすぐ上に描く物（白い筋・戸の灯） ----
 const DOOR = { x: 326, y: 440, w: 52, h: 106 };
 const suji = (x) => 366 + 76 * (1 - ((x - 760) / 900) ** 2); // 沖の筋の高さ

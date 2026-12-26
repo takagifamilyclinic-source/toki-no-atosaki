@@ -129,6 +129,7 @@ export const HAVE = [
   "kn_asa",
   "obj_iwa",
   "npc_kane_te",
+  "npc_tsugumi_te",
   "foe_harinushi",
   "foe_harinushi_w",
   "foe_kagehami",
@@ -301,7 +302,7 @@ export const artBusy = () => hot.size > 0;
 export const loadArt = () => queue(HAVE);
 
 // 終章の絵。題の画面では読まず、近づいた時（wantAll）か、初めて使う時（want）に読む
-const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka port_x shimai shimai_umi";
+const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka port_x shimai shimai_umi wakare wakare_michi wakare_yoru";
 const BUHIN = "fune oya sail past kodai taiko misago mi1 mi2 mi3 mi4 onna mi5a mi5b te0 te1 ude tsuchi nomi owa kaeri hoshi kumo hama_y hama_a suwaru todai hiru ji ji_h iwa";
 export const LATER = [
   ...YORU.split(" ").map((n) => "bg_" + n),
@@ -310,6 +311,7 @@ export const LATER = [
   "npc_father_ito",
   "npc_father_te",
   "npc_father_hiku",
+  "npc_hakari_te",
   "obj_kai",
   "obj_kai2",
   ...Array.from({ length: 8 }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat(),

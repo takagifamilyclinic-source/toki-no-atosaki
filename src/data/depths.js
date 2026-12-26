@@ -71,4 +71,7 @@ export const DEPTHS = [
   "uro_now",
   "uro_oya",
   "uro_oya_ato",
+  "wakare",
+  "wakare_michi",
+  "wakare_yoru",
 ];

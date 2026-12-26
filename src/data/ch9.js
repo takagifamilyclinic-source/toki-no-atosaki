@@ -813,6 +813,8 @@ const KANE_EVENTS = {
 ??ここで、向こうの鐘を待つ？
 >待つ
 @bgm null
+@walk 1150 170
+@flag x_tsuna
 ・待った。
 @snd bell
 ・小さい鐘が、遠くで鳴った。

@@ -25,7 +25,7 @@ import {
 } from "./scene.js";
 import { test } from "./cond.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
-import { toll } from "./kane.js";
+import { toll, tsunaHito } from "./kane.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
@@ -864,7 +864,9 @@ function actors() {
   const rise = (y) => y - lift * Math.max(0, y - Math.max(636, sc ? sc.band[0] + 10 : 0));
   // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
   const walk = (sc && castOf(sc, s.flags)) || s.team;
+  const tsuna = sc && tsunaHito(sc, s.flags, runner.busy); // 鐘の綱を引いている人は、別に描く（kane.js）
   walk.filter((id) => !away.includes(id)).forEach((id, i) => {
+    if (id === tsuna) return;
     const p =
       i === 0
         ? s
