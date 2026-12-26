@@ -5,7 +5,7 @@ import { visibleObjs, visibleHito, visibleExits, labelOf } from "./scene.js";
 import { drawChika } from "./miseba.js";
 import { drawKane, drawHamabe, hamaPeople, hamaOnly, tsunaPerson, tsunaTe, drawKoOnna, drawKoKane } from "./kane.js";
 import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
-import { drawButai, drawKiri, butaiPeople, ageta } from "./butai.js";
+import { drawButai, drawKiri, drawTomoshi, butaiPeople, ageta } from "./butai.js";
 import { drawArt, drawBg, setShade, ART, coming, bgComing, want } from "./art.js";
 import { ugokiAt } from "./ugoki.js";
 import { shiftAt } from "./relief.js";
@@ -77,7 +77,7 @@ const NPC_ART = {
   takidashi: "npc_uriko",
   kage_tsugumi: "npc_tsugumi",
   kage_nazuna: "npc_nazunako",
-  hakari16: "npc_hakari",
+  hakari16: "mu_hakari_kome", // 米袋をかついでいる
   touma_waka: "npc_touma",
   seri_waka: "npc_seri",
   kane_onna: "npc_kane",
@@ -109,12 +109,12 @@ const kawari = (o, flags, art, t) => {
 };
 // 元の絵が右向きの町の人（主人公のいる側を向かせるために使う）。絵の名で決める（_te など持ち物ちがいの絵も同じ）
 const MIGIMUKI = new Set(
-  ("aratame father fisher funadaiku ganji granny guard hiwa homura kagiban kajika kane kane2 kashira kid machiko mizusaki mizuko miyakobito mother murako ninai omori osa peddler sakaba seri shoki shop touma toyo tsugumi uriko urite uro urui yadori" +
+  ("aratame father fisher funadaiku ganji granny guard hiwa homura kagiban kajika kane kane2 kashira kid machiko mizusaki mizuko miyakobito mother murako ninai omori osa peddler sakaba seri shoki shop touma toyo tsugumi uriko urite uro urui yadori nagi sayo hayase migiwa kamome" +
     " iwa3 mukashi4 mukashiko senzo shima1 shima2 kure3 kure4 kureko1 kureko2 hama2 toriko1 toriko2 toriko3").split(" "),
 );
-const migimuki = (art) => art.startsWith("walk_") || (/^(npc|mu)_/.test(art) && (MIGIMUKI.has(art.replace(/^[a-z]+_/, "")) || MIGIMUKI.has(art.split("_")[1])));
+const migimuki = (art) => art.startsWith("walk_") || art === "hero_touma" || (/^(npc|mu)_/.test(art) && (MIGIMUKI.has(art.replace(/^[a-z]+_/, "")) || MIGIMUKI.has(art.split("_")[1])));
 const MUKANU = /^mu_(deshi_w|tsuchi|yumi$|ura[0-9]|homura_s$|kishi|hidoko|tsutsumi|yari|ishigashira_w|iwa2_w|mukashi6_w|senzo_w|tsuru|kaname|ishi|kaeshi|iwabune|saku)/; // 主人公のほうを向かない絵
-const MONO = /^(obj_|mu_(tsuchi|yumi$|ura[0-9]|kishi|hidoko|tsutsumi|yari|tsuru|kaname|ishi[0-9]|kaeshi|iwabune|saku))/; // 人ではなく、物
+const MONO = /^(obj_|mu_(kaitate|kainagare|shichirin|tsuchi|yumi$|ura[0-9]|kishi|hidoko|tsutsumi|yari|tsuru|kaname|ishi[0-9]|kaeshi|iwabune|saku))/; // 人ではなく、物
 // 奥の段にいる人は小さく。oku＝[[足もとのy, 大きさ], …]（手前から奥へ）
 const okuK = (scene, y) => {
   const O = scene.oku;
@@ -762,6 +762,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   if (painted && NAGA[scene.id]) hidamari(ctx, NAGA[scene.id], cam);
   const tint = painted && alt && TINTS[alt.tint];
   if (tint) wash(ctx, tint, t);
+  if (painted) drawTomoshi(ctx, t); // 遠くの道をのぼってくる灯
   if (!indoor && !painted) {
     sky(ctx, p, scene.era);
     ctx.fillStyle = p.far;
@@ -912,7 +913,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       // 動きのある人は、別に描いてある（kane.js）。ここでは印だけ
     } else if (o.kind === "person") {
       const art = kawari(o, s.flags, NPC_ART[o.id], t);
-      const big = (NPC_H[o.id] || 132) * big1;
+      const big = (o.h || NPC_H[o.id] || 132) * big1;
       const flip = art && !MUKANU.test(art) && (migimuki(art) ? playerX < o.x : playerX > o.x);
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
@@ -1020,6 +1021,7 @@ function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage) {
   ctx.save();
   ctx.globalAlpha *= p.a;
   draw(x, foot - 2, h, () => {
+    if (p.oj > 0.01) return ojigi(ctx, art, x, foot, h, flip, right ? p.oj : -p.oj);
     if (pal && drawCel(ctx, "pc_" + pal, walkCel("u_" + o.id, p.x, p.y, p.moving, t, h), x, foot, h, flip)) return true;
     ctx.save();
     ctx.translate(x, foot);
@@ -1030,6 +1032,27 @@ function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage) {
   });
   ctx.restore();
   if (p.hibi) drawHibi(ctx, x, foot, h, p.hibi, t);
+}
+// 頭を下げる。腰から上だけを、前へ倒す（k＝-1〜1。正＝右へ）
+function ojigi(ctx, art, x, foot, h, flip, k) {
+  if (!ART[art]) return false;
+  const koshi = foot - h * 0.4;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - h, koshi - 1, h * 2, h);
+  ctx.clip();
+  drawArt(ctx, art, x, foot, h, flip);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, koshi);
+  ctx.rotate(k * 0.6);
+  ctx.translate(-x, -koshi);
+  ctx.beginPath();
+  ctx.rect(x - h, foot - h * 1.3, h * 2, h * 0.9 + 3);
+  ctx.clip();
+  drawArt(ctx, art, x, foot, h, flip);
+  ctx.restore();
+  return true;
 }
 // 石のひびへ、光になって消える（k＝0→1）
 function drawHibi(ctx, x, foot, h, k, t) {

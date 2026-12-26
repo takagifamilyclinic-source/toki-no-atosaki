@@ -10,7 +10,7 @@
 //         snd＝着いた時に鳴る音、tataku＝着いて、目の前の石を1回叩く、
 //         tome＋tsugi＝着いて tome 秒たったら、tsugi（点か、点の並び）へ歩いて姿を消す、hibi＝石のひびへ光になって消える、
 //         kage＝影だけが残る所 [x, 足もとのy]（false＝影が無い、null＝もとどおり付いてくる）、tatsu＝地面から立ち上がる秒（負＝沈む）、
-//         tobu＝段や船べりの上り下りで、跳ぶ高さ、
+//         tobu＝段や船べりの上り下りで、跳ぶ高さ、ojigi＝1で頭を下げる・-1で上げる、
 //         migi＝[境のx, 行き先]：主人公が境より右にいる時の行き先（main.js が選ぶ）
 let L = new Map();
 let at = null; // どの場面の人か
@@ -58,9 +58,15 @@ export function ugoku(c, t, sceneId, objs = [], foot = 568) {
   }
   const moto = now ? now.art : o && o.art;
   const na = (n) => (n === "moto" ? undefined : n || moto);
-  L.set(id, { id, k, K, t0, tA, tB, v: v || 110, out: k === "leave" || q.tsugi != null || (to === "@" && !!(o && o.nai)), fadeIn: from != null || !!(o && o.nai && !now), art0: moto, art: na(q.art), ato: q.ato, h: q.h || (now ? now.h : o && o.h), hibi: q.hibi, muki: q.muki || 0, snd: q.snd || (q.tataku ? ["nomi", { vol: 0.42 }] : null), tataku: !!q.tataku, tobu: q.tobu || 0, kage: q.kage === undefined ? old && old.kage : q.kage, tatsu: q.tatsu || 0, modoru: to === "@" && !(o && o.nai) });
+  L.set(id, { id, k, K, t0, tA, tB, v: v || 110, out: k === "leave" || q.tsugi != null || (to === "@" && !!(o && o.nai)), fadeIn: from != null || !!(o && o.nai && !now), art0: moto, art: na(q.art), ato: q.ato, h: q.h || (now ? now.h : o && o.h), hibi: q.hibi, muki: q.muki || 0, snd: q.snd || (q.tataku ? ["nomi", { vol: 0.42 }] : null), tataku: !!q.tataku, tobu: q.tobu || 0, kage: q.kage === undefined ? old && old.kage : q.kage, tatsu: q.tatsu || 0, ojigi: q.ojigi || 0, modoru: to === "@" && !(o && o.nai) });
 }
 
+// 頭を下げている深さ（0〜1）
+function ojigiAt(k, u) {
+  const v = Math.max(0, Math.min(1, u / 0.7));
+  const s = v * v * (3 - 2 * v);
+  return k > 0 ? s : 1 - s;
+}
 function poseOf(e, t) {
   if (e.k === "hide") return { id: e.id, gone: true };
   const K = e.K;
@@ -86,6 +92,7 @@ function poseOf(e, t) {
     kage: e.kage || (e.kage === false ? false : undefined),
     tate: e.tatsu > 0 ? Math.max(0.03, Math.min(1, (t - e.t0) / e.tatsu)) : e.tatsu < 0 ? Math.max(0.03, 1 + (t - e.t0) / e.tatsu) : 1, // 地面から立ち上がる（沈む）割合
     up: e.tobu && moving && Math.abs(b[2] - a[2]) > 60 ? 4 * e.tobu * u * (1 - u) : 0, // 跳んでいるあいだの高さ
+    oj: e.ojigi ? ojigiAt(e.ojigi, t - e.tA) : 0,
     done: over >= 0,
     face: moving || (e.out && over >= 0) ? Math.sign(b[1] - a[1]) : t >= e.tA ? e.muki : 0, // 0＝主人公のほうを向く
     a: al,

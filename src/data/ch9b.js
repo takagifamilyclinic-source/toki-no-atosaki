@@ -121,8 +121,8 @@ export const CH9B_SCENES = {
     ],
     stuck: KYOU,
     objs: [
-      P("hakari", 900, "ハカリ", "x_nop"),
-      P("tsugumi", 820, "ツグミ", "x_nop", { when: "x_suwaru" }),
+      P("hakari", 900, "ハカリ", "x_nop", { art: "mu_hakari_s", suwaru: true }),
+      P("tsugumi", 820, "ツグミ", "x_nop", { when: "x_suwaru", art: "mu_tsugumi_z", suwaru: true }),
       P("hiwa", 1010, "ヒワ", "x_nop"),
       P("wakamono", 1110, "若者", "x_nop"),
       P("father_te", 235, "父", "x_nop", { when: "x_suwaru" }),
@@ -143,8 +143,8 @@ export const CH9B_SCENES = {
     stuck: MOU,
     objs: [
       M("a_neru", 260, "寝床", "a_neru"),
-      P("mother", 1040, "セリ", "a_haha_ie", { when: { not: "x_tadaima" } }),
-      P("father_te", 1235, "トウマ", "a_nerutoku", {
+      P("mother", 1140, "セリ", "a_haha_ie", { when: { not: "x_tadaima" } }), // 戸口
+      P("father_te", 1236, "トウマ", "a_nerutoku", {
         when: { not: "x_tadaima" },
       }),
       P("father", 520, "トウマ", "a_nerutoku", { when: "x_tsugi" }),
@@ -189,7 +189,8 @@ export const CH9B_SCENES = {
         when: { all: ["a_ts", { not: "x_tsugi" }] },
       }),
       P("uro", 2040, "ウロ", "a_uro", { when: "tie_uro" }),
-      M("a_kai", 2040, "古い櫂", "a_kai", { when: { not: "tie_uro" } }),
+      M("a_kai", 2040, "古い櫂", "a_kai", { when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } }),
+      M("a_kai", 1950, "古い櫂", "a_kai", { when: "a_tateta" }),
       M("mound", 2180, "履物塚", "a_tsuka"),
       P("ishigashira", 2300, "石工の頭", "a_ishi", {
         when: { all: ["a_wabi", { not: "x_tsugi" }] },
@@ -200,6 +201,11 @@ export const CH9B_SCENES = {
       }),
       P("hayase", 2660, "ハヤセ", "a_hayase", { when: { not: "x_saigo" } }),
       M("a_hashi", 2590, "橋の一番杭", "a_hashi", { when: ATO }),
+    ],
+    hito: [
+      // 流れ着いたウロの櫂。ナギが、桟橋のはしに立てかける
+      { id: "kainagare", x: 2040, y: 562, art: "mu_kainagare", h: 16, muki: 1, when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } },
+      { id: "kaitate", x: 1938, y: 552, art: "mu_kaitate", h: 116, muki: 1, when: "a_tateta" },
     ],
     exits: [
       { x: 60, label: "家へ", to: "home_asa", tx: 1200 },
@@ -437,6 +443,7 @@ const HAMA_EVENTS = {
 トウマ「飯だ。腹が減った。」
 ・ナギは、包みをほどいて、1つ出した。父の両手は、ふさがっている。
 ナギ「口。」
+@walk 1262 110
 ・父は、少しためらってから、口を開けた。ナギは、そこへ、握り飯を押しこんだ。
 ・父は、長いこと、噛んでいた。
 トウマ「……固いな。」
@@ -504,18 +511,22 @@ const HAMA_EVENTS = {
 ・飲まれた日々が、潮になって、あふれてくる。白い砂の上を、水が走った。
 サヨ「海だ。……海が、戻ってる！」
 トウマ「まだだ。根が残ってる。のどの、ずっと奥だ。」
+@flag x_mado
 ・開いた口の奥に、灯が1つ、見えた。家の、窓の灯だった。
 ナギ「おれが行く。」
 サヨ「ひとりで？」
 ホムラ「ひとりでないと、だめだ。ナギにだけは、あれの糸が掛からない。ほかの人は、出てこられなくなる。」
 トウマ「根がたるむのは、外からしか見えんぞ。」
 サヨ「……あたしが見る。たるんだら、これを引く。」
+@come @sayo null [1212,612] 130 {"muki":1}
 ・サヨは、舟の命綱を、ナギの帯に結んだ。赤い綱だ。
 サヨ「引いたら、いま、だからね。」
 サヨ「声は、信じないで。声なら、あれも、まねできる。」
 ナギ「……分かった。」
 ハヤセ「早く戻れよ。朝飯が、冷める。」
+@leave @nagi [1524,560] 120 {"kei":[[1400,612]]}
 ・ナギは、口の中へ、歩いて入った。
+@ma 900
 @snd hush
 @goto kuchi 1080
 `),
@@ -640,6 +651,7 @@ const MODORI = T(`
 @bgm omoi
 ・ナギは、海の中に立っていた。膝まで、水がある。塩からかった。
 サヨ「ナギ！」
+@come @sayo [1560,616] [1165,612] 250 {"muki":-1}
 ・サヨが、綱の端を両手に巻きつけたまま、走ってきた。手のひらが、すりむけている。
 ナギ「……声、出してないよな。」
 サヨ「出してない。何か、言われた？」
@@ -695,6 +707,7 @@ const ASA = T(`
 @bgm null
 ・鐘の浜。境い目の膜は、もう無かった。20年ぶりの夜が、明けるところだった。
 ・浜の者が、みんな、砂に出ている。だれも、話していない。
+@come tsugumi [250,640] [820,610] 300 {"art":"npc_tsugumi","ato":"mu_tsugumi_z","muki":1}
 ・船が着ききる前に、ツグミは飛び下りた。走って、ハカリのとなりに座った。
 @flag x_suwaru
 ツグミ「まにあった。」
@@ -758,15 +771,16 @@ const ASA = T(`
 @flag x_yonda
 鐘撞きの女「ツグミ！」
 鐘撞きの女「ごはん！」
-・ツグミが、立ち上がった。
+・ツグミが、ふり返った。
 ツグミ「……はあい！」
 ・返事が、途中で、ひっくり返った。
+@come tsugumi null [345,612] 230 {"muki":-1}
 ?tg_end
 ・走っていく。鈴が、2つ、鳴っていた。
 :
 ・走っていく。片方だけの鈴が、鳴っていた。
 ;
-@goto home_asa 1140
+@goto home_asa 1335
 `);
 
 // ---- ただいま ----
@@ -954,10 +968,15 @@ const ASA_EVENTS = {
 ;
 `),
   a_kai: T(`
+?a_tateta
+・ウロの櫂が、桟橋のはしに立てかけてある。
+:
 ・波打ちぎわに、古い櫂が1本、流れ着いていた。柄に、短い刻みが、いくつも入っている。
 ・握る所だけが、深く、へこんでいた。
 ナギ「……ウロさんの櫂だ。」
+@flag a_tateta
 ・ナギは、それを、桟橋のはしに立てかけた。だれかが、使うかもしれない。
+;
 `),
   a_tsuka: T(`
 ・履物塚。いちばん下の段の、新しい鼻緒の草履が、今朝は、無くなっていた。
@@ -984,9 +1003,15 @@ const ASA_EVENTS = {
 ・鐘楼の前に、父が立っていた。浜の者が、遠まきに、見ている。
 トウマ「灯台守の、トウマだ。」
 トウマ「あの夜、ここのあしたへ、火を移した。……だれにも、聞かずにだ。」
+@come father_te null null null {"ojigi":1}
+@come ganji null null null {"ojigi":1,"wait":0.8}
+@come homura null null null {"ojigi":1,"wait":2.4}
 ・父は、頭を下げた。となりで、ガンジも下げていた。ホムラが、それを見て、まねをした。
 ・長いこと、だれも、頭を上げなかった。
 ハカリ「……頭を、上げてください。」
+@come father_te null null null {"ojigi":-1}
+@come ganji null null null {"ojigi":-1,"wait":0.3}
+@come homura null null null {"ojigi":-1,"wait":0.5}
 ハカリ「わたしは、20年、あなたに言うことを考えていました。」
 ハカリ「ぜんぶ、忘れました。朝を、見ていたら。」
 ・ハカリは、湯気の立つ椀を、差し出した。
@@ -1029,6 +1054,8 @@ const ASA_EVENTS = {
 ヒワ「うそだ。ナズナは、もっと、ちっちゃいもん。」
 ナズナの子「あたしが、ちっちゃいよ！」
 ヒワ「……じゃあ、あそぼ。」
+@come hiwa null [690,612] 240 {"kei":[[1130,618],[880,626]]}
+@come nazunako null [770,616] 240 {"kei":[[1200,622],[950,630]],"wait":0.15}
 ・2人は、もう、砂の上を走っていた。影が、いっしょに走っている。
 ナズナ「……うちの子が、わたしの友だちと、遊んでるわ。」
 ;
@@ -1217,6 +1244,7 @@ const TSUGI = T(`
 トウマ「……うまい。」
 ・窓の外で、声がした。
 ツグミ「（外から）あさぎ！　ハヤセ、おはよう！」
+@come @nagi null [1230,655] 170 {"muki":1}
 ・ナギは、戸口へ出て、沖を見た。ただの海が、光っていた。
 ツグミ「（外から）こがね！　ミギワ、おはよう！」
 ナギ「……おはよう。」
@@ -1313,6 +1341,7 @@ const OWARI = T(`
 トウマ「……寝る。」
 ナギ「え。」
 トウマ「今夜は、寝る。」
+@leave father [330,606] 150
 @flag x_neta
 ・父が、階段を下りていった。まだ、夜の、はじめのうちだった。
 ・下の戸が、閉まる音がした。家の窓に、灯がつくのが見えた。

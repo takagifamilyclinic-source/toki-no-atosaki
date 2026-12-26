@@ -67,7 +67,7 @@ export const CH9_SCENES = {
       P("ganji", 1330, "ガンジ", "y_ganji"),
       P("ishigashira", 1180, "石工の頭", "y_ganji"),
       P("tagane", 1060, "タガネ", "y_tagane"),
-      P("hakari", 2380, "ハカリ", "y_hakari"),
+      P("hakari", 2380, "ハカリ", "y_hakari", { art: "mu_hakari_s", suwaru: true }),
     ],
     exits: [
       { x: 60, label: "港へ", to: "port_yoru", tx: 520 },
@@ -87,9 +87,9 @@ export const CH9_SCENES = {
     stuck: YORU,
     objs: [
       M("y_hi", 525, "芯の火", "y_hi"),
-      P("father", 360, "父", "y_chichi", { when: "tie_father" }),
+      P("father", 360, "父", "y_chichi", { when: "tie_father", art: "mu_father_s", suwaru: true }),
       M("y_ishi", 360, "根もとの石", "y_ishi", { when: { not: "tie_father" } }),
-      P("homura", 820, "ホムラ", "y_homura"),
+      P("homura", 735, "ホムラ", "y_homura", { art: "mu_homura_z", suwaru: true }),
     ],
     exits: [{ x: 110, label: "上へ", to: "hill_yoru", tx: 1790 }],
   },
@@ -109,14 +109,15 @@ export const CH9_SCENES = {
       P("kid", 1060, "浜の子", "y_granny"),
       P("migiwa", 1190, "ミギワ", "y_migiwa"),
       M("atosaki_p", 1330, "アトサキ号", "y_migiwa"),
-      P("sayo", 1450, "サヨ", "y_sayo"),
-      P("misago", 1700, "ミサゴ", "y_misago", { when: "tie_misago" }),
+      P("sayo", 1450, "サヨ", "y_sayo", { art: "mu_sayo_s", suwaru: true }),
+      P("misago", 1710, "ミサゴ", "y_misago", { when: "tie_misago", art: "mu_misago_s", suwaru: true }),
       P("uro", 1580, "ウロ", "y_uro", { when: "tie_uro" }),
       M("kane_chiisai", 1960, "小さな鐘", "z_kane_now"),
       P("kane_onna_now", 2060, "鐘撞きの女", "y_onna"),
       M("y_tsuka", 2180, "履物塚", "y_tsuka"),
-      P("hayase", 2430, "ハヤセ", "y_hayase"),
+      P("hayase", 2430, "ハヤセ", "y_hayase", { art: "mu_hayase_k", h: 180 }), // 一番杭の頭に腰かけている
     ],
+    hito: [{ id: "shichirin", x: 1650, y: 574, art: "mu_shichirin", h: 46, when: "tie_misago" }], // 煙は butai.js
     exits: [
       { x: 60, label: "家へ", to: "home_yoru", tx: 1200 },
       { x: 440, label: "丘へ", to: "hill_yoru", tx: 180 },
@@ -340,7 +341,9 @@ const SHITAKU = T(
 サヨ「……糸の先。」
 ・だれも、すぐには返事をしなかった。
 ナギ「そうならないように、やる。」
+@snd walk {"vol":0.6}
 ・階段を、だれかが上がってくる足音がした。
+@come hakari [330,600] [470,640] 90 {"muki":1}
 ハカリ「お邪魔します。」
 サヨ「……どうやって来たの。」
 ハカリ「扉を、借りました。地下の、古い石の。」
@@ -511,6 +514,7 @@ const YORU_EVENTS = {
 ナギ「……手伝おうか。」
 トウマ「いい。」
 トウマ「……いや。ちょっと、座ってけ。」
+@come @nagi null [428,592] 110 {"ato":"mu_nagi_s","muki":-1}
 ・ふたりで、石に手を当てた。何も、話さなかった。
 ・石は冷たくて、となりの肩だけが、少し、あたたかかった。
 :
@@ -669,6 +673,7 @@ const YORU_EVENTS = {
 ハヤセ「なあ。字、教えろよ。」
 ナギ「……いまから？」
 ハヤセ「「あさめし」って、どう書く。」
+@come @nagi null null null {"art":"mu_nagi_s"}
 ・ナギは、しゃがんで、濡れた泥に、指で書いた。あ。さ。め。し。
 ハヤセ「……「し」は、楽だな。釣り針だ。」
 ハヤセ「じゃあ、「く」は。」
@@ -1013,6 +1018,8 @@ const MINATO = T(`
 ・夜と夕方の境い目が、しゃぼん玉の膜みたいに、ゆれていた。
 サヨ「帰ってきたよ。浜ごと。」
 サヨ「でも、あそこだけ、夜にならないの。ずっと、日の入りのまま。」
+@come @hayase [2700,612] [2350,612] 230 {"muki":-1}
+@come @migiwa [2770,600] [2415,600] 230 {"muki":-1}
 ・膜をくぐって、ハヤセとミギワが走ってきた。
 @flag x_kita
 ハヤセ「撞いたぞ、あいつ！　……おい、石は。」
@@ -1117,6 +1124,7 @@ const MINATO_EVENTS = {
 @bgm omoi
 鐘撞きの女「……あたし、あそこを知ってるよ。」
 鐘撞きの女「あの、いちばん端の家。戸が、少し、かしいでるだろ。直す直すって言って、直さなかったんだ。」
+@come kane_onna_now null [2510,568] 60 {"muki":1}
 ・女の足が、一歩、前に出た。口が、開いた。
 鐘撞きの女「ツグ——」
 ツグミ「まだ。」

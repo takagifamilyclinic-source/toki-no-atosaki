@@ -8,6 +8,7 @@
 //       ["fight",秒,"link"など]（戦いを自動で進める。れんけい・わざ・たたかうの順に選ぶ。鳴った音の名を出す）
 //       ["ev","出来事の名"]（歩かずに、その出来事を始める）
 //       ["till","文の一部"か"@battle""@beat""@choice""@roll""@end",上限秒,着いてから待つミリ秒（書かなければ700）]（そこまで、せりふを送る。戦いは勝ったことに、選択肢は上を、一拍はちょうどに）
+//       ["zenbu",上限秒,行ごとに待つミリ秒]（話し手のいない地の文を、1行ずつ全部撮りながら進む）
 //       ["shot",名前] ["act"]（右下の決定） ["fps",ミリ秒] ["snd",見出し]（鳴っている曲と、直前0.7秒の音の大きさ） ["run",出来事の命令の列]
 import { hiraku, IPHONE } from "./hiraku.mjs";
 import fs from "node:fs";
@@ -124,6 +125,29 @@ async function one(job) {
       }, [a, c || 40]);
       if (at) { bad++; console.log(job.name, a, at); }
       await pg.waitForTimeout(d ?? 700);
+    } else if (k === "zenbu") {
+      const t1 = Date.now() + a * 1000;
+      for (let hima = 0, mae = null, j = 0; Date.now() < t1 && hima < 25; ) {
+        const v = await pg.evaluate((mae) => {
+          const T = window.__toki, v = T.view;
+          if (!v) return T.busy ? "" : null;
+          if (v.kind === "say") {
+            if (!v.name && !v.who && v.text !== mae) return { t: v.text };
+            v.full = true; v.age = 999; T.tap();
+          } else if (v.kind === "choice") T.choose(0);
+          else if (v.kind === "battle" && T.battle) T.battle.done = "win";
+          else if (v.kind === "beat" && T.beat) T.beat.done = true;
+          else if (v.kind === "roll" && T.roll) T.roll.done = true;
+          return "";
+        }, mae);
+        hima = v === null ? hima + 1 : 0;
+        if (v && v.t) {
+          await pg.evaluate(() => { if (window.__toki.view) window.__toki.view.full = true; });
+          await pg.waitForTimeout(c || 900);
+          await pg.screenshot({ path: path.join(out, `${job.name}_${String(j++).padStart(3, "0")}.jpg`), type: "jpeg", quality: 85, ...(el ? { clip: el } : {}) });
+          mae = v.t;
+        } else await pg.waitForTimeout(v === null ? 120 : 30);
+      }
     } else if (k === "run") await pg.evaluate((ev) => window.__toki.start(ev), a);
     else if (k === "fight") {
       const got = {};

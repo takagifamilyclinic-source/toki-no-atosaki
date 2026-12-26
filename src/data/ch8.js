@@ -33,6 +33,7 @@ const BAND2 = [560, 700];
 export const CH8_OPEN = false;
 
 // ---- 時の区切り ----
+const SAKI = { all: ["z_shizuka", { not: "z_kane" }] }; // ツグミは、先に鐘の浜へ走っていった
 const YOAKE = { not: "z_utsushi" }; // 夜明け前
 const HIRU = { all: ["z_asa", { not: "z_meshi" }] }; // 朝から昼
 const YU = { all: ["z_meshi", { not: "z_touma" }] }; // 夕方（まだ音がある）
@@ -58,6 +59,7 @@ export const CH8_SCENES = {
     hide: [
       { when: HIRU, ids: KAKURE },
       { when: YU, ids: KAKURE },
+      { when: SAKI, ids: ["tsugumi"] },
     ],
     hush: SHIZU,
     props: [],
@@ -210,6 +212,8 @@ export const CH8_SCENES = {
       { when: { not: "z_meshi" }, name: "hill_now", tint: "asa" },
     ],
     hush: SHIZU,
+    hide: [{ when: SAKI, ids: ["tsugumi"] }],
+    hito: [{ id: "ganji_waka", x: 2250, y: 572, art: "mu_ganji_w", muki: 1, when: SHIZU }], // 沖を見ている、若い石工
     props: [],
     objs: [
       {
@@ -270,8 +274,9 @@ export const CH8_SCENES = {
     // 火を移すまで、芯に火は無い
     bgAlt: [
       { when: "z_meshi", name: "hillcellar_yu" },
-      { when: "z_utsushi", name: "hillcellar_now" },
+      { when: { any: ["z_utsushi", "z_shimeta"] }, name: "hillcellar_now" },
     ],
+    oku: [[560, 1], [235, 0.5]], // 階段の上は、遠い
     quiet: "z_oto",
     // 夕方は、ナギひとりで下りる
     hide: [
@@ -287,6 +292,8 @@ export const CH8_SCENES = {
         kind: "person",
         color: "#2f4a80",
         x: 660,
+        art: "mu_touma_s", // しゃがんで、石を押さえている
+        suwaru: true,
         label: "若い灯台守",
         when: "z_meshi",
         event: "z_touma",
@@ -595,6 +602,14 @@ const OKA = [
   ["say", "てびき", "灯台の戸から、地下へ下りよう。"],
 ];
 const UTSUSHI = [
+  ["walk", 960, 420],
+  ["come", "@sayo", null, [890, 566], 420, { ato: "mu_sayo_s", muki: -1 }],
+  ["come", "@nagi", null, [965, 580], 420, { ato: "mu_nagi_s", muki: -1 }],
+  ["come", "@homura", null, [1035, 566], 420, { ato: "mu_homura_z", muki: -1 }],
+  ["come", "@tsugumi", null, [1100, 582], 420, { ato: "mu_tsugumi_z", muki: -1 }],
+  ["come", "@hayase", null, [1170, 566], 420, { ato: "mu_hayase_s", muki: -1 }],
+  ["come", "@migiwa", null, [1245, 582], 420, { ato: "mu_migiwa_s", muki: -1 }],
+  ["come", "@ganji", null, [1320, 566], 420, { ato: "mu_ganji_s", muki: -1 }],
   [
     "say",
     "",
@@ -639,6 +654,8 @@ const UTSUSHI = [
   ["say", HO0, "いい。急ぐから。"],
   ["say", G0, "トウマ。上がるぞ。"],
   ["say", T0, "先に行っててくれ。"],
+  ["flag", "z_shimeta"],
+  ["come", "touma0", [668, 580], [668, 580], 90, { art: "mu_touma_s", muki: -1 }],
   ["pic", null],
   ["say", "", "4人の足音が、上がっていった。"],
   [
@@ -649,6 +666,7 @@ const UTSUSHI = [
   ["say", "", "長いこと、そうしていた。ナギは、息を止めて見ていた。"],
   ["say", M0, "（上から）トウマ！　舟が流れてるよ！　だれだい、舫ったの！"],
   ["say", T0, "……おれだ。"],
+  ["leave", "touma0", [172, 235], 250, { art: "npc_touma", kei: [[420, 604], [230, 590], [112, 560], [120, 420], [148, 305]] }],
   ["say", "", "足音が、急いで上がっていった。"],
   ["say", S, "……ナギのお父さん、舫い忘れるんだ。"],
   ["say", N, "おれも、いま知った。"],
@@ -697,6 +715,7 @@ const ASA = [
   ["say", G, "朝の鐘だ。夜の日が出てからは、止めとった。"],
   ["say", S, "どうして？"],
   ["say", G, "撞けば、みんな起きて浜へ出る。出れば、数えることになる。"],
+  ["pic", "op_asakane"],
   [
     "say",
     "",
@@ -714,11 +733,13 @@ const ASA = [
   ],
   ["say", TS, "……じょうずでしょ。"],
   ["say", G, "ああ。"],
+  ["pic", null],
   [
     "say",
     "",
     "サヨが、ツグミの手を握った。ツグミは、鐘楼から目を離さなかった。",
   ],
+  ["flag", "z_kobune"],
   [
     "say",
     "",
@@ -736,7 +757,7 @@ const ASA = [
     "おれとホムラは、ここに残る。昼の港は、おれを知っとる者ばかりだ。",
   ],
   ["say", TS, "ツグミは、かげから見る。見るだけ。"],
-  ["say", S, "じゃあ、あたしと一緒。荷車のかげね。"],
+  ["say", S, "じゃあ、いちばんうしろね。あたしたちのかげ。"],
   ["flag", "z_asa"],
   ["say", "てびき", "港へ下りて、昼の港を見てまわろう。"],
 ];
@@ -875,7 +896,8 @@ const NAZUNA = [
         "あした、舟にのるの。母さんの里に行くんだって。のるまえに、返すね。",
       ],
       ["say", TS0, "うん。あした。"],
-      ["say", "", "荷車のかげで、今のツグミが、だまって見ていた。"],
+      ["come", "@tsugumi", null, null, null, {}],
+      ["say", "", "みんなのうしろで、今のツグミが、だまって見ていた。"],
       ["say", S, "……おんなじ背だね。"],
       ["say", TS, "うん。ずっと、これ。"],
       ["say", S, "話してくる？"],
@@ -886,6 +908,7 @@ const NAZUNA = [
         [["say", TS, "すず、ちゃんと返ってくるよ。……ちょっと、おそいけど。"]],
         [["say", TS, "あのすず、返ってこないの。あの子、まだしらない。"]],
       ],
+      ["come", "@tsugumi", null, "@", 110],
       ["flag", "z_nazuna"],
     ],
   ],
@@ -926,10 +949,13 @@ const HAKARI16 = [
   ],
   ["say", HK0, "……こわい話は、もう、おしまいにしませんか。きょうぐらいは。"],
   ["say", HK0, "でも、覚えておきます。知らない人が、心配してくれたこと。"],
+  ["leave", "hakari16", 2990, 95, { wait: 1.2 }],
   ["say", "", "ハカリは、頭を下げて、袋をかつぎ直した。"],
   ["say", H, "……止めらんねえよ。あんな顔されたら。"],
+  ["come", "@tsugumi", null, null, null, {}],
   ["say", TS, "ハカリねえちゃんは、帰るよ。鐘がなったら、ごはんだもん。"],
   ["say", TS, "……みんな、帰る。"],
+  ["come", "@tsugumi", null, "@", 110],
   ["flag", "z_hakari16"],
 ];
 const MESHI = [
@@ -971,6 +997,7 @@ const MESHI = [
   ],
   ["say", C0, "いいわ。聞かないでおく。"],
   ["say", C0, "ちゃんと、座って食べるのよ。"],
+  ["come", "seri_waka", null, [1056, 562], 95, { muki: -1 }],
   [
     "say",
     "",
@@ -979,6 +1006,7 @@ const MESHI = [
   ["say", MI, "……この握り飯、えらく固いね。石みたいだよ。"],
   ["say", N, "考えごとをしてると、固くなるんだ。……いまも、そうだ。"],
   ["flag", "z_meshi"],
+  ["hide", "seri_waka"],
   [
     "say",
     "",
@@ -1006,6 +1034,8 @@ const MADO2 = [
 
 // ---- 4. 夕方の灯台 ----
 const YUOKA = [
+  ["come", "@ganji", [560, 584], [560, 584], 90, { muki: -1 }],
+  ["come", "@homura", [650, 574], [650, 574], 90, { muki: -1 }],
   ["say", "", "丘の上で、ガンジとホムラが待っていた。"],
   ["say", G, "若いおれは、浜だ。じきに上がってくる。……長居はするな。"],
   ["say", HO, "昼から、変なのがいる。背中に、割れた硝子が生えてる。"],
@@ -1018,6 +1048,8 @@ const YUOKA = [
   ["say", N, "……ひとりで？"],
   ["say", S, "7人で飯を届ける人、いないでしょ。"],
   ["say", S, "あたしは、階段の上で潮を見てる。もうすぐ、満ちるから。"],
+  ["come", "@ganji", null, "@", 200],
+  ["come", "@homura", null, "@", 200],
   ["flag", "z_yuoka"],
 ];
 const TOUMA1 = [
@@ -1035,6 +1067,8 @@ const TOUMA1 = [
   ["say", T0, "3つか。あいつは、いつも1つ多い。"],
   ["say", N, "1つは、届けた人の分だそうです。"],
   ["say", T0, "なら、座って食え。"],
+  ["walk", 588, 160],
+  ["come", "@nagi", null, [588, 578], 130, { ato: "mu_nagi_s", muki: 1 }],
   ["say", "", "ナギは、となりに座って、握り飯をかじった。"],
   ["say", N, "……固い。"],
   ["say", T0, "だろ。"],
@@ -1061,14 +1095,20 @@ const TOUMA1 = [
     "",
     "ナギは、石のまわりを見た。白い糸は、芯の火からじゃない。この石の下から、海へ出ている。",
   ],
+  ["snd", "glass", { vol: 0.45 }],
   ["say", "", "階段の上で、硝子のこすれる音がした。"],
+  ["come", "@nagi", null, [770, 592], 170, { art: "walk_nagi", muki: -1 }],
   ["say", T0, "下がってろ。"],
+  ["come", "z_kemono1", [172, 235], [300, 598], 120, { art: "foe_harihami", h: 116, kei: [[148, 305], [120, 420], [112, 560]], muki: 1 }],
   ["say", "", "背中に硝子を生やした獣が、段を下りてきた。芯の火を見ている。"],
   [
     "say",
     "",
     "若いトウマは、片手で石を押さえたまま、もう片方の手を芯の火へ伸ばした。目をつぶる。",
   ],
+  ["snd", "bolt"],
+  ["flash", "oya", 300],
+  ["leave", "z_kemono1", null, 90, { tatsu: -1.1 }],
   ["say", "", "白い雷が、獣を打った。獣は、砂になって崩れた。"],
   ["say", T0, "……1つ。"],
   ["say", N, "何を、数えたんですか。"],
@@ -1078,12 +1118,15 @@ const TOUMA1 = [
     "願った数だ。強い火には、裏がある。火に詳しいやつが、そう言ってた。",
   ],
   ["say", T0, "使うなら、せめて、いくつ使ったかぐらいは覚えておきたい。"],
+  ["snd", "quake", { vol: 0.5 }],
   ["say", "", "また、段が鳴った。さっきより、ずっと重い。"],
+  ["come", "z_kemono2", [172, 235], [126, 430], 42, { art: "foe_harinushi", h: 236, kei: [[148, 305]], muki: 1 }],
   [
     "say",
     "",
     "割れた波を背負った獣が、肩で壁をこすりながら下りてくる。硝子の波の中に、鴎が1羽、羽を広げたまま止まっていた。",
   ],
+  ["come", "@nagi", null, [740, 588], 170, { art: "walk_nagi", muki: -1 }],
   [
     "say",
     "",
@@ -1097,9 +1140,11 @@ const TOUMA1 = [
   ["say", N, "満ちてるときに結んだ紐は、ゆるまなかった。同じ海です。"],
   ["say", T0, "……待つのか。あれを前にして。"],
   ["say", N, "待ちます。満ちたら、2人で打ちます。"],
+  ["come", "z_kemono2", null, [280, 606], 110, { kei: [[116, 566]], muki: 1, snd: ["smash", { vol: 0.5 }] }],
   ["say", "", "獣が、最後の段を下りた。"],
   ["say", "", "手の下で、石が静かになった。"],
   ["say", T0, "……引かない。"],
+  ["come", "touma_waka", null, null, null, { art: "hero_touma", muki: -1 }],
   [
     "say",
     "",
@@ -1111,11 +1156,18 @@ const TOUMA1 = [
 ];
 // 引き返して、もう一度挑むとき（長い話はくり返さない）
 const TOUMA1B = [
+  ["come", "touma_waka", null, null, null, { art: "hero_touma", muki: -1 }],
+  ["come", "z_kemono2", [126, 430], [126, 430], 42, { art: "foe_harinushi", h: 236, muki: 1 }],
   ["say", T0, "立てるか。……おまえが下がったら、あれも下がった。"],
   ["say", N, "潮は。"],
+  ["come", "z_kemono2", null, [280, 606], 130, { kei: [[116, 566]], muki: 1, snd: ["smash", { vol: 0.5 }] }],
   ["say", T0, "まだ、引いてない。石は静かだ。"],
 ];
 const TOUMA2 = [
+  ["leave", "z_kemono2", null, 90, { art: "foe_harinushi", tatsu: -1.2 }],
+  ["snd", "glass"],
+  ["come", "z_kamome", [300, 470], [300, 470], 90, { art: "mu_kamome", h: 46 }],
+  ["leave", "z_kamome", [180, 200], 250, { art: "mu_kamome", wait: 1.6, tobu: 14, kei: [[150, 380]] }],
   [
     "say",
     "",
@@ -1145,6 +1197,7 @@ const TOUMA2 = [
   ["say", "", "鉤の玉を手に入れた。"],
   ["say", "てびき", "鉤の玉を通した人は、「まつ」のあとの一手が重くなる。"],
   ["say", "", "足もとで、石が、ごとりと鳴った。"],
+  ["come", "touma_waka", null, null, null, { art: "mu_touma_s", muki: -1 }],
   ["say", "", "若いトウマは、竿を放り出して、両手で石を押さえた。"],
   ["say", T0, "引きだした。……強い。朝の比じゃない。"],
   ["flag", "z_oto"],
@@ -1183,6 +1236,7 @@ const TOUMA2 = [
       ],
     ],
   ],
+  ["come", "@nagi", null, [118, 540], 230, { art: "walk_nagi", kei: [[560, 630], [230, 596]], muki: 1 }],
   ["say", "", "ナギは、階段に足をかけた。"],
   ["say", T0, "おい。飯、うまかったと言っといてくれ。"],
   ["say", N, "自分で、言ってください。"],
@@ -1206,8 +1260,11 @@ const SHIZUKA = [
     "",
     "丘の端に、若い石工がひとり、立っている。沖を見たまま、動かない。",
   ],
+  ["come", "@ganji", null, [2205, 600], 210, { muki: 1 }],
   ["say", "", "今のガンジが、その背中のうしろを通った。1度だけ、足を止めた。"],
   ["say", "", "沖の底が、白く光った。"],
+  ["come", "@ganji", null, "@", 230],
+  ["come", "@tsugumi", null, [1080, 640], 330, { muki: -1 }],
   ["say", "", "ツグミが、走りだした。"],
   ["flag", "z_shizuka"],
   ["say", "てびき", "港の右の端から、鐘の浜へ行ける。"],
@@ -1360,6 +1417,7 @@ const KANE = [
 
 // ---- 6. 現在：20年の鐘 ----
 const HAHA1 = [
+  ["hide", "@tsugumi"], // サヨの背中にいる
   ["say", "", "現在の港。夕方だった。"],
   ["snd", "bell"],
   ["say", "", "小さい鐘が、1つ鳴った。"],
@@ -1393,6 +1451,7 @@ const HAHA1 = [
     KA,
     "里へ帰ろうかと思った年もあったよ。でも、頼まれた気がしてさ。あしたも撞いて、って。",
   ],
+  ["come", "@tsugumi", null, [1965, 590], 130, { muki: 1 }],
   ["say", "", "ツグミが、サヨの背中から下りた。"],
   ["say", TS, "聞いてたよ。"],
   ["say", KA, "おや。どこの子？"],
@@ -1404,6 +1463,7 @@ const HAHA1 = [
   ["say", TS, "……あした、いく。"],
   ["say", KA, "そうかい。じゃあ、2人ぶん炊いとくよ。"],
   ["flag", "z_haha"],
+  ["come", "@tsugumi", null, "@", 200],
   ["say", "", "橋のたもとまで来て、サヨが聞いた。"],
   ["say", S, "きょう行っても、よかったんだよ。"],
   [

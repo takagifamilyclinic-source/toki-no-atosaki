@@ -1089,8 +1089,76 @@ function hiya(ctx, cam, flags, t, m) {
   ctx.fillRect(Math.round(x / 2) * 2 - 2, Math.round(y / 2) * 2 - 2, 4 + 2 * Math.round(u), 4 + 2 * Math.round(u));
 }
 
+// ================================================================ 20年前の灯台の丘
+// 夜明け前：手首を紐でつないだ5人が、灯をさげて、遠くの道をのぼってくる（[絵のx, 絵のy, 大きさ]、奥から手前へ）
+const MICHI = [[1172, 296, 0.34], [1069, 317, 0.4], [961, 359, 0.52], [1011, 401, 0.64], [835, 454, 0.84], [568, 498, 1.05]];
+const MICHI_L = MICHI.slice(1).map((p, i) => Math.hypot(p[0] - MICHI[i][0], p[1] - MICHI[i][1]));
+function michiAt(d) {
+  let i = 0;
+  while (i < MICHI_L.length - 1 && d > MICHI_L[i]) d -= MICHI_L[i++];
+  const u = cl(d / MICHI_L[i]);
+  return [0, 1, 2].map((j) => mix(MICHI[i][j], MICHI[i + 1][j], u));
+}
+const NAGASA = MICHI_L.reduce((a, b) => a + b, 0);
+const TOMOSHI = []; // いま見えている灯 [x, y, 大きさ, 濃さ]。時刻の色をかけたあとで、drawTomoshi が描く
+export function drawTomoshi(ctx, t) {
+  TOMOSHI.forEach(([x, y, k, a], i) => {
+    const f = 0.86 + 0.14 * Math.sin(t * 7 + i * 2.1);
+    glow(ctx, x, y, 40 * k, "255,160,76", 0.5 * a * f);
+    glow(ctx, x, y, 13 * k, "255,214,140", 0.9 * a);
+    ctx.fillStyle = `rgba(255,244,210,${a})`;
+    ctx.fillRect(x - 2 * k, y - 2.5 * k, 4 * k, 5 * k);
+  });
+  TOMOSHI.length = 0;
+}
+function okaOya(ctx, cam, flags, t, m) {
+  if (!flags.z_utsushi) {
+    const d0 = 250 + (t - m.t0) * 15 + (flags.z_oka && m.S("z_oka") > 1e5 ? 250 : 0);
+    const P = [];
+    for (let i = 0; i < 5; i++) {
+      const d = d0 - i * 34;
+      if (d < 0 || d > NAGASA) continue;
+      const [X, Y, k] = michiAt(d);
+      P.push([X - cam + shiftAt(X, Y), Y - TOP, k * (i === 2 ? 0.8 : 1), cl(d / 20) * cl((NAGASA - d) / 40), i]);
+    }
+    for (const [x, y, k, a, i] of P) {
+      const bob = Math.abs(Math.sin(t * 5 + i * 1.3)) * 1.4 * k;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#10131f"; // 人の影
+      ctx.fillRect(x - 5 * k, y - 25 * k - bob, 10 * k, 25 * k);
+      ctx.fillRect(x - 4 * k, y - 34 * k - bob, 8 * k, 9 * k);
+      const n = P.find((q) => q[4] === i + 1);
+      if (n) himo(ctx, [[x + 5 * k, y - 14 * k - bob], [(x + n[0]) / 2, (y + n[1]) / 2 - 8 * k], [n[0] - 5 * n[2], n[1] - 14 * n[2]]], "rgba(190,190,200,0.55)");
+      ctx.globalAlpha = 1;
+      TOMOSHI.push([x - 7 * k, y - 11 * k - bob, k, a]);
+    }
+  }
+  // 朝：ホムラを里へ送る小舟が、沖へ出ていく
+  const f = m.S("z_kobune");
+  if (f >= 0 && f < 60) {
+    const u = cl(f / 34);
+    const X = mix(1850, 2300, u);
+    const Y = mix(372, 288, u);
+    const w = mix(104, 46, u);
+    const a = 0.9 * ease(f / 1.4) * (1 - ease((f - 28) / 6));
+    wa(ctx, X - cam - w * 0.6, Y - TOP + 1, w * 0.7, 2.4, "232,244,255", 0.4 * a);
+    kage1(ctx, "mu_tebune3", X - cam, Y - TOP, w, a, t, true);
+  }
+}
+// 前の晩の港：ミサゴの七輪から、煙がまっすぐ上がる
+function minatoYoru(ctx, cam, flags, t) {
+  minato(ctx, cam, flags, t);
+  if (!flags.tie_misago) return;
+  for (let i = 0; i < 30; i++) {
+    const u = (t * 0.1 + i / 30) % 1;
+    const x = 1650 - cam + Math.sin(t * 0.6 + u * 5) * 7 * u;
+    nijimi(ctx, x, 530 - u * 260, 13 + u * 26, "176,188,218", 0.2 * Math.min(1, u * 8) * (1 - u));
+  }
+  glow(ctx, 1650 - cam, 560, 60, "255,150,70", 0.3 + 0.05 * Math.sin(t * 8));
+}
+
 const IE = new Set(["home_now", "home_yoru", "home_asa", "kuchi"]);
-const DRAW = { kako_oya: kako, tou_oya: tou, uro_oya: uro, nagisa_taiko: nagisa, port_past: ichiban, port_dusk: kishi, toki_now: mori, hanare, port_now: minatoNow };
+const DRAW = { kako_oya: kako, tou_oya: tou, uro_oya: uro, nagisa_taiko: nagisa, port_past: ichiban, port_dusk: kishi, toki_now: mori, hanare, port_now: minatoNow, hill_oya: okaOya, port_yoru: minatoYoru };
 export function drawButai(ctx, cam, scene, flags, t, actors) {
   if (IE.has(scene.id)) return hashira(ctx, cam, scene.id, flags);
   const fn = DRAW[scene.id] || (scene.place === "port" && scene.width === 3080 ? minato : null);

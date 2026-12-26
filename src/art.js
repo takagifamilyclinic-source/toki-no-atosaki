@@ -225,6 +225,7 @@ export const HAVE = [
   "bg_hillcellar_oya",
   "bg_hillcellar_yu",
   "op_kage5",
+  "op_asakane",
   "npc_kane",
   "npc_kane2",
   "npc_kane2_te",
@@ -262,8 +263,8 @@ export const HAVE = [
   "obj_yagura",
   // 町の人と、座った姿・物（tools/murabito.py）
   ...["iwa1", "iwa2", "iwa3", "iwa4", "iwa5", "iwa6", "senzo", "senzo_w1", "senzo_w2", "mukashi6", "iwa2_w1", "iwa2_w2", "mukashi6_w1", "mukashi6_w2", "mukashi1", "mukashi2", "mukashi3", "mukashi4", "mukashi5", "mukashiko", "soma1", "soma2", "hama1", "hama2", "hama3", "shima1", "shima2", "shima3", "waka1", "waka2", "waka3", "waka4", "waka5", "waka1_s", "waka2_s", "waka3_s", "waka4_s", "waka5_s"].map((v) => "mu_" + v),
-  ...["kure1", "kure2", "kure3", "kure4", "kure5", "kure6", "kureko1", "kureko2", "toriko1", "toriko2", "toriko3", "hiwa_s", "kagiban_s", "hakari_s", "ishigashira_s", "ishigashira_w1", "ishigashira_w2", "homura_s", "homura_sn", "homura_n", "tsugumi_s", "tsugumi_z", "kid_s", "yumishi", "deshi_w1", "deshi_w2"].map((v) => "mu_" + v),
-  ...["iwabune", "iwabune2", "saku", "kaname", "kaname2", "tsuru", "kaeshi", "kishi", "hidoko", "tsutsumi", "yari", "ishi1", "ishi2", "ishi3", "ishi7", "ganji_t", "tsuchi", "yumi", "ura1", "ura2", "ura3", "nibune1", "nibune2", "tebune1", "tebune2", "yabure"].map((v) => "mu_" + v),
+  ...["kure1", "kure2", "kure3", "kure4", "kure5", "kure6", "kureko1", "kureko2", "toriko1", "toriko2", "toriko3", "hiwa_s", "kagiban_s", "hakari_s", "ishigashira_s", "ishigashira_w1", "ishigashira_w2", "homura_s", "homura_sn", "homura_n", "tsugumi_s", "tsugumi_z", "homura_z", "ganji_s", "ganji_w", "nagi_s", "sayo_s", "hayase_s", "hayase_k", "migiwa_s", "touma_s", "father_s", "misago_s", "hakari_kome", "kid_s", "yumishi", "deshi_w1", "deshi_w2"].map((v) => "mu_" + v),
+  ...["iwabune", "iwabune2", "saku", "kaname", "kaname2", "tsuru", "kaeshi", "kishi", "hidoko", "tsutsumi", "yari", "ishi1", "ishi2", "ishi3", "ishi7", "ganji_t", "tsuchi", "yumi", "ura1", "ura2", "ura3", "nibune1", "nibune2", "tebune1", "tebune2", "tebune3", "yabure", "kamome", "shichirin", "kaitate", "kainagare"].map((v) => "mu_" + v),
   "obj_donou1",
   "obj_donou2",
   "obj_kui1",

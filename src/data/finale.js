@@ -24,6 +24,11 @@ export const FINALE_SCENES = {
     big: 1.55, // 机や本棚が大きく描いてある部屋
     entryX: 420,
     title: "灯台の上の階",
+    bgAlt: [
+      // 20年前から帰った日の夕方と、支度をした日の夕方は、窓の外が赤い
+      { when: { all: ["z_modoru", { not: "z_note" }] }, name: "lhtop_now", tint: "yu" },
+      { when: { all: ["x_shitaku", { not: "x_yoru" }] }, name: "lhtop_now", tint: "yu" },
+    ],
     props: [],
     objs: [
       { id: "note", kind: "thing", x: 800, label: "机の帳面", event: "note" },

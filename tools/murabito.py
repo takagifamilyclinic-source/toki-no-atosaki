@@ -1025,6 +1025,171 @@ def ganji_t():
     return kasane(k.dasu().astype(np.float32), b)
 
 
+def kuro_ganji():
+    "20年前のガンジ：髪とひげが、まだ黒い"
+    a = rd("walk_ganji")
+    h, s, v, x, y, on = shirabe(a)
+    ke = on & (y < 0.302) & (s < 0.24) & (v > 0.24) & (x > 0.36) & (x < 0.82)
+    ke &= ~((y > 0.27) & ((x < 0.46) | (x > 0.71)))
+    return someru(a, ke, (66, 50, 44))
+
+
+def kome():
+    "米袋を肩にかついだハカリ（左向き）"
+    P = 40
+    a = np.pad(rd("npc_hakari"), ((0, 0), (P, P), (0, 0)))
+    H, W = a.shape[:2]
+    k = Kami(W, H)
+    c = (206, 184, 136)
+    m = k.sen((P + 66, 146), (P + 140, 112), 58)  # 肩から背へ、ななめに載る
+    k.nuru(m, c)
+    k.nuru(m & ~np.roll(m, 7, 0), (232, 214, 168))
+    k.nuru(m & ~np.roll(m, -11, 0), (166, 140, 96))
+    for p, q in [((P + 78, 116), (P + 92, 168)), ((P + 116, 96), (P + 132, 150))]:  # しばった縄
+        n = k.sen(p, q, 5) & m
+        k.nuru(n, (138, 104, 62))
+    k.fuchi(m)
+    kasane(a, k.dasu())
+    k = Kami(W, H)  # 袋を押さえる腕
+    so = k.sen((P + 92, 196), (P + 72, 172), 26)
+    k.nuru(so, (92, 112, 128))
+    k.nuru(so & ~np.roll(so, 4, 0), (120, 142, 158))
+    k.fuchi(so)
+    te = k.sen((P + 66, 160), (P + 62, 148), 17)
+    k.nuru(te, (244, 206, 182))
+    k.fuchi(te)
+    return kasane(a, k.dasu())
+
+
+# 20年前の灯台守・仲間・ミサゴが、床や石に座る
+SUWARI = {
+    "touma_s": ("npc_touma", 206, 32, (74, 56, 46), (66, 50, 42), (34, 36, 54), 104, 26, 1, 20),
+    "father_s": ("npc_father", 206, 32, (34, 38, 58), (30, 33, 50), (24, 26, 42), 104, 26, 1, 20),
+    "nagi_s": ("walk_nagi", 214, 60, (52, 56, 74), (46, 50, 66), (70, 50, 44), 142, 32, 2, 34),
+    "sayo_s": ("walk_sayo", 214, 60, (236, 226, 202), (224, 212, 186), (112, 66, 50), 142, 32, 2, 34),
+    "hayase_s": ("walk_hayase", 214, 60, (98, 68, 54), (88, 60, 48), (104, 68, 52), 150, 34, 2, 34),
+    "ganji_s": ("walk_ganji", 226, 60, (104, 108, 96), (94, 98, 86), (106, 74, 58), 150, 34, 2, 34),
+    "migiwa_s": ("walk_migiwa", 214, 60, (104, 74, 54), (94, 66, 50), (70, 50, 44), 146, 32, 2, 34),
+    "misago_s": ("npc_misago", 268, 108, (122, 94, 64), (112, 84, 58), (94, 66, 50), 158, 38, 1, 24),
+}
+
+
+def suwaru_hito(n):
+    na, koshi, sage, momo, sune, kutsu, haba, f, futo, hiro = SUWARI[n]
+    a = rd(na)
+    if na in ("npc_touma", "npc_father"):
+        a[172:, :44] = 0  # 提げた灯は、床に置いた
+    return suwari(a, koshi, sage, momo, sune, kutsu, haba=haba, f=f, futo=futo, hiro=hiro)
+
+
+def homura_z():
+    "床にあぐらをかいたホムラ（槍は無し）。衣のすそで、ももがかくれる"
+    b = np.asarray(Image.open("assets/mu_homura_n.webp").convert("RGBA")).astype(np.float32)
+    a = hirogeru(b, 40)
+    H, W = a.shape[:2]
+    o = np.zeros_like(a)
+    kasane(o, ashi(H, W, W / 2 + 4, 196, H - 66, HADA, HADA, (126, 82, 58), 46, 2))
+    return kasane(o, orosu(a, 316, 62))
+
+
+def kamome():
+    "羽を広げた鴎（右へ飛ぶ）"
+    k = Kami(120, 90)
+    shiro, hai, kuro = (240, 244, 248), (158, 176, 196), (52, 58, 76)
+    for p, q, w, c in [((60, 52), (30, 14), 15, hai), ((30, 14), (12, 12), 8, kuro), ((58, 54), (86, 58), 19, shiro), ((40, 56), (22, 62), 9, shiro), ((62, 50), (52, 8), 14, shiro), ((52, 8), (40, 2), 7, kuro)]:
+        m = k.sen(p, q, w)
+        k.nuru(m, c)
+        k.nuru(m & ~np.roll(m, -3, 0), tuple(v * 0.86 for v in c))
+        k.fuchi(m)
+    m = k.sen((92, 55), (92, 55), 17)
+    k.nuru(m, shiro)
+    k.fuchi(m)
+    k.nuru(k.sen((101, 57), (110, 60), 5), (236, 168, 62))
+    k.nuru(k.sen((95, 53), (95, 53), 4), kuro)
+    return k.dasu()
+
+
+def shichirin():
+    "魚をのせた七輪"
+    k = Kami(120, 90)
+    tsuchi = (176, 138, 104)
+    m = (k.Y > 34) & (k.Y < 86) & (abs(k.X - 60) < 40 - (k.Y - 34) * 0.2)
+    k.nuru(m, tsuchi)
+    k.nuru(m & (k.X < 36), tuple(v * 1.18 for v in tsuchi))
+    k.nuru(m & (k.X > 80), tuple(v * 0.72 for v in tsuchi))
+    k.nuru(m & (abs(k.Y - 44) < 3), (120, 90, 70))
+    k.fuchi(m)
+    mado = (abs(k.X - 60) < 13) & (abs(k.Y - 70) < 7)
+    k.nuru(mado, (255, 150, 60))
+    k.nuru(mado & (abs(k.X - 60) < 6), (255, 214, 120))
+    k.nuru((abs(k.X - 60) < 46) & (abs(k.Y - 32) < 3), (60, 60, 72))  # 網
+    s = k.sen((38, 24), (78, 24), 13)
+    k.nuru(s, (122, 146, 168))
+    k.nuru(s & (k.Y > 25), (214, 220, 224))
+    k.nuru(k.sen((56, 21), (68, 21), 4), (70, 52, 44))  # 焦げ
+    k.fuchi(s)
+    o = k.sen((84, 24), (96, 16), 5) | k.sen((84, 24), (96, 32), 5)
+    k.nuru(o, (92, 112, 134))
+    k.fuchi(o)
+    return k.dasu()
+
+
+def kai(tate):
+    "使いこまれた櫂。tate＝立てかけた姿、でなければ、波打ちぎわに寝た姿"
+    W, H = (64, 250) if tate else (250, 64)
+    k = Kami(W, H)
+    p = lambda u, v=0: (20 + 24 * (1 - u) + v, 10 + 230 * u) if tate else (10 + 230 * u, 24 + 18 * u + v)
+    ki, aka, kage = (150, 122, 92), (190, 162, 126), (104, 82, 62)
+    e = k.sen(p(0.0), p(0.7), 8)
+    hira = k.sen(p(0.7), p(0.98), 21)
+    for m in (e, hira):
+        k.nuru(m, ki)
+        k.nuru(m & ~np.roll(m, 2, 0), aka)
+        k.nuru(m & ~np.roll(m, -2, 0), kage)
+        k.fuchi(m)
+    k.nuru(k.sen(p(0.12), p(0.24), 5), kage)  # 握る所の、へこみ
+    for i in range(7):  # 柄の刻み
+        k.nuru(k.sen(p(0.32 + i * 0.035, -3), p(0.32 + i * 0.035, 3), 2), (62, 46, 38))
+    a = k.dasu()
+    ys = np.where((a[..., 3] > 0).any(1))[0]
+    return a[ys[0] : ys[-1] + 1]  # 上下の余白を切る（影が離れないように）
+
+
+def hayase_k():
+    "一番杭の頭に腰かけたハヤセ"
+    s = suwaru_hito("hayase_s")
+    p = np.asarray(Image.open("assets/obj_kui1.png").convert("RGBA").crop((0, 0, 56, 66)).resize((112, 132), Image.NEAREST)).astype(np.float32)
+    H, W = s.shape[:2]
+    o = np.zeros((H + 108, W, 4), np.float32)
+    x = (W - 112) // 2
+    o[H - 24 :, x : x + 112] = p
+    ue = np.zeros_like(o)
+    ue[:H] = s
+    return kasane(o, ue)
+
+
+def asakane():
+    "朝の鐘の浜を、丘から見おろした眺め（1枚絵）"
+    b = Image.open("assets/bg_kane_x_asa.jpg").convert("RGBA")
+    for n, x, h, hidari in [("npc_kane", 1164, 132, False), ("mu_ganji_w", 1050, 136, False)]:
+        im = Image.open(f"assets/{n}.png" if n.startswith("npc") else f"{sys.argv[1]}/{n}.png").convert("RGBA")
+        im = im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
+        k = Image.new("RGBA", b.size)
+        k.paste((30, 34, 60, 90), (x - 40, 664, x + 40, 676))
+        b = Image.alpha_composite(b, k)
+        b.alpha_composite(im, (x - im.width // 2, 672 - h))
+    return np.asarray(b.crop((300, 268, 1420, 898)).resize((1600, 900), Image.LANCZOS)).astype(np.float32)
+
+
+def tebune3():
+    "若い水先がこぎ、舳先に小さい影が座っている舟（左へ進む・遠くの影）"
+    from kiri import tebune, norite
+
+    a = tebune(1)
+    ko = norite(np.zeros_like(a), "walk_homura", 232, 108, 58, 0.8, True)
+    return kasane(ko, a)
+
+
 if __name__ == "__main__":
     out = sys.argv[1]
     names = [x for x in sys.argv[2:] if not x.startswith("--")]
@@ -1039,6 +1204,7 @@ if __name__ == "__main__":
     TSUKURU |= {f"obj_ura{i}": (lambda i=i: kobune_ura(i)) for i in (1, 2, 3)}
     TSUKURU |= {"obj_saku": saku, "obj_iwabune2": lambda: iwabune(True)}
     TSUKURU |= {"obj_iwabune": iwabune, "obj_kaname": lambda: kaname(3), "obj_kaname2": lambda: kaname(26), "obj_tsuru": tsuru, "obj_kaeshi": kaeshi}
+    TSUKURU |= {n: (lambda n=n: suwaru_hito(n)) for n in SUWARI} | {"ganji_w": kuro_ganji, "hakari_kome": kome, "obj_kaitate": lambda: kai(True), "obj_kainagare": lambda: kai(False), "homura_z": homura_z, "kamome": kamome, "obj_shichirin": shichirin, "tebune3": tebune3, "hayase_k": hayase_k}
     for n, f in TSUKURU.items():
         if names and n not in names:
             continue

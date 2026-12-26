@@ -286,14 +286,105 @@ export const since = (flags, f, t) => {
   else if (mark[f] === undefined) mark[f] = t;
   return flags[f] ? t - mark[f] : -1;
 };
+const yaw = (v) => {
+  const u = Math.max(0, Math.min(1, v));
+  return u * u * (3 - 2 * u);
+};
+// 戦いのあと：イサリが口を開け、飲まれた日々が、水になって砂の上へあふれる。奥に、家の窓の灯が1つ
+function kuchi(ctx, s, mado, t) {
+  want("isa_7a");
+  const im = ART.isa_7a;
+  const de = yaw(s / 2.4);
+  const w = OKI.w * 1.2; // 沖にいる時より、近い
+  const h = OKI.h * 1.2;
+  const x = 1190 + (1 - de) * 220;
+  const y = 40 + Math.sin(t * 0.7) * 3;
+  if (im) {
+    ctx.save();
+    ctx.globalAlpha = de;
+    ctx.drawImage(im, x, y, w, h);
+    ctx.restore();
+  }
+  const mx = x + 0.405 * w;
+  const my = y + 0.53 * h;
+  if (mado >= 0) {
+    // 町の灯が流れ出て、窓の灯だけが残る
+    const a = yaw(mado / 1.6);
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.scale(0.62, 1.06);
+    const q = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.25 * w);
+    q.addColorStop(0, `rgba(9,12,26,${0.97 * a})`);
+    q.addColorStop(0.62, `rgba(9,12,26,${0.95 * a})`);
+    q.addColorStop(1, "rgba(9,12,26,0)");
+    ctx.fillStyle = q;
+    ctx.fillRect(-0.26 * w, -0.26 * w, 0.52 * w, 0.52 * w);
+    ctx.restore();
+    const f = yaw((mado - 0.7) / 1.4) * (0.94 + 0.06 * Math.sin(t * 6));
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(mx, my - 4, 0, mx, my - 4, 92);
+    g.addColorStop(0, `rgba(255,190,104,${0.62 * f})`);
+    g.addColorStop(1, "rgba(255,150,70,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(mx - 92, my - 96, 184, 184);
+    ctx.restore();
+    ctx.globalAlpha = f;
+    ctx.fillStyle = "#3a2a24";
+    ctx.fillRect(mx - 13, my - 20, 26, 32);
+    ctx.fillStyle = "#ffd98a";
+    for (const [a1, b1] of [[-10, -17], [1.5, -17], [-10, -2.5], [1.5, -2.5]]) ctx.fillRect(mx + a1, my + b1, 8.5, 11.5);
+    ctx.globalAlpha = 1;
+  }
+  // 口から砂へ落ちて、左へ走る水
+  const r = yaw((s - 0.9) / 1.2);
+  if (r <= 0) return;
+  const saki = 1560 - Math.max(0, s - 1.1) * 380; // 水の先
+  ctx.save();
+  const hi = (Y) => saki + (Y - 560) * 0.5 + 26 * Math.sin(Y * 0.047 + t * 1.1) + 13 * Math.sin(Y * 0.13 - t * 1.7);
+  const g = ctx.createLinearGradient(0, 552, 0, 800);
+  g.addColorStop(0, `rgba(58,98,162,${0.1 * r})`);
+  g.addColorStop(0.18, `rgba(48,92,164,${0.62 * r})`);
+  g.addColorStop(1, `rgba(30,64,130,${0.74 * r})`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(1700, 552);
+  for (let Y = 552; Y <= 806; Y += 6) ctx.lineTo(hi(Y), Y);
+  ctx.lineTo(1700, 806);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineCap = "round";
+  for (const [d, lw, c] of [[0, 5, 0.75], [16, 2.4, 0.42], [40, 1.6, 0.26]]) {
+    ctx.strokeStyle = `rgba(232,244,255,${c * r})`;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let Y = 556; Y <= 806; Y += 6) ctx[Y === 556 ? "moveTo" : "lineTo"](hi(Y) + d + 5 * Math.sin(Y * 0.09 + t * 2 + d), Y);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 26; i++) { // 流れの筋
+    const Y = 566 + ((i * 37) % 226);
+    const u = (t * (0.28 + (i % 5) * 0.03) + i * 0.137) % 1;
+    const X = 1680 - u * 1500;
+    if (X < hi(Y) + 20) continue;
+    ctx.strokeStyle = `rgba(214,234,255,${0.6 * r * Math.sin(u * Math.PI)})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(X, Y);
+    ctx.lineTo(X + 46 + (i % 4) * 18, Y + Math.sin(i + t) * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 export function drawHama(ctx, cam, flags, t) {
   ctx.save();
   ctx.translate(-cam, 0);
   if (!flags.x_nekiri) {
+    const aku = since(flags, "x_isari", t); // 口を開けて、暗がりから出てくる
+    if (aku >= 0) kuchi(ctx, aku, since(flags, "x_mado", t), t);
     // 暗がりの灯。来た時から、ずっとある
     const x = 1522 + Math.sin(t * 0.6) * 7;
     const y = 318 + Math.sin(t * 0.83 + 1) * 4;
-    const k = 0.86 + 0.09 * Math.sin(t * 5.1) + 0.05 * Math.sin(t * 11.3);
+    const k = (0.86 + 0.09 * Math.sin(t * 5.1) + 0.05 * Math.sin(t * 11.3)) * (aku < 0 ? 1 : Math.max(0, 1 - aku / 1.2));
     ctx.globalCompositeOperation = "lighter";
     for (const [r, a] of [[92, 0.3], [30, 0.6], [8, 1]]) {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);

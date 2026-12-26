@@ -278,7 +278,7 @@ t("台本の点検：来る人・去る人", () => {
     if (p == null || p === "@") return;
     const [x, y] = Array.isArray(p) ? p : [p];
     assert.ok(x >= -160 && x <= 3260, `${where} x=${x}`);
-    if (y != null) assert.ok(y >= 300 && y <= 740, `${where} y=${y}`);
+    if (y != null) assert.ok(y >= 190 && y <= 740, `${where} y=${y}`); // いちばん高い所＝8章の地下の、階段の上
   };
   const e = (name) => E.has(name);
   const check = (cmds, ev, kita) => {
