@@ -2458,6 +2458,15 @@ t("心残り: 4本とも最初から最後まで流れる。二つ名が付き�
   assert.equal(s.heroes.nagi.futa, "toudaimori");
   assert.equal(s.sceneId, "hill_now");
   assert.equal(cond(K.KOKORO_FOG.hill_now, s.flags), false);
+  // 板を見に行かないまま8章へ進んだら、8章の話の前に霧が晴れる。心残りの続きは、そのあとでもできる
+  s = mk([...base, "ch8", "w_end2"]);
+  run(s, "n_kiri");
+  assert.equal(cond(K.KOKORO_FOG.port_now, s.flags), true);
+  assert.match(run(s, "granny"), /霧は晴れていた。.*浜の子が、絵本をかかえて/);
+  assert.equal(cond(K.KOKORO_FOG.port_now, s.flags), false);
+  assert.equal(cond(K.KOKORO_FOG.hill_now, s.flags), false);
+  assert.match(run(s, "n_board"), /間（ま）があった/);
+  assert.equal(s.flags.n_ban, true);
 
   // ツグミ
   s = mk(base);
@@ -2539,14 +2548,14 @@ t("寄り道「300年取りに来ない客」: 300年前→150年前→現在。
   // 閉じているあいだは出ない
   setFlag(s, "i_end");
   for (const objs of Object.values(T.TSUTSUMI_OBJS)) for (const o of objs) assert.equal(cond(o.when, s.flags), false);
-  assert.doesNotMatch(run("m_pilot"), /イサリ/);
+  assert.doesNotMatch(run("m_pilot"), /シオジ/);
   setFlag(s, "kokoro");
   assert.equal(cond(T.TSUTSUMI_OBJS.port_now[0].when, s.flags), true);
   assert.equal(cond(T.TSUTSUMI_OBJS.hill_past[0].when, s.flags), false);
   assert.match(run("tz_tana"), /300年取りに来ない客/);
   assert.match(run("tz_tana"), /片方を持った者が来るまで/);
-  assert.doesNotMatch(run("m_pilot"), /イサリ/); // 札を預かる前
-  assert.match(run("tz_hako"), /河口の、イサリ/);
+  assert.doesNotMatch(run("m_pilot"), /シオジ/); // 札を預かる前
+  assert.match(run("tz_hako"), /河口の、シオジ/);
   assert.match(run("m_pilot"), /岬の結びの者が届けた/);
   assert.match(run("tz_hako"), /預かり物に預かり物で返された/);
   assert.doesNotMatch(run("s_ninai"), /半分の札/); // 帳を見る前

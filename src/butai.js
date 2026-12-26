@@ -958,7 +958,7 @@ function takibi(ctx, x, y, t, i, k = 1) {
       box(-w + 4 * u * Math.sin(t * 6.3 + i * 1.7 + j * 0.16), -12 - j, 2 * w, d);
     }
 }
-const kiribi = (flags) => flags.kokoro && flags.i_end && !flags.n_ban;
+const kiribi = (flags) => flags.kokoro && flags.i_end && !flags.n_ban && !flags.n_hare;
 function minatoNow(ctx, cam, flags, t) {
   minato(ctx, cam, flags, t);
 }

@@ -293,6 +293,7 @@ const yaw = (v) => {
 // 戦いのあと：イサリが口を開け、飲まれた日々が、水になって砂の上へあふれる。奥に、家の窓の灯が1つ
 function kuchi(ctx, s, mado, t) {
   want("isa_7a");
+  want("mu_kaitate"); // このあと、ナギが突いていく櫂
   const im = ART.isa_7a;
   const de = yaw(s / 2.4);
   const w = OKI.w * 1.2; // 沖にいる時より、近い
