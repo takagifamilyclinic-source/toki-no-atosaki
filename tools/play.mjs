@@ -42,6 +42,8 @@ async function one(job) {
     ok ? r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
   });
   await pg.goto("https://ev.test/blank");
+  // zenkai:true＝間を空けて始めた時の「前回まで」を見せる（書かなければ、すぐ場面から始まる）
+  if (!job.zenkai) await pg.evaluate(() => localStorage.setItem("toki.yomi.v1", JSON.stringify({ t: Date.now(), log: [] })));
   if (job.save) await pg.evaluate((str) => localStorage.setItem("toki.save.v1", str), fs.readFileSync(job.save, "utf8"));
   else await pg.evaluate(async (job) => {
     const { newState } = await import("/src/state.js");

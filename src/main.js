@@ -41,6 +41,8 @@ import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
+import { createKioku, createYomi, hitYomiBtn, hitYomiSay, drawYomiBtn, YOMI_BTN, YOMI_SAY } from "./yomi.js";
+import { zenkaiOf } from "./data/zenkai.js";
 import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
 import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
@@ -130,6 +132,9 @@ const eveThere = !!loadEve(storage);
 let s = newState();
 let runner = createRunner(s, GUARD);
 let savedExists = hasSave(storage);
+const kioku = createKioku(storage); // 過ぎたせりふ
+let yomi = null; // 読み返しか「前回まで」を開いているあいだ
+let yomiAto = null; // いちばんあとに覚えたせりふ
 let ask = null; // 題の画面の確かめ。"fresh"＝はじめから／"eve"＝前の日から
 let holdId = null; // 早歩きに使っている指
 let screen = "title";
@@ -221,6 +226,7 @@ function toLogical(ev) {
 
 function save() {
   if (saveTo(storage, s)) savedExists = true;
+  kioku.keep();
 }
 
 function say(text) {
@@ -365,6 +371,10 @@ function begin(how) {
   menuOpen = false;
   wasBusy = false;
   fade = null;
+  // 間が空いてから始めた時は、ここまでの話を先に見せる
+  if (how === "fresh") kioku.clear();
+  yomiAto = null;
+  yomi = how !== "fresh" && (how === "eve" || kioku.aita()) && zenkaiOf(s.flags) ? createYomi(kioku, s.flags, true) : null;
   afterArrive();
   pinBgm("win", battleTune("", s.heroes.nagi ? s.heroes.nagi.lv : 1));
 }
@@ -396,7 +406,13 @@ function down(px, py, id) {
     } else if (eveThere && ui.hitBtn(ui.TITLE_BTN.eve, px, py)) ask = "eve";
     return;
   }
+  if (yomi) {
+    yomi.down(px, py);
+    if (yomi.closed) tojiYomi();
+    return;
+  }
   if (fade) return;
+  if (runner.view && runner.view.kind === "say" && yomiMado() && hitYomiSay(px, py)) return void akeYomi();
   if (runner.busy) {
     if (battle) battle.tap(px, py);
     else if (beat) beat.tap();
@@ -407,6 +423,7 @@ function down(px, py, id) {
       const i = ui.hitChoice(runner.view, px, py);
       if (i >= 0) {
         sfx("ok");
+        kioku.add("", "▷ " + runner.view.opts[i][0], bashoNa());
         runner.choose(i);
       }
     } else {
@@ -444,6 +461,7 @@ function down(px, py, id) {
     sfx("ok");
     return;
   }
+  if (hitYomiBtn(px, py)) return void akeYomi();
   if (hitBeadBtn(s, px, py)) {
     sfx("open");
     bag = createBeads(s);
@@ -580,6 +598,7 @@ function padNow() {
 }
 
 function onUp(ev) {
+  if (yomi) yomi.up();
   if (padTouch && (!ev || ev.pointerId === padTouch.id)) {
     const p = padTouch;
     padTouch = null;
@@ -598,6 +617,7 @@ function onUp(ev) {
 
 // 指を置いたまま動かすと、主人公が指を追いかける
 function onMove(ev) {
+  if (yomi) return void yomi.move(toLogical(ev).y);
   if (padTouch && ev.pointerId === padTouch.id) {
     const q = toLogical(ev);
     padTouch.x = q.x;
@@ -683,12 +703,17 @@ function update(dt) {
   updateSound();
   if (toast && (toast.t -= dt) <= 0) toast = null;
   if (screen !== "play") return;
+  if (yomi) return void yomi.update(dt); // 開いているあいだは、話も戦いも待つ
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   if (melt && (melt.t += dt) >= melt.dur) melt = null;
   const gap = runner.view && runner.view.kind === "ma" ? runner.view : null; // 間のあいだは、窓が無いので下げる
   const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : talkUp(SCENES[s.sceneId])) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   runner.tick(dt * 1000);
+  if (runner.view && runner.view.kind === "say" && runner.view !== yomiAto) {
+    yomiAto = runner.view;
+    kioku.add(yomiAto.who, yomiAto.text, bashoNa());
+  }
   wasureru();
   // 字が出るたびに小さく鳴らす（3字に1回）
   if (runner.view && runner.view.kind === "say" && runner.view.typed) {
@@ -1074,14 +1099,15 @@ function draw() {
   const here = s.mode === "scene" ? SCENES[s.sceneId] : null;
   const eraName = era === s.era ? eraNameOf(here, ERA_NAME[era]) : ERA_NAME[era];
   if (!movie) ui.drawLabel(ctx, `${eraName}　${title}`, VERSION);
-  if (s.flags.watch && !runner.busy) ui.drawWatch(ctx, s, time, eraName);
+  if (s.flags.watch && !runner.busy && !yomi) ui.drawWatch(ctx, s, time, eraName);
   if (menuOpen) ui.drawMenu(ctx, s);
-  if (!runner.busy && !menuOpen) {
+  if (!runner.busy && !menuOpen && !yomi) {
     drawBagBtn(ctx);
     drawTeamBtn(ctx, s);
     drawBeadBtn(ctx, s);
     drawMapBtn(ctx);
     drawSndBtn(ctx, SND_PLAY);
+    drawYomiBtn(ctx, YOMI_BTN);
   }
   if (battle) battle.draw(ctx, time);
   // まんなかでの会話のあいだは、海の図を後ろに出したままにする
@@ -1097,15 +1123,17 @@ function draw() {
     // 終章の一枚絵（x_）の上では、せりふの窓を使う（だれが話しているか分かるように）
     if (movie && !(runner.pic && runner.pic.startsWith("x_"))) drawCaption(ctx, saying, time);
     else ui.drawSay(ctx, saying, time);
+    if (yomiMado()) drawYomiBtn(ctx, YOMI_SAY, true);
   }
   if (runner.view && runner.view.kind === "choice") ui.drawChoice(ctx, runner.view);
+  if (yomi) yomi.draw(ctx, time);
   if (toast) ui.drawToast(ctx, toast.text);
   drawPadUi();
 }
 
 // 「決定」の丸、指の十字キー、コントローラで選んでいる所の枠
 function drawPadUi() {
-  const a = nearAct();
+  const a = yomi ? null : nearAct();
   if (a) {
     ctx.fillStyle = "rgba(16,22,34,0.72)";
     ctx.beginPath();
@@ -1161,6 +1189,7 @@ function focusRects() {
     if (ask) return [b.cont, b.fresh];
     return [savedExists && b.cont, b.fresh, eveThere && b.eve].filter(Boolean);
   }
+  if (yomi) return yomi.rects();
   if (fade) return [];
   if (runner.busy) {
     if (battle) {
@@ -1189,6 +1218,24 @@ function focusRects() {
   return [];
 }
 
+// 読み返し。1枚絵の字幕のあいだは、絵をさえぎらないようにボタンを出さない
+const yomiMado = () => !battle && !beat && !roll && !shop && !sea && !(runner.pic && !runner.pic.startsWith("x_"));
+function bashoNa() {
+  const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  return `${eraNameOf(sc, ERA_NAME[s.era])}　${sc ? sc.title : "潮待の入り江"}`;
+}
+function akeYomi() {
+  sfx("open");
+  yomi = createYomi(kioku, s.flags);
+  target = null;
+  pending = null;
+  route = [];
+}
+function tojiYomi() {
+  sfx("close");
+  yomi = null;
+}
+
 function press(px, py) {
   down(px, py, null);
   holding = false;
@@ -1205,8 +1252,12 @@ function pollPad() {
   gpDir = r.dir;
   if (!gp) return;
   if (r.a || r.b || r.start || r.bag || r.team || r.bead || r.tap.x || r.tap.y) gpUsed = true;
+  if (yomi) {
+    if (r.held.y && !yomi.mae) yomi.scroll(-r.held.y * 14);
+    if (r.b || r.yomi || (r.a && yomi.mae)) return void tojiYomi();
+  } else if (r.yomi && screen === "play" && !fade && !menuOpen && !bag && (!runner.busy || (runner.view && runner.view.kind === "say" && yomiMado()))) return void akeYomi();
   const rects = focusRects();
-  const key = [screen, battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", bag ? "bag" : shop ? "shop" : sea ? "sea" : rects.length].join("/");
+  const key = [screen, yomi ? "yomi" + yomi.men : "", battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", bag ? "bag" : shop ? "shop" : sea ? "sea" : rects.length].join("/");
   if (key !== focusKey) {
     focusKey = key;
     focus = 0;
@@ -1217,7 +1268,8 @@ function pollPad() {
       const m = rects[Math.min(focus, rects.length - 1)];
       press(m.x + m.w / 2, m.y + m.h / 2);
     } else if (r.b) {
-      if (bag) {
+      if (yomi) tojiYomi();
+      else if (bag) {
         bag = null;
         sfx("close");
         save();
@@ -1228,7 +1280,7 @@ function pollPad() {
     }
     return;
   }
-  if (screen !== "play" || fade) return;
+  if (screen !== "play" || fade || yomi) return;
   if (runner.busy) {
     if (r.a && !shop && !sea) press(640, 300); // セリフを送る・戦いの知らせを閉じる
     return;
