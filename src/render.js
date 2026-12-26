@@ -3,7 +3,7 @@ import { test } from "./cond.js";
 import { LAND, PLACES, SHAPES, W, H } from "./data/world.js";
 import { visibleObjs, visibleExits, labelOf } from "./scene.js";
 import { drawChika } from "./miseba.js";
-import { drawKane, drawHamabe, hamaPeople, hamaOnly, tsunaPerson } from "./kane.js";
+import { drawKane, drawHamabe, hamaPeople, hamaOnly, tsunaPerson, tsunaTe, drawKoOnna, drawKoKane } from "./kane.js";
 import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
 import { drawArt, drawBg, setShade, ART, coming, bgComing } from "./art.js";
 import { shiftAt } from "./relief.js";
@@ -724,7 +724,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   }
   const drawables = [];
   // bare＝戦いのあいだ。場面の人や物、出口の札は描かない
-  for (const o of bare ? [] : visibleObjs(scene, s.flags)) drawables.push({ y: o.kind === "person" ? 560 : painted && isFune(o) ? (inFront(scene) ? 900 : isWakare(scene) ? 300 : 556) : 556, o }); // 物（船など）は、人の後ろに
+  const here = bare ? [] : visibleObjs(scene, s.flags);
+  for (const o of here) drawables.push({ y: o.kind === "person" ? 560 : painted && isFune(o) ? (inFront(scene) ? 900 : isWakare(scene) ? 300 : 556) : 556, o }); // 物（船など）は、人の後ろに
   for (const a of actors) drawables.push({ y: a.y, a });
   for (const r of roamers) drawables.push({ y: r.y, r });
   if (painted && hamaOnly(scene)) for (const q of hamaPeople(ctx, cam, s.flags, t, playerX, bare)) drawables.push({ y: q.y, q });
@@ -789,7 +790,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       }
       // 仲間になる人は、町に立っているときも同じコマで動く
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
-      if (!art || !draw(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || !coming(art)) person(ctx, x, foot - 8, o.color, t, false);
+      if (painted && tsunaTe(scene, o, playerX, t) && draw(x, foot - 2, big, () => drawKoOnna(ctx, x, foot, big, t))) ;
+      else if (!art || !draw(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || !coming(art)) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (painted && isFune(o) && placeOf(scene)) drawFune(ctx, scene, o, cam, t, lamp, alt && alt.tint); // 水ぎわや地面に合わせて置く（fune.js）
     else if (THING_ART[o.id]) {
@@ -801,7 +803,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
         ctx.rect(0, 0, 1280, clipY);
         ctx.clip();
       }
-      drawArt(ctx, an, x, ay || foot + 6, ah);
+      const onna = o.id === "kane_chiisai" && here.find((v) => tsunaTe(scene, v, playerX, t));
+      if (o.id === "kane_chiisai" && drawKoKane(ctx, x, foot + 6, ah, t, onna && [onna.x - cam, foot, 132 * big1])) ;
+      else drawArt(ctx, an, x, ay || foot + 6, ah);
       if (clipY) ctx.restore();
     }
     if (talk) continue;

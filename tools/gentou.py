@@ -696,8 +696,15 @@ def bar(a, x0, y0, x1, y1, col=WOOD, hi=WOOD_L, lo=WOOD_D):
             a[y : y + 8, (x0 + x1) // 4 * 2 : (x0 + x1) // 4 * 2 + 2, :3] = lo
 
 
-def obj_kane(rope=True):
+def obj_kane(rope=True, part=None):
+    # part：waku＝枠だけ／tsuri＝鐘だけ／tsuna＝綱の1こま（分けて、src/kane.js が揺らす）
     W, H = 176, 208
+    if part == "tsuna":
+        a = np.zeros((8, 8, 4), np.float32)
+        a[:] = (60, 40, 28, 255)
+        for y0, col in ((0, (222, 188, 134)), (2, (168, 130, 84)), (4, (222, 188, 134)), (6, (168, 130, 84))):
+            a[y0 : y0 + 2, 2:6, :3] = col
+        return a
     a = np.zeros((H, W, 4), np.float32)
     d = bg("kane_dusk")
     c = d[88:226, 1126:1240]
@@ -706,6 +713,11 @@ def obj_kane(rope=True):
     y = lum(c)[..., None]
     g = np.clip(y * np.array([0.86, 1.2, 1.0]) * 1.25 + np.array([2, 8, 6]), 0, 255)
     b = dots(np.concatenate([g, (m * 255.0)[..., None]], 2), 82, 98)
+    if part == "tsuri":
+        q = np.zeros((104, 82, 4), np.float32)
+        over(q, b, 0, 6)
+        q[0:10, 37:45] = (36, 28, 32, 255)
+        return q
     bar(a, 22, 40, 38, 206)
     bar(a, 138, 40, 154, 206)
     bar(a, 10, 194, 52, 208)
@@ -721,6 +733,8 @@ def obj_kane(rope=True):
         a[6 + i : 8 + i, x0:x1] = (24, 18, 26, 255)
         a[6 + i : 8 + i, x0 + 2 : x1 - 2, :3] = np.array((128, 72, 56), np.float32) * (1.12 if i % 8 < 2 else 0.86 if i % 8 > 5 else 1)
     a[40:44, 2:174] = (24, 18, 26, 255)
+    if part == "waku":
+        return a
     over(a, b, W // 2 - b.shape[1] // 2, 58)
     a[52:62, 84:92] = (36, 28, 32, 255)
     # 綱
@@ -1277,7 +1291,7 @@ MAKE = {
 }
 
 
-OBJ = {"obj_kane": obj_kane, "obj_nabe": obj_nabe, "obj_ashita": obj_ashita}
+OBJ = {"obj_kane": obj_kane, "obj_kane_waku": lambda: obj_kane(part="waku"), "obj_kane_tsuri": lambda: obj_kane(part="tsuri"), "obj_kane_tsuna": lambda: obj_kane(part="tsuna"), "obj_nabe": obj_nabe, "obj_ashita": obj_ashita}
 
 
 def save(n, a, out, write):

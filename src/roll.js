@@ -206,7 +206,7 @@ const CUTS = [
     foot: 626,
     tint: "yu",
     nabe: 800,
-    who: [["npc_kane", 940, "鐘撞きの女"]],
+    who: [["npc_kane_oro", 940, "鐘撞きの女"]],
   },
   {
     bar: 37,

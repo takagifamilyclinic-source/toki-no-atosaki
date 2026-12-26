@@ -74,6 +74,70 @@ export function drawKane(ctx, cam, bg, t) {
   ctx.restore();
 }
 
+// ---- 港の小さな鐘 ----
+// 枠・鐘・綱を分けて描く。鳴ると鐘が揺れ、綱は、そばに立つ女の手までつながる
+let ko = [];
+export const tollKo = (t) => {
+  ko = ko.filter((v) => t >= v && t - v < 8).concat(t);
+};
+const lastKo = (t) => (ko.length && t >= ko[ko.length - 1] ? t - ko[ko.length - 1] : 99);
+// 女が綱を握っているか（鐘を背にして話す時は、手を離して、綱はまっすぐ下がる）
+export const tsunaTe = (scene, o, playerX, t) => (scene.id === "port_now" || scene.id === "port_yu") && o.id === "kane_onna_now" && (playerX < o.x || lastKo(t) < 1.6);
+export function drawKoOnna(ctx, x, foot, h, t) {
+  const p = pull(lastKo(t));
+  want("npc_kane2_te");
+  ctx.save();
+  ctx.translate(x, foot);
+  ctx.rotate(-0.05 * p);
+  ctx.scale(1 + 0.02 * p, 1 - 0.055 * p);
+  const ok = drawArt(ctx, "npc_kane2_te", 0, 0, h, true, p ? 0 : breath(t, 2));
+  ctx.restore();
+  return ok;
+}
+// hand＝綱を握っている人の足もと [x, y, 背の高さ]
+export function drawKoKane(ctx, x, foot, h, t, hand) {
+  for (const n of ["obj_kane_waku", "obj_kane_tsuri", "obj_kane_tsuna"]) want(n);
+  if (!ART.obj_kane_waku || !ART.obj_kane_tsuri || !ART.obj_kane_tsuna) return false;
+  const k = h / 208;
+  const th = -ko.reduce((m, v) => (t < v ? m : m + 0.26 * Math.exp(-(t - v) / 1.5) * Math.sin(((t - v) * PI2) / 0.95)), 0);
+  drawArt(ctx, "obj_kane_waku", x, foot, h);
+  const py = foot - h + 54 * k;
+  const ax = x - 98 * k * Math.sin(th); // 舌の先
+  const ay = py + 98 * k * Math.cos(th);
+  const p = pull(lastKo(t));
+  let bx = x - 60 * k * Math.sin(th * 0.7);
+  let by = ay + 46 * k;
+  let sag = 0;
+  if (hand) {
+    bx = hand[0] - 0.167 * hand[2];
+    by = hand[1] - hand[2] * (0.62 - 0.04 * p);
+    sag = 15 * (1 - p) + 1;
+  }
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2 + 2 * sag;
+  const n = Math.max(2, Math.round((Math.hypot(bx - ax, by - ay) + sag) / (7 * k)));
+  let lx = ax;
+  let ly = ay;
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    const qx = (1 - u) ** 2 * ax + 2 * u * (1 - u) * mx + u * u * bx;
+    const qy = (1 - u) ** 2 * ay + 2 * u * (1 - u) * my + u * u * by;
+    ctx.save();
+    ctx.translate((lx + qx) / 2, (ly + qy) / 2);
+    ctx.rotate(Math.atan2(qy - ly, qx - lx) - Math.PI / 2);
+    drawArt(ctx, "obj_kane_tsuna", 0, 4.4 * k, 8.8 * k);
+    ctx.restore();
+    lx = qx;
+    ly = qy;
+  }
+  ctx.save();
+  ctx.translate(x, py);
+  ctx.rotate(th);
+  drawArt(ctx, "obj_kane_tsuri", 0, 102 * k, 104 * k);
+  ctx.restore();
+  return true;
+}
+
 // ---- 綱を引く人 ----
 // 話のあいだ、綱のそばまで歩いて行って握る。鐘が鳴るたびに、体ごと沈む。x＝立つ所（絵の手が、綱の所へ来る）
 const HIKU = {

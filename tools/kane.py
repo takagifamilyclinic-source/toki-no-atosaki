@@ -14,7 +14,14 @@ def ramp(y, cols, stops=(0, 0.3, 0.62, 1.0)):
     return np.stack([np.interp(y, stops, [c[i] for c in cols]) for i in range(3)], -1).astype(np.float32)
 
 
-def make(old, rope=True, hide=False):
+# 綱を握って上げている腕（ひじから先）
+UDE = [(161, 124), (166, 125), (165, 112), (167, 102), (178, 99), (190, 103), (195, 112), (192, 122), (187, 124), (185, 138), (180, 150), (172, 153), (166, 149), (163, 141), (161, 131)]
+# 桃色の肩掛け（8章の文に合わせる）
+KATA = [(104, 98), (96, 106), (84, 110), (75, 122), (70, 140), (78, 146), (92, 141), (106, 143), (120, 149), (134, 153), (146, 147), (156, 139), (164, 128), (158, 116), (147, 109), (142, 108), (135, 127), (124, 113), (112, 100)]
+
+
+def make(old, rope=True, hide=False, oro=False):
+    # oro：手を下ろす（鐘から離れた所で使う）
     # rope=False：綱なし・切り詰めない／hide：綱を描かないが、綱のある絵と同じ大きさに切る（鐘の浜で、背景の綱を握る）
     a = np.asarray(Image.open("assets/npc_uriko.png").convert("RGBA")).astype(np.float32)
     H, W = a.shape[:2]
@@ -60,6 +67,14 @@ def make(old, rope=True, hide=False):
         HR = ((16, 14, 24), (34, 30, 44), (62, 56, 74), (96, 88, 108))
     for k, cols, g in ((scarf, SC, 1.5), (top, TP, 1.5), (skirt, SK, 1.75), (hair, HR, 2.3)):
         c[k] = ramp(np.clip(y * g, 0, 1), cols)[k]
+    if old:
+        k = (cv2.morphologyEx(top.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0) & area(KATA) & solid & ~((R > G * 1.16) & (R > B * 1.2))
+        c[k] = ramp(np.clip(y * 1.62, 0, 1), ((104, 48, 66), (186, 104, 122), (236, 158, 168), (255, 208, 208)))[k]
+        low = k & ~np.roll(k, -1, 0) & (Y > 120)  # すそ（濃い筋と、ふさ）
+        for yy, xx in zip(*np.nonzero(low)):
+            c[yy - 1 : yy + 1, xx] = (138, 68, 88)
+            if xx % 4 < 2 and solid[min(H - 1, yy + 5), xx]:
+                c[yy + 1 : yy + 5, xx] = (222, 140, 152)
     # 手ぬぐいの、しぼりの点
     for x0, y0 in ((92, 30), (108, 20), (126, 14), (84, 48), (100, 44), (144, 18)):
         c[y0 : y0 + 4, x0 : x0 + 4] = np.array((74, 98, 158) if not old else (92, 92, 118), np.float32) * 0.6 + c[y0 : y0 + 4, x0 : x0 + 4] * 0.4
@@ -74,6 +89,19 @@ def make(old, rope=True, hide=False):
     k = solid
     e = k & ~(cv2.erode(k.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     out[e & (lum(c) > 52), :3] = (30, 22, 34)
+    if oro:
+        k = area(UDE) & (out[..., 3] > 0)
+        ude = np.zeros_like(out)
+        ys, xs = np.nonzero(k)
+        ude[np.minimum(H - 1, 299 - ys), xs - 4] = out[ys, xs]
+        out[k] = 0
+        cut = (out[..., 3] > 0) & (cv2.dilate(k.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        out[cut, :3] = (30, 22, 34)
+        k = ude[..., 3] > 0
+        out[k] = ude[k]
+        e = k & ~(cv2.erode((out[..., 3] > 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        out[e, :3] = (30, 22, 34)
+        hide = True
     if not rope:
         return out
     # 握った手から、鐘の綱
@@ -101,11 +129,12 @@ def make(old, rope=True, hide=False):
 
 if __name__ == "__main__":
     out, write = sys.argv[1], "--write" in sys.argv
-    W = Image.new("RGBA", (1100, 900), (70, 84, 110, 255))
-    for i, (n, old, hide) in enumerate((("npc_kane", False, False), ("npc_kane2", True, False), ("npc_kane_te", False, True))):
-        im = Image.fromarray(np.clip(make(old, hide=hide), 0, 255).astype(np.uint8))
+    W = Image.new("RGBA", (2130, 900), (70, 84, 110, 255))
+    # npc_kane＝切れた綱を持つ（8章の浜）／_te＝綱を握る手だけ（綱は src/kane.js）／_oro・npc_kane2＝手を下ろす
+    for i, (n, old, hide, oro) in enumerate((("npc_kane", False, False, False), ("npc_kane_te", False, True, False), ("npc_kane_oro", False, True, True), ("npc_kane2", True, True, True), ("npc_kane2_te", True, True, False))):
+        im = Image.fromarray(np.clip(make(old, hide=hide, oro=oro), 0, 255).astype(np.uint8))
         if write:
             im.save(f"assets/{n}.png", optimize=True)
         print(n, im.size)
-        W.alpha_composite(im.resize((im.width * 3, im.height * 3), Image.NEAREST), (20 + i * 540, 0))
+        W.alpha_composite(im.resize((im.width * 3, im.height * 3), Image.NEAREST), (20 + i * 420, 0))
     W.convert("RGB").save(os.path.join(out, "kane.jpg"), quality=92)

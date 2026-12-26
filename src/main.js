@@ -25,7 +25,7 @@ import {
 } from "./scene.js";
 import { test } from "./cond.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
-import { toll, tsunaHito } from "./kane.js";
+import { toll, tollKo, tsunaHito } from "./kane.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
@@ -94,6 +94,7 @@ const GUARD = {
   typing: true,
   snd: (name, force) => {
     if (name === "kane") toll(time); // 鐘の浜の鐘が揺れる
+    if (name === "kane" || name === "bell") tollKo(time); // 港の小さな鐘も
     sfx(name, { force });
   },
   keep: () => keepEve(storage, s),
