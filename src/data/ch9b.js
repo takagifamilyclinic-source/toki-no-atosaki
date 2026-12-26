@@ -121,7 +121,7 @@ export const CH9B_SCENES = {
     ],
     stuck: KYOU,
     objs: [
-      P("hakari", 900, "ハカリ", "x_nop", { art: "mu_hakari_s", suwaru: true }),
+      P("hakari", 900, "ハカリ", "x_nop", { art: "mu_hakari_z", suwaru: true }),
       P("tsugumi", 820, "ツグミ", "x_nop", { when: "x_suwaru", art: "mu_tsugumi_z", suwaru: true }),
       P("hiwa", 1010, "ヒワ", "x_nop"),
       P("wakamono", 1110, "若者", "x_nop"),
@@ -142,12 +142,13 @@ export const CH9B_SCENES = {
     cast: ["nagi"],
     stuck: MOU,
     objs: [
-      M("a_neru", 260, "寝床", "a_neru"),
+      M("a_neru", 260, "寝床", "a_neru", { when: { not: ATO } }),
+      M("father_ne", 236, "トウマ", "a_nerutoku", { when: ATO }), // 絵は butai.js
       P("mother", 1140, "セリ", "a_haha_ie", { when: { not: "x_tadaima" } }), // 戸口
       P("father_te", 1236, "トウマ", "a_nerutoku", {
         when: { not: "x_tadaima" },
       }),
-      P("father", 520, "トウマ", "a_nerutoku", { when: "x_tsugi" }),
+      P("father", 520, "トウマ", "a_nerutoku", { when: { all: ["x_tsugi", { not: ATO }] } }),
       P("mother", 860, "セリ", "a_haha_ie", { when: "x_tsugi" }),
       M("a_hashira", 936, "柱の傷", "a_hashira"),
     ],
@@ -177,9 +178,11 @@ export const CH9B_SCENES = {
       P("granny", 860, "網を繕うばあさん", "a_granny"),
       P("kid", 980, "浜の子", "a_kid"),
       // ガンジとホムラは、先に鐘の浜へ行っている（a_wabi）。港へもどるのは、そのあと
-      P("homura", 1160, "ホムラ", "a_homura", {
+      P("homura", 2042, "ホムラ", "a_homura", {
         when: { all: ["a_wabi", { not: ATO }] },
+        art: "mu_homura_tsuri", y: 480, h: 124, suwaru: true, // 糸と浮きは butai.js
       }),
+      M("ashita_o", 1800, "アシタ号", "a_fune", { when: ATO }),
       M("atosaki_p", 1330, "アトサキ号", "a_fune"),
       P("migiwa", 1460, "ミギワ", "a_migiwa", { when: { not: "x_saigo" } }),
       P("sayo", 1590, "サヨ", "a_sayo", { when: { not: ATO } }),
@@ -188,23 +191,25 @@ export const CH9B_SCENES = {
       P("tsugumi", 1920, "ツグミ", "a_haha", {
         when: { all: ["a_ts", { not: "x_tsugi" }] },
       }),
-      P("uro", 2040, "ウロ", "a_uro", { when: "tie_uro" }),
-      M("a_kai", 2040, "古い櫂", "a_kai", { when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } }),
+      P("uro", 1700, "ウロ", "a_uro", { when: "tie_uro" }),
+      M("a_kai", 1976, "古い櫂", "a_kai", { when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } }),
       M("a_kai", 1950, "古い櫂", "a_kai", { when: "a_tateta" }),
       M("mound", 2180, "履物塚", "a_tsuka"),
       P("ishigashira", 2300, "石工の頭", "a_ishi", {
+        art: "npc_ishigashira",
         when: { all: ["a_wabi", { not: "x_tsugi" }] },
       }),
       P("ganji", 2400, "ガンジ", "a_ishi", { when: "a_wabi" }),
       P("tagane", 2500, "タガネ", "a_ishi", {
         when: { all: ["a_wabi", { not: "x_tsugi" }] },
       }),
-      P("hayase", 2660, "ハヤセ", "a_hayase", { when: { not: "x_saigo" } }),
+      P("hayase", 2660, "ハヤセ", "a_hayase", { art: "mu_hayase_o", when: { not: "x_saigo" } }),
       M("a_hashi", 2590, "橋の一番杭", "a_hashi", { when: ATO }),
     ],
     hito: [
       // 流れ着いたウロの櫂。ナギが、桟橋のはしに立てかける
-      { id: "kainagare", x: 2040, y: 562, art: "mu_kainagare", h: 16, muki: 1, when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } },
+      { id: "kama", x: 1764, y: 566, art: "mu_kama", h: 96, when: { not: "x_tsugi" } }, // 湯気は butai.js
+      { id: "kainagare", x: 1976, y: 562, art: "mu_kainagare", h: 16, muki: 1, when: { all: [{ not: "tie_uro" }, { not: "a_tateta" }] } },
       { id: "kaitate", x: 1938, y: 552, art: "mu_kaitate", h: 116, muki: 1, when: "a_tateta" },
     ],
     exits: [
@@ -1115,11 +1120,7 @@ const ASA_EVENTS = {
 ;
 `),
   a_neru: T(`
-?x_end
-・寝床。ナギのふとんに、だれかが、日を当ててくれていた。
-:
 ・寝ている場合じゃない。外で、飯のにおいがしている。
-;
 `),
   a_nerutoku: T(`
 ?x_end

@@ -48,8 +48,8 @@ export const CH9_SCENES = {
     stuck: YORU,
     objs: [
       M("y_note", 800, "机の帳面", "y_note"),
-      M("y_mado", 560, "窓", "y_mado"),
-      M("y_akari", 1180, "灯台の灯", "y_akari"),
+      M("y_mado", 446, "窓", "y_mado"),
+      M("y_akari", 1010, "らせん階段", "y_akari"),
     ],
     exits: [{ x: 330, ly: 392, label: "下へ", to: "hill_yoru", tx: 1620 }],
   },
@@ -65,9 +65,9 @@ export const CH9_SCENES = {
     objs: [
       M("kusu", 1440, "楠", "y_kusu"),
       P("ganji", 1330, "ガンジ", "y_ganji"),
-      P("ishigashira", 1180, "石工の頭", "y_ganji"),
+      P("ishigashira", 1180, "石工の頭", "y_ganji", { art: "npc_ishigashira" }),
       P("tagane", 1060, "タガネ", "y_tagane"),
-      P("hakari", 2380, "ハカリ", "y_hakari", { art: "mu_hakari_s", suwaru: true }),
+      P("hakari", 2380, "ハカリ", "y_hakari", { art: "mu_hakari_z", suwaru: true }),
     ],
     exits: [
       { x: 60, label: "港へ", to: "port_yoru", tx: 520 },
@@ -107,7 +107,7 @@ export const CH9_SCENES = {
       P("fisher", 660, "漁師のおやじ", "y_fisher"),
       P("granny", 930, "網を繕うばあさん", "y_granny"),
       P("kid", 1060, "浜の子", "y_granny"),
-      P("migiwa", 1190, "ミギワ", "y_migiwa"),
+      P("migiwa", 1256, "ミギワ", "y_migiwa"),
       M("atosaki_p", 1330, "アトサキ号", "y_migiwa"),
       P("sayo", 1450, "サヨ", "y_sayo", { art: "mu_sayo_s", suwaru: true }),
       P("misago", 1710, "ミサゴ", "y_misago", { when: "tie_misago", art: "mu_misago_s", suwaru: true }),
@@ -117,7 +117,10 @@ export const CH9_SCENES = {
       M("y_tsuka", 2180, "履物塚", "y_tsuka"),
       P("hayase", 2430, "ハヤセ", "y_hayase", { art: "mu_hayase_k", h: 180 }), // 一番杭の頭に腰かけている
     ],
-    hito: [{ id: "shichirin", x: 1650, y: 574, art: "mu_shichirin", h: 46, when: "tie_misago" }], // 煙は butai.js
+    hito: [{ id: "shichirin", x: 1650, y: 574, art: "mu_shichirin", h: 46, when: "tie_misago" }, // 煙は butai.js
+      { id: "kantera", x: 1216, y: 574, art: "mu_kantera", h: 34 },
+      { id: "togioke", x: 2106, y: 576, art: "obj_oke", h: 30 },
+    ],
     exits: [
       { x: 60, label: "家へ", to: "home_yoru", tx: 1200 },
       { x: 440, label: "丘へ", to: "hill_yoru", tx: 180 },
@@ -137,7 +140,7 @@ export const CH9_SCENES = {
       M("y_neru", 260, "寝床", "y_neru"),
       P("tsugumi", 640, "ツグミ", "y_haha"),
       P("mother", 860, "セリ", "y_haha"),
-      M("y_hashira", 1000, "柱の傷", "y_hashira"),
+      M("y_hashira", 936, "柱の傷", "y_hashira"),
     ],
     exits: [{ x: 1290, label: "外へ", to: "port_yoru", tx: 150 }],
   },
@@ -562,7 +565,7 @@ const YORU_EVENTS = {
   y_migiwa: T(`
 ?!x_ymigiwa
 @flag x_ymigiwa
-・ミギワは、灯を1つさげて、アトサキ号の船べりを磨いていた。
+・ミギワは、足もとに灯を1つ置いて、アトサキ号の船べりを磨いていた。
 ミギワ「あんた、船は、どんなのが好きだい。」
 ナギ「……沈まないやつ。」
 ミギワ「つまんない男だね。」
@@ -645,7 +648,7 @@ const YORU_EVENTS = {
   y_onna: T(`
 ?!x_yonna
 @flag x_yonna
-・鐘撞きの女が、塚のそばの水場で、米を研いでいた。
+・鐘撞きの女が、塚のそばに桶を置いて、米を研いでいた。
 鐘撞きの女「見ておくれよ。2人ぶん。」
 鐘撞きの女「あの子、あした来るって言ったろ。……言ったよね。夢じゃないよね。」
 ナギ「言いました。」

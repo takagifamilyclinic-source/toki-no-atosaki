@@ -760,7 +760,15 @@ function kizu(id, f) {
   if (id === "kuchi") return [[CHICHI, 1.2], [NAGI, 1.2], [MITTSU, 1.2]];
   return [[CHICHI, 1], [f.x_tsugi ? CHICHI + 6 : NAGI, 1]]; // home_asa
 }
+// 結末のあとの昼：父が、寝床で眠っている（tools/minato8.py の father_ne）。奥行きのずれに合わせて、細い帯に分けて貼る
+function neteru(ctx, cam) {
+  const im = ART.mu_father_ne;
+  if (!im) return void want("mu_father_ne");
+  const at = (i) => 60 + i * 41 - cam + shiftAt(60 + i * 41, 650);
+  for (let i = 0; i < 10; i++) ctx.drawImage(im, i * 41, 0, 41, im.height, at(i), 460, at(i + 1) - at(i) + 0.6, im.height);
+}
 function hashira(ctx, cam, id, flags) {
+  if (id === "home_asa" && flags.x_end) neteru(ctx, cam);
   const x = Math.round(922 - cam + shiftAt(936, 690));
   for (const [y, s] of kizu(id, flags)) {
     const sy = y - TOP;
@@ -1102,9 +1110,10 @@ function michiAt(d) {
 const NAGASA = MICHI_L.reduce((a, b) => a + b, 0);
 const TOMOSHI = []; // いま見えている灯 [x, y, 大きさ, 濃さ]。時刻の色をかけたあとで、drawTomoshi が描く
 export function drawTomoshi(ctx, t) {
-  TOMOSHI.forEach(([x, y, k, a], i) => {
+  TOMOSHI.forEach(([x, y, k, a, mado], i) => {
     const f = 0.86 + 0.14 * Math.sin(t * 7 + i * 2.1);
     glow(ctx, x, y, 40 * k, "255,160,76", 0.5 * a * f);
+    if (mado) return; // 窓からもれる灯は、まわりが明るむだけ
     glow(ctx, x, y, 13 * k, "255,214,140", 0.9 * a);
     ctx.fillStyle = `rgba(255,244,210,${a})`;
     ctx.fillRect(x - 2 * k, y - 2.5 * k, 4 * k, 5 * k);
@@ -1146,8 +1155,51 @@ function okaOya(ctx, cam, flags, t, m) {
   }
 }
 // 前の晩の港：ミサゴの七輪から、煙がまっすぐ上がる
+// 20年前の港の、板と灯（tools/minato8.py）。bg_port_oya と同じ位置の絵を、窓ごとに、奥行きのずれに合わせて貼る
+const MADO8 = [[54, 214, 104, 291], [178, 214, 234, 291], [402, 204, 433, 243], [394, 289, 437, 350], [547, 500, 577, 528], [755, 332, 780, 364], [834, 327, 874, 380], [1002, 336, 1035, 383], [761, 482, 792, 521], [1118, 338, 1142, 384]];
+const MISE8 = [28, 68, 108, 148, 188, 228].map((x) => [x, 460, x + (x === 228 ? 54 : 41), 570]); // よろず屋の店先
+function haru(ctx, cam, name, R, soto) {
+  const im = ART[name];
+  if (!im) return void want(name);
+  for (const [x0, y0, x1, y1] of R) {
+    const x = x0 - soto - cam + shiftAt((x0 + x1) / 2, (y0 + y1) / 2), w = x1 - x0 + 2 * soto, h = y1 - y0 + 2 * soto;
+    if (x < 1280 && x + w > 0) ctx.drawImage(im, x0 - soto, y0 - soto, w, h, x, y0 - soto - TOP, w, h);
+  }
+}
+function minatoOya(ctx, cam, flags, t) {
+  minato(ctx, cam, flags, t);
+  haru(ctx, cam, "mu_ita_mise", MISE8, 0); // よろず屋は、日が高くなっても寝ている
+  if (!flags.z_utsushi) haru(ctx, cam, "mu_ita_mado", MADO8, 16);
+  if (!flags.z_meshi) return;
+  haru(ctx, cam, "mu_akari8", MADO8, 2);
+  for (const [x0, y0, x1, y1] of MADO8) {
+    const X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
+    TOMOSHI.push([X - cam + shiftAt(X, Y), Y - TOP, (x1 - x0) / 17, 0.62, 1]);
+  }
+}
+// 朝の港：母の釜の湯気と、ホムラの釣り糸
+const YUGE = (ctx, x, y, t) => {
+  for (let i = 0; i < 12; i++) {
+    const u = (t * 0.22 + i / 12) % 1;
+    nijimi(ctx, x + Math.sin(i * 2.4) * 26 + Math.sin(t * 0.8 + u * 4) * 6 * u, y - u * 74, 10 + u * 18, "255,255,255", 0.34 * Math.min(1, u * 6) * (1 - u));
+  }
+};
+const TSURI = [2042, 480, 124]; // ホムラの座る所（場面のx, 足もとのy, 絵の高さ）。ch9b.js の置き場と同じ
+function minatoAsa(ctx, cam, flags, t) {
+  minato(ctx, cam, flags, t);
+  if (!flags.x_tsugi) YUGE(ctx, 1764 - cam, 492, t);
+  if (!flags.a_wabi || flags.x_end) return;
+  const k = TSURI[2] / 420, x = TSURI[0] - cam + 285 * k, y0 = TSURI[1] - 249 * k, y = 488 + Math.sin(t * 1.7) * 1.6;
+  wa(ctx, x, y + 2, 9 + 5 * ((t * 0.5) % 1), 2.6 + 1.4 * ((t * 0.5) % 1), "236,246,255", 0.5 * (1 - ((t * 0.5) % 1)));
+  himo(ctx, [[x, y0], [x + 2.5 * Math.sin(t * 0.9), (y0 + y) / 2], [x, y - 4]], "rgba(240,246,250,0.75)", 1.2);
+  ctx.fillStyle = "#d8432e";
+  ctx.fillRect(x - 2.5, y - 7, 5, 5);
+  ctx.fillStyle = "#f6f0e2";
+  ctx.fillRect(x - 2.5, y - 2, 5, 4);
+}
 function minatoYoru(ctx, cam, flags, t) {
   minato(ctx, cam, flags, t);
+  glow(ctx, 1216 - cam, 556, 84, "255,170,84", 0.42 + 0.04 * Math.sin(t * 6.3)); // ミギワが足もとに置いた灯
   if (!flags.tie_misago) return;
   for (let i = 0; i < 30; i++) {
     const u = (t * 0.1 + i / 30) % 1;
@@ -1158,7 +1210,7 @@ function minatoYoru(ctx, cam, flags, t) {
 }
 
 const IE = new Set(["home_now", "home_yoru", "home_asa", "kuchi"]);
-const DRAW = { kako_oya: kako, tou_oya: tou, uro_oya: uro, nagisa_taiko: nagisa, port_past: ichiban, port_dusk: kishi, toki_now: mori, hanare, port_now: minatoNow, hill_oya: okaOya, port_yoru: minatoYoru };
+const DRAW = { kako_oya: kako, tou_oya: tou, uro_oya: uro, nagisa_taiko: nagisa, port_past: ichiban, port_dusk: kishi, toki_now: mori, hanare, port_now: minatoNow, hill_oya: okaOya, port_yoru: minatoYoru, port_oya: minatoOya, port_asa: minatoAsa };
 export function drawButai(ctx, cam, scene, flags, t, actors) {
   if (IE.has(scene.id)) return hashira(ctx, cam, scene.id, flags);
   const fn = DRAW[scene.id] || (scene.place === "port" && scene.width === 3080 ? minato : null);

@@ -63,6 +63,12 @@ export const CH8_SCENES = {
     ],
     hush: SHIZU,
     props: [],
+    hito: [
+      { id: "nabe1", x: 1112, y: 566, art: "obj_nabe", h: 118, when: HIRU },
+      { id: "nabe2", x: 1256, y: 566, art: "obj_nabe", h: 118, when: HIRU },
+      { id: "nabe1", x: 1112, y: 566, art: "mu_nabe_kara", h: 118, when: { all: ["z_meshi", { not: "z_modoru" }] } },
+      { id: "nabe2", x: 1256, y: 566, art: "mu_nabe_kara", h: 118, when: { all: ["z_meshi", { not: "z_modoru" }] } },
+    ],
     objs: [
       {
         id: "z_ita",
@@ -101,7 +107,7 @@ export const CH8_SCENES = {
       {
         id: "nabe",
         kind: "thing",
-        x: 1120,
+        x: 1400,
         label: "3つめの鍋",
         when: { all: ["z_asa", { not: "z_modoru" }] },
         event: "z_nabe",
@@ -109,7 +115,7 @@ export const CH8_SCENES = {
       {
         id: "z_neya",
         kind: "thing",
-        x: 1430,
+        x: 850,
         label: "板戸の家",
         when: HIRU,
         event: "z_neya",
@@ -161,7 +167,7 @@ export const CH8_SCENES = {
       {
         id: "z_mado",
         kind: "thing",
-        x: 640,
+        x: 566,
         label: "灯の入った窓",
         when: YU,
         event: "z_mado",
@@ -169,7 +175,7 @@ export const CH8_SCENES = {
       {
         id: "z_mado2",
         kind: "thing",
-        x: 640,
+        x: 566,
         label: "灯の入った窓",
         when: SHIZU,
         event: "z_mado2",
@@ -228,7 +234,7 @@ export const CH8_SCENES = {
         id: "z_hama_mi",
         kind: "thing",
         x: 2300,
-        label: "浜の見える端",
+        label: "丘の端",
         when: "z_asa",
         event: "z_nagame",
       },
@@ -784,7 +790,7 @@ const NAGAME = [
       [
         "say",
         "",
-        "港のはずれに、小さい浜がある。鐘楼が1つ、家が3つ。干した網が、風で揺れている。",
+        "丘の端からのぞくと、すぐ下に、小さい浜がある。鐘楼が1つ、家が3つ。干した網が、風で揺れている。",
       ],
       ["say", TS, "まんなかが、ヒワんち。はじっこが、ツグミんち。"],
     ],
@@ -838,7 +844,7 @@ const NABE = [
       ],
     ],
     [
-      ["say", "", "大鍋が3つ。2つは空で、3つめだけ、ふたがしてある。"],
+      ["say", "", "大鍋が3つ。2つは湯気を上げていて、3つめだけ、ふたがしてある。"],
       ["say", N, "これは、出さないんですか。"],
       [
         "say",

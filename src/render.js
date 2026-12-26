@@ -115,8 +115,8 @@ const MIGIMUKI = new Set(
     " iwa3 mukashi4 mukashiko senzo shima1 shima2 kure3 kure4 kureko1 kureko2 hama2 toriko1 toriko2 toriko3").split(" "),
 );
 const migimuki = (art) => art.startsWith("walk_") || art === "hero_touma" || (/^(npc|mu)_/.test(art) && (MIGIMUKI.has(art.replace(/^[a-z]+_/, "")) || MIGIMUKI.has(art.split("_")[1])));
-const MUKANU = /^mu_(deshi_w|tsuchi|yumi$|ura[0-9]|homura_s$|kishi|hidoko|tsutsumi|yari|ishigashira_w|iwa2_w|mukashi6_w|senzo_w|tsuru|kaname|ishi|kaeshi|iwabune|saku)/; // 主人公のほうを向かない絵
-const MONO = /^(obj_|mu_(kaitate|kainagare|shichirin|tsuchi|yumi$|ura[0-9]|kishi|hidoko|tsutsumi|yari|tsuru|kaname|ishi[0-9]|kaeshi|iwabune|saku))/; // 人ではなく、物
+const MUKANU = /^mu_(deshi_w|tsuchi|yumi$|ura[0-9]|homura_s$|kishi|hidoko|tsutsumi|yari|ishigashira_w|iwa2_w|mukashi6_w|senzo_w|tsuru|kaname|ishi|kaeshi|iwabune|saku|nabe_|kama$|kantera|homura_tsuri)/; // 主人公のほうを向かない絵
+const MONO = /^(obj_|mu_(kaitate|kainagare|shichirin|tsuchi|yumi$|ura[0-9]|kishi|hidoko|tsutsumi|yari|tsuru|kaname|ishi[0-9]|kaeshi|iwabune|saku|nabe_|kama$|kantera))/; // 人ではなく、物
 // 奥の段にいる人は小さく。oku＝[[足もとのy, 大きさ], …]（手前から奥へ）
 const okuK = (scene, y) => {
   const O = scene.oku;
@@ -125,7 +125,7 @@ const okuK = (scene, y) => {
   return 1;
 };
 // 場面に置く物の絵（objs の id → [絵の名前, 高さ]）
-const THING_ART = { kai1: ["obj_kai", 40, 604], kai2: ["obj_kai2", 36, 598], kai3: ["obj_kai", 36, 606], kai4: ["obj_kai2", 40, 600], ashita: ["obj_ashita", 330, 492], nabe: ["obj_nabe", 128], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], z_kusu: ["obj_kusu", 560], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["mu_iwabune2", 196, 622] };
+const THING_ART = { kai1: ["obj_kai", 40, 604], kai2: ["obj_kai2", 36, 598], kai3: ["obj_kai", 36, 606], kai4: ["obj_kai2", 40, 600], ashita: ["obj_ashita", 330, 492], nabe: ["mu_nabe_futa", 118], ashita_o: ["obj_ashita", 190, 378], kane_chiisai: ["obj_kane", 176], atosaki_d: ["obj_atosaki", 330, 492], atosaki_k: ["obj_atosaki", 360, 560], atosaki_s: ["obj_atosaki", 300, 580], atosaki_i: ["obj_atosaki", 300, 580], atosaki_r: ["obj_atosaki", 300, 580], atosaki_m: ["obj_atosaki", 280, 578, 522], atosaki_p: ["obj_atosaki", 380, 604, 528], kusu: ["obj_kusu", 640], z_kusu: ["obj_kusu", 560], nae: ["obj_nae", 150], ido: ["obj_ido", 176], bangi: ["obj_bangi", 150, 470], fune: ["obj_fune", 128], atosaki_w: ["obj_atosaki", 190, 534, 516], shimabune: ["mu_iwabune2", 196, 622] };
 
 // 歩いている敵の名札（推奨Lvつき。手ごわい相手は赤）
 function roamTag(ctx, r, x, top) {
