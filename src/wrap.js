@@ -59,8 +59,9 @@ export function breakCost(cs, i) {
   return 220;
 }
 
-// text を maxW に収まるように折る。measure(文)＝幅。行の数は max まで
-export function wrapText(text, measure, maxW, max = 3) {
+// text を maxW に収まるように折る。measure(文)＝幅。行の数は max まで。
+// omo を大きくすると、句読点でない所で折るのを、そのぶん嫌がる（行が増えてもよい所で使う）
+export function wrapText(text, measure, maxW, max = 3, omo = 1) {
   const cs = [...text];
   const n = cs.length;
   if (!n) return [];
@@ -79,8 +80,9 @@ export function wrapText(text, measure, maxW, max = 3) {
   for (let l = 1; l <= max; l++)
     for (let i = 1; i <= n; i++) {
       const end = i === n;
-      const cut = end ? 0 : breakCost(cs, i);
+      let cut = end ? 0 : breakCost(cs, i);
       if (cut >= NG) continue;
+      if (!"。、".includes(cs[i - 1])) cut *= omo;
       for (let j = i - 1; j >= 0; j--) {
         const p = best[l - 1][j];
         const w = room(j, i);

@@ -151,10 +151,11 @@ export function createYomi(kioku, flags, mae = false) {
     const w = 860;
     const x = (W - w) / 2;
     c.font = "29px serif";
-    const L = wrapText(z.hanashi, (v) => c.measureText(v).width, w, 9);
+    const L = z.hanashi.split("\n").map((s) => wrapText(s, (v) => c.measureText(v).width, w, 6, 12));
+    const gyosu = L.reduce((n, v) => n + v.length, 0);
     c.font = "26px sans-serif";
-    const T = wrapText(z.tsugi, (v) => c.measureText(v).width, w - 118, 4);
-    const all = 34 + 74 + L.length * 50 + 40 + T.length * 42;
+    const T = wrapText(z.tsugi, (v) => c.measureText(v).width, w - 118, 4, 12);
+    const all = 34 + 74 + gyosu * 50 + (L.length - 1) * 14 + 40 + T.length * 42;
     let yy = Math.max(116, (H - all) / 2 + 10);
     c.textAlign = "left";
     if (mae) {
@@ -171,9 +172,12 @@ export function createYomi(kioku, flags, mae = false) {
     yy += 74;
     c.fillStyle = "#e6eaf2";
     c.font = "29px serif";
-    for (const l of L) {
-      c.fillText(l, x, yy);
-      yy += 50;
+    for (const [i, dan] of L.entries()) {
+      if (i) yy += 14;
+      for (const l of dan) {
+        c.fillText(l, x, yy);
+        yy += 50;
+      }
     }
     yy += 24;
     c.fillStyle = "#e8c56a";

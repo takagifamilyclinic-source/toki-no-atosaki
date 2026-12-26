@@ -53,6 +53,20 @@ test("前回まで: 文は長すぎず、書き方の決まりを守る", () => 
   assert.equal(zenkaiOf({ intro: true, end: true, m_ring: true }).sho, "1章　王女が持ち出した鍵");
 });
 
+test("前回まで: 引用したせりふは、台本にある文のまま", () => {
+  const bun = [];
+  const hirou = (v) => {
+    if (!Array.isArray(v)) return;
+    if (v[0] === "say") bun.push(v[2]);
+    else v.forEach(hirou);
+  };
+  Object.values(EVENTS).forEach(hirou);
+  for (const [f, a] of ZENKAI) {
+    if (f === "章") continue;
+    for (const q of a.matchAll(/「([^」]*)」/g)) assert.ok(bun.some((s) => s.includes(q[1])), `${f}: 台本に無い「${q[1]}」`);
+  }
+});
+
 test("読み返し: 決まった数だけ覚え、しまって、戻せる。壊れた記録でも落ちない", () => {
   const m = {};
   const st = { getItem: (k) => m[k] ?? null, setItem: (k, v) => void (m[k] = v) };
