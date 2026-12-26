@@ -191,10 +191,10 @@ export const FOES = {
   // 7章前半の主。火の抜けた跡に、凍った樹皮が寄り集まった
   uronushi: {
     name: "ウロヌシ",
-    hp: 13000,
-    atk: 122,
+    hp: 10000,
+    atk: 123,
     def: 56,
-    spd: 1.0,
+    spd: 1.22,
     kind: "hami",
     color: "#b8c8d0",
     exp: 4800,
@@ -238,10 +238,10 @@ export const FOES = {
   // 7章後半の主。下りてきた灯に付いて上がってきた、ハミの主
   tsuribikui: {
     name: "ツリビクイ",
-    hp: 15500,
-    atk: 132,
+    hp: 12100,
+    atk: 134,
     def: 60,
-    spd: 1.05,
+    spd: 1.31,
     kind: "hami",
     color: "#c8e0f0",
     exp: 5600,
@@ -446,10 +446,10 @@ export const FOES = {
   // 6章の主。涸れた泉の残り火の跡を、20年なめて肥えた
   izuminushi: {
     name: "イズミヌシ",
-    hp: 10750,
-    atk: 110,
+    hp: 8300,
+    atk: 112,
     def: 50,
-    spd: 1.0,
+    spd: 1.2,
     kind: "hami",
     color: "#e0e0d8",
     exp: 3800,

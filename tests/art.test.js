@@ -1,6 +1,8 @@
 // 絵の読みこみの順番と、せりふの折り返し。ほかの試験に響かないよう、別のファイルで動かす
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createHash } from "node:crypto";
 import { ART, HAVE, LATER, coming, bgComing, artBusy, loadArt, want, wantAll } from "../src/art.js";
 import { wrapText, breakCost } from "../src/wrap.js";
 import { EVENTS } from "../src/data/script.js";
@@ -64,4 +66,17 @@ test("折る所は、文の終わり・読点・文節の頭の順に選ぶ", ()
   assert.deepEqual(wrapText("父の手のひらは、すりむけている。", em, 14), ["父の手のひらは、", "すりむけている。"]);
   assert.deepEqual(wrapText("短い。", em, 14), ["短い。"]);
   assert.equal(wrapText("あ".repeat(80), em, 14).join(""), "あ".repeat(80)); // 収まらない長さでも、字は落とさない
+});
+
+test("もとの .png を直したら、軽い .webp も作り直してある（python tools/webp.py）", () => {
+  const oboe = JSON.parse(fs.readFileSync(new URL("../tools/webp.json", import.meta.url)));
+  const at = new URL("../assets/", import.meta.url);
+  const moto = fs.readdirSync(at).filter((f) => f.endsWith(".png"));
+  assert.ok(moto.length > 100);
+  for (const f of moto) {
+    const n = f.slice(0, -4);
+    assert.ok(fs.existsSync(new URL(n + ".webp", at)), n + ".webp が無い");
+    const s = createHash("sha1").update(fs.readFileSync(new URL(f, at))).digest("hex");
+    assert.equal(oboe[n], s, n + ".webp が古い");
+  }
 });

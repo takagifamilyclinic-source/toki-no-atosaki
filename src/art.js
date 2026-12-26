@@ -287,7 +287,7 @@ export const ART = new Proxy(LOADED, {
 });
 
 export const fileOf = (name) =>
-  name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at|isa|gt|bu|mu)_/.test(name) ? ".webp" : ".png");
+  name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".webp"); // もとの .png があるものは tools/webp.py が作る
 function fetchArt(name, now = false, n = 0) {
   line.delete(name);
   going.add(name);
