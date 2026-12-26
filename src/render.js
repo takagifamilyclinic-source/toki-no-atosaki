@@ -805,7 +805,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const w = Math.max(92, ctx.measureText(e.label).width + 26); // 長い行き先でも、文字が札からはみ出さないように
     const lx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x)); // 場面の端では、札を内へ寄せる
     if (x < -w / 2 || x > W + w / 2) continue;
-    const ly = e.ly || 470; // 札の高さ（人の顔にかぶる所では、上げる）
+    const ly = e.ly || (e.x < 500 ? (scene.footY || 568) - 172 : 470); // 札の高さ。左の端では人の頭より上、右の端では丸いボタンより下
     ctx.roundRect(lx - w / 2, ly, w, 36, 10);
     ctx.fill();
     ctx.fillStyle = "#24384a";
@@ -979,14 +979,17 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const name = labelOf(o, s.flags);
     const tw = ctx.measureText(name).width + 24;
     let y = top - 44;
-    while (put.some((q) => Math.abs(q.y - y) < 36 && Math.abs(q.x - x) < (q.w + tw) / 2 + 4)) y -= 38;
-    put.push({ x, y, w: tw });
+    // 右の丸いボタン（main.js の ACT）と、画面の端をよける
+    const naka = () => Math.max(tw / 2 + 8, Math.min(x, y > 302 && y < 470 ? 1118 - tw / 2 : W - tw / 2 - 8));
+    while (put.some((q) => Math.abs(q.y - y) < 36 && Math.abs(q.x - naka()) < (q.w + tw) / 2 + 4)) y -= 38;
+    const nx = naka();
+    put.push({ x: nx, y, w: tw });
     ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.beginPath();
-    ctx.roundRect(x - tw / 2, y + bounce, tw, 34, 8);
+    ctx.roundRect(nx - tw / 2, y + bounce, tw, 34, 8);
     ctx.fill();
     ctx.fillStyle = "#fff";
-    ctx.fillText(name, x, y + 24 + bounce);
+    ctx.fillText(name, nx, y + 24 + bounce);
   }
   liftDark(ctx, t);
 }

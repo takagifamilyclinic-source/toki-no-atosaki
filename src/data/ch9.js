@@ -51,7 +51,7 @@ export const CH9_SCENES = {
       M("y_mado", 560, "窓", "y_mado"),
       M("y_akari", 1180, "灯台の灯", "y_akari"),
     ],
-    exits: [{ x: 330, label: "下へ", to: "hill_yoru", tx: 1620 }],
+    exits: [{ x: 330, ly: 392, label: "下へ", to: "hill_yoru", tx: 1620 }],
   },
   hill_yoru: {
     place: "hill",

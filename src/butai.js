@@ -1039,7 +1039,7 @@ export function drawKiri(ctx, cam, scene, flags, t, mae) {
       const P = [["mu_tebune2", 0], ["mu_nibune1", 1.7], ["mu_yabure", 3.5]].map(([art, z]) => {
         const u = 1 - (kaeru - z) / 6.4;
         const [x, y, w] = at(Math.max(u, 0.04 + z * 0.13));
-        return [art, x + z * 60 - cam, y, w * (art === "mu_nibune1" ? 1.12 : 1), 0.8 * ease((kaeru - z) / 2.6) * (1 - ease((kaeru - 22) / 4))];
+        return [art, x + z * 84 - cam, y, w * (art === "mu_nibune1" ? 1.12 : 1), 0.8 * ease((kaeru - z) / 2.6) * (1 - ease((kaeru - 22) / 4))];
       });
       ctx.lineWidth = 2;
       for (let i = 2; i > 0; i--) {
