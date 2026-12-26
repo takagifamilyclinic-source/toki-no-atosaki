@@ -122,7 +122,7 @@ const GUARD = {
   },
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
-  begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0))),
+  begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0), songOf)),
 };
 
 // 結末まで見たか（題の灯台に灯がともる）、「前の日」の控えがあるか
@@ -267,6 +267,12 @@ function afterArrive(keepTrail = false) {
     const ev = enterEvent(SCENES[s.sceneId], s.flags);
     if (ev) runner.start(EVENTS[ev]);
   }
+}
+
+// その場面で鳴る曲の名
+function songOf(id, flags) {
+  const sc = SCENES[id];
+  return sc ? bgmFor({ sceneId: id, era: sc.era, quiet: isQuiet(sc, flags), flags }) : null;
 }
 
 // いまの旗で、その場面に出る背景の名

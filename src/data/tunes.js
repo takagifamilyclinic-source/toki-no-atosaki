@@ -172,14 +172,24 @@ export function ambFor(q) {
 }
 
 // この出来事で鳴る曲の名（はじめの3つまで）。始まったときに先に読んでおくため
-export function songsIn(cmds, flags, recOf) {
+// sceneSong(場面の名, 旗)＝話の中で移る先（記録の場面など）の曲
+export function songsIn(cmds, flags, recOf, sceneSong) {
   const L = [];
+  let over; // 話の中で決めた曲。決まっているあいだは、場面が替わっても曲は替わらない
+  const now = { ...flags };
   const walk = (q) => {
     for (const c of q || []) {
-      if (c[0] === "bgm" && c[1]) L.push(c[1]);
+      if (c[0] === "bgm") {
+        over = c.length > 1 ? c[1] : undefined;
+        if (c[1]) L.push(c[1]);
+      } else if (c[0] === "flag") now[c[1]] = true;
+      else if (c[0] === "goto") {
+        const n = over === undefined && sceneSong ? sceneSong(c[1], now) : null;
+        if (n) L.push(n);
+      }
       else if (c[0] === "roll") L.push("owari");
       else if (c[0] === "battle") L.push(battleTune(c[1], recOf ? recOf(c[1]) : 0));
-      else if (c[0] === "if") walk(test(c[1], flags) ? c[2] : c[3]);
+      else if (c[0] === "if") walk(test(c[1], now) ? c[2] : c[3]);
       else if (c[0] === "choice") for (const o of c[2]) walk(o[1]);
     }
   };
