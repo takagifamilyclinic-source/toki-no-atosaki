@@ -44,15 +44,19 @@ const birds = (y0, y1, n = 4, col = "rgba(40,48,58,0.7)") => ({
   col,
 });
 const glow = (x, y, r, col, a = 0.5) => ({ k: "glow", x, y, r, col, a });
-const ember = (x, y, n = 8, h = 170, sp = 60) => ({
+const ember = (x, y, n = 8, h = 170, sp = 60, col = ["#ffd27a", "#ff8a3c"]) => ({
   k: "ember",
   x,
   y,
   n,
   h,
   sp,
+  col,
 });
+const AOI = ["#e6f6ff", "#6fb6ff"]; // 青白い火
 const drip = (x, y1, y0 = 0, per = 3.4) => ({ k: "drip", x, y0, y1, per });
+// 水ぎわの、そこだけの小さなゆれ（soko＝岸の線。ここより下には描かない）
+const yura = (x, y, w, h, soko, col = "150,190,186") => ({ k: "yura", x, y, w, h, soko, col });
 const rays = (x, y, len, ang, n = 3) => ({ k: "rays", x, y, len, ang, n });
 // 煙突のけむり
 const smoke = (x, y, n = 6, h = 150, col = "226,226,232") => ({ k: "smoke", x, y, n, h, col });
@@ -130,9 +134,11 @@ const MADO = [
 const AMB = {
   // 序章の岬と港
   home_now: [drift("dust", { x0: 1040, x1: 1560, y0: 240, y1: 620, n: 12 })],
+  home_now_gone: [drift("dust", { x0: 1040, x1: 1560, y0: 240, y1: 620, n: 12 })],
   home_now_taken: [
     drift("dust", { x0: 1040, x1: 1480, y0: 240, y1: 620, n: 12 }),
   ],
+  home_asa: [drift("dust", { x0: 1040, x1: 1480, y0: 240, y1: 620, n: 12 })],
   port_now: [
     glint(1300, 2740, 290, 360, 12),
     glint(2060, 2740, 360, 468, 10),
@@ -255,23 +261,29 @@ const AMB = {
     glow(1555, 470, 90, WARM, 0.45),
     birds(10, 90, 3),
   ],
+  shiro_now_ok: [
+    glint(180, 1150, 474, 520, 8, { a: 0.6, col: "226,250,220" }),
+    glow(1555, 470, 90, WARM, 0.45),
+    birds(10, 90, 3),
+  ],
   chika_now: [
     rays(800, 0, 330, 0, 2),
     drift("dust", { x0: 640, x1: 960, y0: 20, y1: 420, n: 10 }),
   ],
   saka_now: [glint(0, 400, 330, 440, 7, { a: 0.5 })],
   saka_now_dan: [glint(0, 400, 330, 440, 7, { a: 0.5 })],
+  saka_now_asa: [glint(40, 380, 330, 520, 16, { a: 0.8 })],
   saka_past: [
     glint(0, 250, 330, 420, 4, { a: 0.5 }),
     glow(1275, 400, 120, RED, 0.5),
     ember(1270, 410, 8, 190, 70),
   ],
-  kako_now: [glint(120, 1380, 290, 470, 9, { a: 0.4 })],
+  kako_now: [glint(120, 1380, 290, 470, 9, { a: 0.4 }), yura(1136, 526, 44, 13, 542)], // ひびの所だけ、水がゆれる
   kako_oya: [
     glow(1125, 457, 190, RED, 0.5),
     ember(1125, 450, 12, 220, 150),
-    glint(1010, 1110, 240, 262, 4, { col: "255,190,110" }),
   ],
+  kako_oya_ato: [stars(430, 1160, 0, 40, 9), glint(200, 1000, 290, 470, 6, { a: 0.3, col: "190,206,236" })],
   iwa_now: [birds(30, 130, 3)],
   iwa_now_ok: [birds(30, 130, 3)],
   iwa_sail: [birds(30, 130, 4)],
@@ -283,8 +295,9 @@ const AMB = {
   tou_oya: [
     stars(0, 440, 0, 150, 9),
     glint(300, 400, 222, 268, 5, { col: "200,220,255" }),
-    ember(840, 440, 7, 230, 110),
+    ember(840, 440, 7, 230, 110, AOI),
   ],
+  tou_oya_ato: [stars(0, 1420, 0, 140, 13), glint(300, 760, 196, 268, 6, { col: "200,220,255", a: 0.6 })],
   kare_now: [drift("snow", { n: 26 })],
   kare_now_ok: [drift("snow", { n: 20 }), glow(475, 427, 60, WARM, 0.5)],
   kare_kodai: [
@@ -303,8 +316,8 @@ const AMB = {
   ],
   uro_now: [drift("snow", { x0: 0, x1: 560, y0: 0, y1: 550, n: 14 })],
   uro_oya: [
-    glow(800, 450, 260, WARM, 0.4),
-    ember(800, 400, 10, 300, 70),
+    glow(800, 450, 260, "90,166,255", 0.4),
+    ember(800, 400, 10, 300, 70, AOI),
     stars(150, 380, 110, 260, 5),
   ],
   uro_oya_ato: [stars(150, 380, 110, 260, 5)],
@@ -327,6 +340,7 @@ const AMB = {
     glint(200, 1250, 470, 590, 7, { a: 0.5 }),
     birds(60, 280, 4),
   ],
+  nagisa_taiko_yami: [stars(0, 1250, 0, 320, 16), glint(0, 1600, 360, 440, 5, { a: 0.3, col: "170,190,226" })],
   nagisa_taiko_yoru: [
     stars(0, 1250, 0, 320, 16),
     glint(430, 545, 345, 450, 10, { col: "214,232,255" }),
@@ -546,7 +560,7 @@ function drawEmber(ctx, e, cam, t, idx) {
     if (x < -10 || x > W + 10) continue;
     const y = e.y - u * e.h * (0.6 + rnd(s, 4) * 0.4);
     ctx.globalAlpha = (1 - u) * 0.9;
-    ctx.fillStyle = u < 0.4 ? "#ffd27a" : "#ff8a3c";
+    ctx.fillStyle = e.col[u < 0.4 ? 0 : 1];
     ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
   }
   ctx.globalAlpha = 1;
@@ -617,6 +631,22 @@ function drawSmoke(ctx, e, cam, t, idx) {
   }
   ctx.globalAlpha = 1;
 }
+function drawYura(ctx, e, cam, t) {
+  const x = e.x - cam + shiftAt(e.x, e.y + 100);
+  if (x < -100 || x > W + 100) return;
+  for (let i = 0; i < 4; i++) {
+    const u = (t * 0.62 + i / 4) % 1;
+    const n = 12;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + i;
+      const py = e.y + e.h * (0.2 + 0.95 * u) * Math.sin(a) + 1.5 * Math.sin(t * 13 + j * 2 + i);
+      if (py > e.soko) continue;
+      const w = 5 + 9 * Math.abs(Math.sin(a));
+      ctx.fillStyle = `rgba(${e.col},${0.75 * (1 - u) * (0.5 + 0.5 * rnd(j, i))})`;
+      ctx.fillRect(Math.round((x + e.w * (0.15 + 0.95 * u) * Math.cos(a) - w / 2) / 2) * 2, Math.round(py / 2) * 2, w, 2);
+    }
+  }
+}
 // 向きは gentou.js の todai と同じ（t × 0.62。2本のすじ）
 function drawSweep(ctx, e, cam, t) {
   const x = e.x - cam + shiftAt(e.x, e.y + 100);
@@ -639,6 +669,7 @@ const DRAW = {
   glow: drawGlow,
   rays: drawRays,
   drip: drawDrip,
+  yura: drawYura,
 };
 
 // name は絵の名前から「bg_」を除いたもの。front=false は人の奥、true は人の手前

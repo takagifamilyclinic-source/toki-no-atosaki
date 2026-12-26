@@ -15,6 +15,7 @@ import { EVENTS } from "../src/data/script.js";
 import { SCENES } from "../src/data/scenes.js";
 import { PLACES } from "../src/data/world.js";
 import { nearObj, nearExit, clampToBand, enterEvent, visibleObjs } from "../src/scene.js";
+import { HAVE, LATER } from "../src/art.js";
 
 t("cond", () => {
   assert.equal(test(undefined, {}), true);
@@ -265,6 +266,42 @@ t("台本の点検", () => {
   }
   for (const p of PLACES)
     for (const id of Object.values(p.scene)) assert.ok(SCENES[id], id);
+});
+
+// 話の中で人が来る・去る命令。いない人を動かしていないか、行き先と速さがおかしくないか
+t("台本の点検：来る人・去る人", () => {
+  const HERO = ["nagi", "sayo", "hayase", "ganji", "migiwa", "tsugumi", "homura"];
+  const iru = new Set(Object.values(SCENES).flatMap((sc) => [...(sc.objs || []), ...(sc.hito || [])].map((o) => o.id)));
+  const E = new Set([...HAVE, ...LATER]);
+  let n = 0;
+  const ten = (p, where) => {
+    if (p == null || p === "@") return;
+    const [x, y] = Array.isArray(p) ? p : [p];
+    assert.ok(x >= -160 && x <= 3260, `${where} x=${x}`);
+    if (y != null) assert.ok(y >= 300 && y <= 740, `${where} y=${y}`);
+  };
+  const e = (name) => E.has(name);
+  const check = (cmds, ev, kita) => {
+    for (const c of cmds) {
+      if (c[0] === "if") for (const q of [c[2], c[3]]) check(q || [], ev, new Set(kita));
+      if (c[0] === "choice") for (const q of c[2]) check(q[1], ev, new Set(kita));
+      if (!["come", "leave", "hide"].includes(c[0])) continue;
+      n += 1;
+      const where = `${ev} ${JSON.stringify(c)}`;
+      const [k, id] = c;
+      const [from, to, v, plus] = k === "come" ? [c[2], c[3], c[4], c[5]] : [null, c[2], c[3], c[4]];
+      const q = plus || {};
+      if (id[0] === "@") assert.ok(HERO.includes(id.slice(1)), where);
+      else assert.ok(iru.has(id) || kita.has(id) || q.art, `いない人 ${where}`);
+      if (q.art) kita.add(id);
+      for (const a of [q.art, q.ato]) if (a && a !== "moto") assert.ok(e(a), `絵が無い ${a} ${where}`);
+      for (const p of [from, to, ...(q.kei || []), ...(q.tsugi ? (Array.isArray(q.tsugi[0]) ? q.tsugi : [q.tsugi]) : []), ...(q.migi ? [q.migi[0], q.migi[1]] : []), ...(q.kage ? [q.kage] : [])]) ten(p, where);
+      if (v != null) assert.ok(v > 0 && v <= 420, `速さ ${where}`);
+      for (const w of ["wait", "tome"]) if (q[w] != null) assert.ok(q[w] >= 0 && q[w] < 20, where);
+    }
+  };
+  for (const id of Object.keys(EVENTS)) check(EVENTS[id], id, new Set());
+  assert.ok(n > 100, `数えた命令 ${n}`);
 });
 
 t("台本: 最初から社の実まで通る", () => {
@@ -3023,7 +3060,9 @@ t("8章の戦い: 殻は「潮あかり」で割れて、しばらくすると�
 // ---- 音 ----
 t("sound: every song, ambience and effect that is asked for exists", async () => {
   const { existsSync, readdirSync, readFileSync } = await import("node:fs");
-  const { BGM, AMB, SE } = await import("../src/data/sounds.js");
+  const { BGM, AMB, SE: SE0 } = await import("../src/data/sounds.js");
+  const { SE_TSUKURU } = await import("../src/sound.js");
+  const SE = { ...SE0, ...Object.fromEntries(SE_TSUKURU.map((n) => [n, [0, 0]])) }; // 計算で作る音も
   const T = await import("../src/data/tunes.js");
   const { BATTLES } = await import("../src/battle.js");
   const { CUE_MISSED } = await import("../src/data/script.js");
@@ -3083,7 +3122,7 @@ t("sound: every song, ambience and effect that is asked for exists", async () =>
     assert.ok(a.loop[1] > a.loop[0] + 5, n);
   }
   assert.ok(existsSync("assets/se.mp3"));
-  const S = Object.values(SE).sort((a, b) => a[0] - b[0]);
+  const S = Object.values(SE0).sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < S.length; i++) assert.ok(S[i][0] >= S[i - 1][0] + S[i - 1][1], "効果音が重なっている");
 });
 

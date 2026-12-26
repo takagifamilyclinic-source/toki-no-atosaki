@@ -27,8 +27,18 @@ export const CH4_SCENES = {
     entryX: 300,
     footY: 610,
     title: "逆潮の浜",
-    bgAlt: [{ when: "k_dan", name: "saka_now_dan" }],
+    bgAlt: [
+      { when: { all: ["k_end", { not: "i_arrive" }] }, name: "saka_now_asa" }, // 夜が明けて、畑に日が当たる
+      { when: "k_dan", name: "saka_now_dan" },
+    ],
     props: [],
+    // 浜にいる島の者
+    hito: [
+      { id: "shima1", x: 966, y: 574, h: 130, art: "mu_shima1" },
+      { id: "shima2", x: 1256, y: 570, h: 122, art: "mu_shima2" },
+      { id: "shima3", x: 1096, y: 562, h: 122, art: "mu_shima3" },
+      { id: "shimako", x: 1200, y: 572, h: 92, art: "npc_mizuko_te" },
+    ],
     objs: [
       {
         id: "atosaki_s",
@@ -50,6 +60,16 @@ export const CH4_SCENES = {
         color: "#7a5a4a",
         x: 900,
         label: "島の長",
+        when: { not: "k_osa" },
+        event: "k_osa",
+      },
+      {
+        id: "osa",
+        kind: "person",
+        color: "#7a5a4a",
+        x: 1040, // 話のあとは、浜の者たちのところにいる
+        label: "島の長",
+        when: "k_osa",
         event: "k_osa",
       },
       {
@@ -80,6 +100,12 @@ export const CH4_SCENES = {
     footY: 610,
     title: "鯱党の根城",
     props: [],
+    // 残っているのは、女と年寄りばかり
+    hito: [
+      { id: "hama2", x: 902, y: 572, h: 122, art: "mu_hama2" },
+      { id: "hama1", x: 992, y: 584, h: 122, art: "mu_hama1" },
+      { id: "hama3", x: 474, y: 612, h: 132, art: "mu_hama3" },
+    ],
     objs: [
       {
         id: "kajika",
@@ -134,7 +160,7 @@ export const CH4_SCENES = {
         color: "#5a6a8a",
         x: 880,
         label: "ハカリ",
-        when: { not: "k_night" },
+        when: { not: "k_lake" }, // 先に、20年前へ渡っている
         event: "k_hakari2",
       },
     ],
@@ -172,6 +198,8 @@ export const CH4_SCENES = {
     entryX: 200,
     footY: 610,
     title: "火口の湖　残り火を抜く夜",
+    // 光が抜けると、湯気が止まる。向こう岸の人とたいまつは src/butai.js
+    bgAlt: [{ when: { any: ["k_hinuke", "k_night"] }, name: "kako_oya_ato", melt: 2.2 }],
     stuck: { unless: "k_ring", why: "20年前の目盛りが無い。いまは、サヨにも潮が読めない" },
     enter: [{ when: { not: "k_oya" }, event: "k_oya" }],
     props: [],
@@ -270,8 +298,9 @@ const OSA_FIRST = [
     OS,
     "あの子らを追って、火口へ上がる気だろう。通さないよ。あんたを通したら、出ていった者に顔向けができない。",
   ],
-  ["flag", "k_osa"],
+  ["come", "osa", null, 1040, 95],
   ["say", "", "長は、浜の者たちのほうへ戻っていった。"],
+  ["flag", "k_osa"],
   ["say", H, "湯が止まったくらいで、畑が3年もたねえのか。"],
   [
     "say",
@@ -597,6 +626,7 @@ const LAKE_FIRST = [
       ["say", HK, "火の抜き方を。抜き方が分かれば、戻し方も分かります。"],
     ],
   ],
+  ["come", "hakari", null, [1070, 524], 105, { wade: 24, ato: "mu_hakari_s", muki: 1 }],
   ["say", "", "ハカリが、湖へ入っていった。ひざまで。沈んだ台のひびに、手を当てる。"],
   ["say", N, "ハカリ、待て。"],
   ["say", "", "足もとの水が、ぬるくなった。——熱い。湖が、ふちを越えて上がってくる。"],
@@ -637,12 +667,14 @@ const NIGHT = [
   ["say", "", "20年前の夜。湖は湯気を上げ、底が赤く光っている。"],
   ["say", "", "湖の向こう岸に、たいまつが5つ。人が、5人。"],
   ["say", N, "……父さん。"],
+  ["flag", "k_ojigi"],
   [
     "say",
     "",
     "遠くて、顔は見えない。けれど、歩き方で分かった。いちばん前で、島の者らしい年寄りに向かって、深く頭を下げている。",
   ],
   ["say", S, "おじさんのとなりの人、帳面に何か書いてる。……母さんだ。"],
+  ["flag", "k_unazuku"],
   [
     "say",
     "",
@@ -655,12 +687,15 @@ const NIGHT = [
   ],
   ["say", MI, "あんたの若いころかい、あの四角いの。"],
   ["say", G, "見るな。"],
+  ["flag", "k_hiku"],
   [
     "say",
     "",
     "湖の底の光が、細い筋になって引き上げられていく。小さな子どもが、灯を掲げてそれを受けた。",
   ],
+  ["flag", "k_hinuke"],
   ["say", "", "光が抜けた瞬間、湯気が止まった。湖が、音を立てて冷えていく。"],
+  ["flag", "k_mori"],
   [
     "say",
     "",

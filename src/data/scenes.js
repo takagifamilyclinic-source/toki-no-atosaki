@@ -1,16 +1,16 @@
 import { CH1_SCENES, CH1_OBJS } from "./ch1.js";
 import { CH2_SCENES, CH2_OBJS, CH2_HIDE } from "./ch2.js";
-import { CH3_SCENES, CH3_OBJS, CH3_EXITS, CH3_ENTER } from "./ch3.js";
+import { CH3_SCENES, CH3_OBJS, CH3_HITO, CH3_EXITS, CH3_ENTER } from "./ch3.js";
 import { CH4_SCENES } from "./ch4.js";
 import { CH5_SCENES } from "./ch5.js";
 import { CH6_SCENES } from "./ch6.js";
 import { CH7_SCENES } from "./ch7.js";
 import { CH7B_SCENES } from "./ch7b.js";
-import { CH8_SCENES, CH8_OBJS, CH8_ENTER, CH8_BG, CH8_LOCK } from "./ch8.js";
+import { CH8_SCENES, CH8_OBJS, CH8_ENTER, CH8_BG, CH8_LOCK, hamanoko8 } from "./ch8.js";
 import { CH9_SCENES } from "./ch9.js";
 import { CH9B_SCENES } from "./ch9b.js";
-import { SIDE_OBJS } from "./side.js";
-import { KOKORO_OBJS, KOKORO_ENTER, KOKORO_FOG } from "./kokoro.js";
+import { SIDE_OBJS, SIDE_HITO, SIDE_BG, SIDE_FOG, SIDE_HIDE } from "./side.js";
+import { KOKORO_OBJS, KOKORO_ENTER, KOKORO_FOG, KOKORO_SCENES, KOKORO_BG, KOKORO_HITO } from "./kokoro.js";
 import { TSUTSUMI_OBJS } from "./tsutsumi.js";
 import { FINALE_SCENES, FINALE_OBJS } from "./finale.js";
 // 横から見た場面。絵は仮（render.js が props を簡単な形で描く）。
@@ -28,8 +28,11 @@ export const SCENES = {
     footY: 644,
     entryX: 1080,
     title: "ナギの家",
-    // 紐と父の刀を持ち出したあとは、掛け釘だけの壁の絵にする
-    bgAlt: [{ when: "cord", name: "home_now_taken" }],
+    // 父が消えると、椅子が1つ減る。紐と父の刀を持ち出したあとは、掛け釘だけの壁。柱の傷は src/butai.js
+    bgAlt: [
+      { when: "cord", name: "home_now_taken" },
+      { when: "gone", name: "home_now_gone" },
+    ],
     props: [
       { t: "room" },
       { t: "table", x: 520 },
@@ -234,6 +237,7 @@ export const SCENES = {
     outdoor: true,
     width: 2960,
     band: BAND,
+    oku: [[568, 1], [432, 0.88]], // 奥に立つ人は小さく
     entryX: 200,
     title: "砦",
     props: [
@@ -280,6 +284,7 @@ export const SCENES = {
     outdoor: true,
     width: 2960,
     band: BAND,
+    oku: [[568, 1], [404, 0.8]], // 波打ちぎわにいる人は小さく
     entryX: 200,
     title: "浜",
     props: [
@@ -287,7 +292,6 @@ export const SCENES = {
       { t: "hut", x: 420, par: 0.7 },
       { t: "palisade", x: 900 },
       { t: "boat", x: 1500 },
-      { t: "pile", x: 2330, when: "pile" },
     ],
     objs: [
       {
@@ -586,18 +590,31 @@ for (const [id, ids] of Object.entries(CH2_HIDE))
     if (ids.includes(o.id)) o.when = o.when ? { all: [o.when, { not: "s_end" }] } : { not: "s_end" };
 for (const [id, objs] of Object.entries(CH2_OBJS)) SCENES[id].objs.push(...objs);
 
+// 話しかけない町の人（印を出さない）を足す
+const tasuHito = (t) => {
+  for (const [id, v] of Object.entries(t)) SCENES[id].hito = (SCENES[id].hito || []).concat(v);
+};
 // 3章（ch3.js）。サヨの小舟は、鐘のあと港から消える
 Object.assign(SCENES, CH3_SCENES, CH4_SCENES, CH5_SCENES, CH6_SCENES, CH7_SCENES, CH7B_SCENES);
 for (const [id, objs] of Object.entries(CH3_OBJS)) SCENES[id].objs.push(...objs);
+tasuHito(CH3_HITO);
+tasuHito(SIDE_HITO);
 for (const [id, ex] of Object.entries(CH3_EXITS)) SCENES[id].exits.push(...ex);
 for (const [id, en] of Object.entries(CH3_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
+hamanoko8(SCENES.port_now.objs);
 for (const o of SCENES.port_now.objs) if (o.id === "sayobune") o.when = { all: [o.when, { not: "t_bell" }] };
 for (const o of SCENES.port_dusk.objs) if (o.id === "tsugumi") o.when = o.when ? { all: [o.when, { not: "t_kage" }] } : { not: "t_kage" };
 
 // 寄り道（side.js）：武器の出来事で足す人と物
 for (const [id, objs] of Object.entries(SIDE_OBJS)) SCENES[id].objs.push(...objs);
+for (const [id, bg] of Object.entries(SIDE_BG)) SCENES[id].bgAlt = bg.concat(SCENES[id].bgAlt || []);
+for (const [id, when] of Object.entries(SIDE_FOG)) SCENES[id].fog = when;
+for (const [id, [when, ids]] of Object.entries(SIDE_HIDE)) for (const o of SCENES[id].objs) if (ids.includes(o.id)) o.when = { all: [o.when, { not: when }] };
 
 // 心残り（kokoro.js）
+Object.assign(SCENES, KOKORO_SCENES);
+tasuHito(KOKORO_HITO);
+for (const [id, bg] of Object.entries(KOKORO_BG)) SCENES[id].bgAlt = bg.concat(SCENES[id].bgAlt || []);
 for (const [id, objs] of Object.entries(KOKORO_OBJS)) SCENES[id].objs.push(...objs);
 for (const [id, en] of Object.entries(KOKORO_ENTER)) SCENES[id].enter = (SCENES[id].enter || []).concat(en);
 for (const [id, when] of Object.entries(KOKORO_FOG)) SCENES[id].fog = when;

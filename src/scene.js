@@ -5,6 +5,11 @@ export function visibleObjs(scene, flags) {
   return (scene.objs || []).filter((o) => test(o.when, flags));
 }
 
+// 話しかけない町の人（集まった人、遠くで働く人）。{id, x, y, art, h, when, muki}。印は出ない
+export function visibleHito(scene, flags) {
+  return (scene.hito || []).filter((o) => test(o.when, flags));
+}
+
 export function visibleExits(scene, flags) {
   return (scene.exits || []).filter((e) => test(e.when, flags));
 }
@@ -68,6 +73,10 @@ export function castOf(scene, flags) {
   if (!c.length || typeof c[0] === "string") return c;
   const hit = c.find((q) => test(q.when, flags));
   return hit ? hit.ids : null;
+}
+// 仲間ではないが、一緒に歩いてくる人。tsure＝[{id, when}]。もう列にいれば足さない
+export function tsureOf(scene, flags, walk) {
+  return (scene.tsure || []).filter((q) => test(q.when, flags) && !walk.includes(q.id)).map((q) => q.id);
 }
 // 時代の呼び名。場面が決めていれば、そちら（しまいの浜は「時の果て」）
 export const eraNameOf = (scene, name) => (scene && scene.eraName) || name;

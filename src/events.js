@@ -58,6 +58,9 @@ export const KNOWN = [
   "beat", // 一拍を待って押す（beat.js）
   "roll", // 名前の流れ（roll.js）
   "ma", // 間。せりふの窓を消して、場面だけを見せる（ミリ秒、場面を上へずらす量）。0.6秒たてば、押して飛ばせる
+  "come", // 町の人が歩いて来る・場所を移る（ugoki.js）。待たずに次へ進む
+  "leave", // 町の人が歩いて去る。着いたら姿が消える
+  "hide", // 旗が立っても、@come で来るまでは姿を見せない
   "walk", // 話の中で、先頭の人が歩く（行き先の x、1秒に進む長さ）。待たずに次へ進む
   "keep", // 「前の日」の控えを取る
   "clear", // 結末まで見た印を残す
@@ -188,6 +191,11 @@ export function createRunner(s, opts = {}) {
           if (typing) r.walk = { x: c[1], v: c[2] || 260 };
           else s.x = c[1];
           break;
+        case "come":
+        case "leave":
+        case "hide":
+          if (opts.hito) opts.hito(c);
+          break;
         case "pic":
           r.pic = c[1] || null;
           if (r.pic && r.pic.startsWith("bk_")) ring("page"); // 絵本をめくる
@@ -196,7 +204,7 @@ export function createRunner(s, opts = {}) {
           r.bgm = c.length > 1 ? c[1] : undefined;
           break;
         case "snd": // 話の中で鳴る音（鐘など）
-          if (opts.snd) opts.snd(c[1], true);
+          if (opts.snd) opts.snd(c[1], true, c[2]);
           break;
         case "rest":
           restAll(s);

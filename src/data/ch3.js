@@ -49,6 +49,10 @@ export const CH3_SCENES = {
     footY: 610,
     title: "鐘の浜",
     props: [],
+    hito: [
+      { id: "kure1", x: 540, y: 598, art: "mu_kure1", when: { not: "t_bell" } },
+      { id: "kure6", x: 698, y: 590, art: "mu_kure6", when: { not: "t_bell" } },
+    ],
     objs: [
       { id: "kane", kind: "thing", x: 1060, label: "鐘楼", event: "t_kane" },
       {
@@ -60,6 +64,7 @@ export const CH3_SCENES = {
         when: { all: ["t_promise", { not: "t_bell" }] },
         event: "t_hakari",
       },
+      // 若者は3人。話すのは、まん中の1人
       {
         id: "wakamono",
         kind: "person",
@@ -113,6 +118,22 @@ export const CH3_EXITS = {
     { x: 2840, label: "鐘の浜へ", to: "kane_dusk", tx: 200, when: "t_arrive" },
   ],
 };
+// 既にある場面へ足す、話しかけない町の人
+export const CH3_HITO = {
+  port_dusk: [
+    { id: "kishi", x: 566, y: 566, h: 46, art: "mu_kishi" }, // ツグミの座っている、岸壁の石
+    // 朝の話を聞きに寄ってきた人たち
+    { id: "kure2", x: 706, y: 562, h: 122, art: "mu_kure2", when: { all: ["t_arrive", { not: "t_promise" }] } },
+    { id: "kure6", x: 872, y: 566, art: "mu_kure6", when: { all: ["t_arrive", { not: "t_promise" }] } },
+    { id: "kure4", x: 786, y: 570, h: 122, art: "mu_kure4", when: { all: ["t_arrive", { not: "t_promise" }] } },
+    // 船を見に集まった人たち
+    { id: "kure1", x: 2270, y: 590, art: "mu_kure1", muki: 1, when: { all: ["t_arrive", { not: "t_end" }] } },
+    { id: "kure3", x: 2196, y: 604, h: 130, art: "mu_kure3", muki: 1, when: { all: ["t_arrive", { not: "t_end" }] } },
+    { id: "kure5", x: 2336, y: 578, art: "mu_kure5", muki: 1, when: { all: ["t_arrive", { not: "t_end" }] } },
+    { id: "kureko1", x: 2664, y: 600, h: 94, art: "mu_kureko1", muki: -1, when: "t_arrive" },
+    { id: "kureko2", x: 2728, y: 592, h: 88, art: "mu_kureko2", muki: -1, when: "t_arrive" },
+  ],
+};
 export const CH3_ENTER = {
   port_dusk: [
     { when: { all: ["s_end", { not: "t_arrive" }] }, event: "t_arrive" },
@@ -150,6 +171,9 @@ const PROMISE = [
   ["say", TS, "ひも？"],
   ["say", "", "ナギは手首の舫い紐を見せた。余りは、かばんの底の1本きりだ。誰に結ぶか、まだ決めていない。"],
   ["say", TS, "それ、知ってる。お社のおばばが、ずっと編んでるやつ。"],
+  ["come", "kure2", null, [676, 566], 70],
+  ["come", "kure4", null, [838, 574], 70],
+  ["come", "hakari", [1010, 566], [748, 590], 95, { art: "npc_hakari" }],
   ["say", "", "砂を踏む音がした。人垣が割れて、背の高い娘が出てくる。"],
   ["say", HK0, "その子を連れ出せるなら、わたしたちも連れ出せますか。"],
   ["say", N, "……誰。"],
@@ -185,6 +209,10 @@ const PROMISE = [
     HK,
     "いま答えなくてかまいません。急ぎませんから。急ぐということが、ここには無いので。",
   ],
+  ["leave", "hakari", [1090, 566], 95],
+  ["leave", "kure4", [1180, 566], 70, { wait: 1.6 }],
+  ["leave", "kure6", [1200, 570], 84, { wait: 1.2 }],
+  ["leave", "kure2", [1130, 562], 72, { wait: 2.4 }],
   ["say", "", "ハカリは、来たときと同じ歩幅で帰っていった。"],
   ["say", MI, "……いやな娘だね。筋が通ってるぶん、よけいに。"],
   ["say", TS, "ハカリねえちゃん、こわくないよ。ツグミに字を教えてくれた。"],
@@ -209,18 +237,26 @@ const KAGE = [
   ["say", TS, "きつくしてね。落としたら、やだから。"],
   ["say", "", "サヨが紐を巻いて、結んだ。"],
   ["say", S, "できた。……歩いてみて。"],
+  ["come", "tsugumi", null, [628, 580], 44, { art: "npc_tsugumi", kage: [566, 574], migi: [560, [500, 580]] }],
+  ["ma", 1900, 80],
   ["say", "", "ツグミが1歩、踏み出した。——影が、付いてこない。"],
   [
     "say",
     "",
     "長く伸びた影は、もとの場所に残っている。そして、砂からゆっくり身を起こした。",
   ],
+  ["come", "tsugumi", null, null, null, { kage: false }],
+  ["come", "kagenui", [566, 578], [566, 578], 1, { art: "foe_kagenui", h: 176, tatsu: 1.7, kage: false }],
   ["say", TS, "……ツグミの。"],
   ["say", H, "下がれ！"],
   ["say", TS, "下がらない。あれ、ツグミのだもん。"],
   ["battle", "kagenui"],
   ["flag", "t_kage"],
+  ["leave", "kagenui", null, null, { tatsu: -1.3 }],
+  ["come", "tsugumi", null, null, null, { kage: null, wait: 1.3 }],
   ["say", "", "影は砂に倒れて、薄くなり、ツグミの足もとへ流れこんだ。"],
+  ["come", "tsugumi", null, [668, 580], 40, { migi: [560, [540, 584]] }],
+  ["ma", 1500, 80],
   ["say", "", "ツグミが右へ動く。影も、右へ動いた。"],
   ["say", TS, "……動いた。"],
   ["say", "", "影のいた砂に、小さな鈴が1つ残っていた。舌（ぜつ）は無い。振っても鳴らないが、紐は通る。"],
@@ -395,6 +431,10 @@ const BELL = [
   ],
   ["say", N, "どっちかじゃない道を探す。父さんも帰って、ここにも朝が来る道だ。"],
   ["say", HK, "あるなら、わたしも知りたい。……無かったから、20年こうなのでしょう。"],
+  ["leave", "hakari", 30, 125],
+  ["leave", "wakamono", 20, 112, { wait: 0.8 }],
+  ["leave", "kure1", 20, 112, { wait: 0.3 }],
+  ["leave", "kure6", 30, 112, { wait: 1.4 }],
   [
     "say",
     "",
@@ -427,6 +467,11 @@ export const CH3_EVENTS = {
     ["say", MI, "先に言いな、そういうことは。……竜骨は無事だね。よし。"],
     ["say", H, "降りて平気か、ここ。"],
     ["say", S, "平気。泥は乾いてるから。前に歩いたでしょ。"],
+    ["come", "kure1", [1760, 566], [2270, 590], 150, { muki: 1 }],
+    ["come", "kure3", [1650, 580], [2196, 604], 145, { muki: 1 }],
+    ["come", "kure5", [1690, 560], [2336, 578], 150, { muki: 1, wait: 0.5 }],
+    ["come", "kureko1", [2890, 590], [2664, 600], 120, { muki: -1 }],
+    ["come", "kureko2", [2890, 584], [2728, 592], 120, { muki: -1, wait: 0.9 }],
     [
       "say",
       "",
@@ -461,7 +506,7 @@ export const CH3_EVENTS = {
             [
               "say",
               "",
-              "社の縁に、年寄りが座って紐を編んでいる。赤い紐だ。あと結び目ひとつで仕上がる所まで来ている。",
+              "鳥居のわきに、年寄りが腰かけて紐を編んでいる。赤い紐だ。あと結び目ひとつで仕上がる所まで来ている。",
             ],
             ["say", OB, "船で来たのは、あんたらかい。子どもらが騒いどる。"],
             ["say", S, "すみません。うるさくして。"],

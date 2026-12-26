@@ -152,20 +152,61 @@ export function setHush(on) {
   hushed = !!on;
 }
 
+// se.mp3 に無い、計算で作る小さな音。nomi＝のみが石に当たる「カッ」
+const TSUKURU = {
+  nomi: (sr) => {
+    const a = new Float32Array(Math.floor(sr * 0.3));
+    let z = 0;
+    for (let i = 0; i < a.length; i++) {
+      const t = i / sr;
+      const w = Math.random() * 2 - 1;
+      z += (w - z) * 0.55;
+      let v = (w - z) * 0.55 * Math.exp(-t / 0.0035) + Math.sin(2 * Math.PI * 430 * t) * 0.3 * Math.exp(-t / 0.011);
+      for (const [f, g, k] of [[2630, 0.2, 0.05], [4170, 0.13, 0.034], [5890, 0.08, 0.022], [7720, 0.05, 0.013]]) v += Math.sin(2 * Math.PI * f * t) * g * Math.exp(-t / k);
+      a[i] = v * 0.62;
+    }
+    return a;
+  },
+  // 吊り板を木槌で打つ「コーン」。厚い板の、低くて乾いた音
+  ita: (sr) => {
+    const a = new Float32Array(Math.floor(sr * 0.9));
+    let z = 0;
+    for (let i = 0; i < a.length; i++) {
+      const t = i / sr;
+      const w = Math.random() * 2 - 1;
+      z += (w - z) * 0.28;
+      let v = z * 0.9 * Math.exp(-t / 0.006);
+      for (const [f, g, k] of [[392, 0.46, 0.16], [787, 0.26, 0.09], [1240, 0.15, 0.05], [2110, 0.09, 0.022], [196, 0.2, 0.12]]) v += Math.sin(2 * Math.PI * f * t) * g * Math.exp(-t / k);
+      a[i] = v * 0.7 * Math.min(1, t / 0.0008);
+    }
+    return a;
+  },
+};
+export const SE_TSUKURU = Object.keys(TSUKURU);
+const made = {};
+function madeBuf(name) {
+  if (!made[name]) {
+    const d = TSUKURU[name](ac.sampleRate);
+    made[name] = ac.createBuffer(1, d.length, ac.sampleRate);
+    made[name].getChannelData(0).set(d);
+  }
+  return made[name];
+}
+
 const last = {}; // 音ごとの、さいごに鳴らした時刻
 let heard = null; // 確かめるとき、鳴らした名を控える
 // opts：force＝音の消えた場面でも鳴らす／delay＝何秒あとに／rate＝高さ／vol＝大きさ
 export function sfx(name, opts = {}) {
   if (opts === true) opts = { force: true };
-  if (!ac || off || !SE[name] || !bufs.se || ac.state !== "running" || (hushed && !opts.force)) return;
+  if (!ac || off || !(SE[name] || TSUKURU[name]) || !bufs.se || ac.state !== "running" || (hushed && !opts.force)) return;
   // 同じ音が一度に重なったら、1つだけ鳴らす
   const t0 = now() + Math.max(0, opts.delay || 0);
   if (last[name] != null && Math.abs(t0 - last[name]) < 0.055) return;
   last[name] = t0;
   if (heard) heard.push(name);
-  const [at, sec] = SE[name];
   const src = ac.createBufferSource();
-  src.buffer = bufs.se.buf;
+  src.buffer = SE[name] ? bufs.se.buf : madeBuf(name);
+  const [at, sec] = SE[name] || [-shift, src.buffer.duration];
   src.playbackRate.value = opts.rate || 1;
   let to = out.se;
   if (opts.vol != null && opts.vol !== 1) {

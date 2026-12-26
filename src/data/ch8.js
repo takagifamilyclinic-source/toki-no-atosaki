@@ -449,6 +449,7 @@ const HANASHI = [
     "",
     "うしろで聞いていたガンジが、ナギの肩を叩いた。履物塚のほうへ、あごをしゃくる。",
   ],
+  ["goto", "port_now", 2110],
   ["say", "", "塚のかげまで来て、ガンジは、やっと口をひらいた。"],
   ["say", G, "年じゃない。"],
   ["say", G, "あの日の夕方のことは、だれにも話しとらん。"],
@@ -528,9 +529,14 @@ const HANASHI = [
   ["say", "てびき", "港の浜から、20年前へ渡れる。右上の月盤で選ぼう。"],
 ];
 // 8章のあいだ、ばあさんと浜の子が言うこと
-export const wrapHama8 = (old) => [
-  ["if", { all: ["ch8", "w_end2", { not: "z_hanashi" }] }, HANASHI, old],
-];
+const HANASHI_MAE = { all: ["ch8", "w_end2", { not: "z_hanashi" }] };
+export const wrapHama8 = (old) => [["if", HANASHI_MAE, HANASHI, old]];
+// そのあいだ、浜の子は、ばあさんの網のとなりに座りこんでいる
+export function hamanoko8(objs) {
+  const k = objs.find((o) => o.id === "kid");
+  k.when = { not: HANASHI_MAE };
+  objs.push({ ...k, x: 1074, art: "mu_kid_s", suwaru: true, when: HANASHI_MAE });
+}
 
 // ---- 1. 夜明け前 ----
 const TSUKU = [

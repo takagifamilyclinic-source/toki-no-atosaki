@@ -155,11 +155,10 @@ export const CH7B_SCENES = {
     entryX: 330,
     footY: 610,
     title: "はじまりの渚",
+    // 海に背を向けて座る人たちは src/butai.js
     bgAlt: [
-      {
-        when: { all: ["q_yoru", { not: "q_kuchi" }] },
-        name: "nagisa_taiko_yoru",
-      },
+      { when: { all: [{ any: ["q_hi", "q_yoru"] }, { not: "q_kuchi" }] }, name: "nagisa_taiko_yoru", melt: 1.6 },
+      { when: { all: ["q_kure", { not: "q_kuchi" }] }, name: "nagisa_taiko_yami", melt: 2.4 },
     ],
     props: [],
     objs: [
@@ -169,7 +168,20 @@ export const CH7B_SCENES = {
         color: "#c8a070",
         x: 620,
         label: "渚の子",
+        when: { any: ["q_kuchi", { all: [{ not: "q_kure" }, { not: "q_yoru" }] }] },
         event: "q_ko",
+      },
+      // 夜は、海に背を向けて座っている
+      {
+        id: "watariko",
+        kind: "person",
+        color: "#c8a070",
+        x: 620,
+        label: "渚の子",
+        when: { all: [{ any: ["q_kure", "q_yoru"] }, { not: "q_kuchi" }] },
+        event: "q_ko",
+        mise: true,
+        suwaru: true,
       },
       {
         id: "wataribaba",
@@ -177,7 +189,19 @@ export const CH7B_SCENES = {
         color: "#9a9080",
         x: 900,
         label: "渡りの年寄り",
+        when: { any: ["q_kuchi", { all: [{ not: "q_kure" }, { not: "q_yoru" }] }] },
         event: "q_baba",
+      },
+      {
+        id: "wataribaba",
+        kind: "person",
+        color: "#9a9080",
+        x: 900,
+        label: "渡りの年寄り",
+        when: { all: [{ any: ["q_kure", "q_yoru"] }, { not: "q_kuchi" }] },
+        event: "q_baba",
+        mise: true,
+        suwaru: true,
       },
       {
         id: "okinohi",
@@ -202,6 +226,8 @@ export const CH7B_SCENES = {
         color: "#8a7aa0",
         x: 1470,
         label: "岩かげの人",
+        art: "mu_hakari_s", // 岩にもたれて、ひざを抱えている
+        suwaru: true,
         when: { all: ["q_kuchi", { not: "q_te" }] },
         event: "q_te",
       },
@@ -424,6 +450,7 @@ const KIZAMI = [
   ["say", HK, "わたしも行きます。火を戻す先が何なのか、知らずには戻せません。"],
   ["say", S, "月盤、貸さないよ。"],
   ["say", HK, "借りません。この塔の石は古い。ひびなら、外にありました。"],
+  ["leave", "hakari", 60, 130],
   ["say", "", "ハカリは、先に出ていった。"],
   ["visit", "taiko"],
   ["flag", "q_kizami"],
@@ -599,6 +626,7 @@ const BABA_BEFORE = [
   ],
 ];
 const NIGHT = [
+  ["flag", "q_kure"],
   ["say", "", "日が落ちた。空の境い目が、暗いほうへ倒れていく。"],
   [
     "say",
@@ -609,11 +637,13 @@ const NIGHT = [
   ["say", MS, "海を見るな、だ。背中を向けて、座りな。"],
   ["say", H, "何が来るんだ。"],
   ["say", MS, "座りな。"],
+  ["flag", "q_hi"],
   [
     "say",
     "",
     "沖が、明るくなった。背中に、光が当たる。自分の影が、前の砂に長く伸びた。",
   ],
+  ["flag", "q_uta"],
   ["say", "", "渡りの人たちが、歌いはじめた。低い声だ。子どもも歌っている。"],
   ["say", "", "「ひが　おりた　／　だれを　つるやら」"],
   ["say", "", "「みるな　あるくな　／　しおを　みて　まて」"],
@@ -696,6 +726,7 @@ const HITOHAKU = [
   ["say", MS, "わたしが言ったら、振り向いて、底を見な。上は見るんじゃないよ。"],
   ["say", S, "……来る。3つ。2つ。"],
   ["say", MS, "いま。"],
+  ["flag", "q_ima"],
   ["say", "", "振り向いた。——海の底が、白かった。"],
   [
     "say",
@@ -707,6 +738,7 @@ const HITOHAKU = [
     "",
     "その先に、口があった。入り江ひとつぶんの口が、開いたまま、じっとしている。",
   ],
+  ["flag", "q_owari"],
   ["say", "", "一拍が、終わった。底は、暗くなった。"],
   ["say", H, "…………でけえ。"],
   ["say", HO, "……釣りだ。"],
@@ -767,6 +799,7 @@ const TE = [
   ["say", HK, "……はい。"],
   ["say", TS, "ツグミたち、たべられてるの。"],
   ["say", HK, "食べられていません。まだ。"],
+  ["come", "hakari", null, null, null, { art: "npc_hakari" }],
   ["say", "", "ハカリは、立った。砂を払った。"],
   ["say", HK, "ナギ。あなたは、どちらかではない道を探すと言いました。"],
   ["say", N, "言った。"],
@@ -796,7 +829,9 @@ const TE = [
   ],
   ["say", N, "見つけたら。"],
   ["say", HK, "教えます。あなたも。"],
+  ["come", "hakari", null, null, null, { art: "npc_hakari_te" }],
   ["say", "", "ハカリは、手を出した。ナギは、握った。冷たい手だった。"],
+  ["come", "hakari", null, null, null, { art: "npc_hakari" }],
   ["say", S, "……舟。こんどは、借りるって言ってからにして。"],
   ["say", HK, "言ったら、貸してくれましたか。"],
   ["say", S, "貸さない。"],
@@ -809,6 +844,7 @@ const TE = [
     "ぜんぶ聞きます。朝が来たら、色を見ながら。……それまで、覚えていてください。",
   ],
   ["say", TS, "わすれない。ひも、あるもん。"],
+  ["leave", "hakari", [1405, 566], 60, { hibi: 1 }],
   ["say", "", "ハカリは、白い岩のひびへ消えた。"],
   ["flag", "q_te"],
   ["say", "てびき", "ミサゴと話そう。"],
@@ -822,9 +858,11 @@ const TIE_YES = [
   ["say", MS, "セリのは、もっときつかった。"],
   ["say", S, "……帰ったら、舵の直し方。"],
   ["say", MS, "見てな。1回しかやらないよ。"],
+  ["come", "wataribaba", null, 1160, 85],
   ["say", "", "年寄りが、ミサゴの前に来た。長いこと、顔を見ていた。"],
   ["say", BA, "まて。"],
   ["say", MS, "……「また来い」だ。いまのは。"],
+  ["come", "wataribaba", null, 900, 85],
   ["say", "", "ミサゴは、弓を背負い直した。荷は、それだけだった。"],
 ];
 const TIE_NO = [
@@ -996,6 +1034,8 @@ const MUSUBU = [
     "if",
     "tie_misago",
     [
+      ["come", "misago", [70, 610], [548, 610], 210, { art: "npc_misago" }],
+      ["ma", 1500, 110],
       [
         "say",
         MS,
@@ -1006,6 +1046,7 @@ const MUSUBU = [
   ],
   ["say", TS, "かい、とっていい？　かえりだよ。"],
   ["say", S, "……1個だけね。"],
+  ["leave", "misago", 60, 150],
   ["say", "", "塔の外で、潮が返しはじめた。"],
   ["flag", "w_end2"],
   ["say", "", "7章　だれを釣るやら　　おわり"],

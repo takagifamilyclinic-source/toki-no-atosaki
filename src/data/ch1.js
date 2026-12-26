@@ -25,6 +25,7 @@ export const CH1_SCENES = {
     entryX: 300,
     title: "澪標の船着き",
     props: [],
+    hito: [{ id: "kagiban", x: 1072, y: 560, art: "mu_kagiban_s", when: { any: ["m_kagi_ue", "m_ring"] } }], // 鍵番をやめた年寄りが、酒場の前で日に当たっている
     objs: [
       {
         id: "mio_boat",
@@ -71,6 +72,11 @@ export const CH1_SCENES = {
     entryX: 300,
     title: "河口の集落",
     props: [],
+    // 杭抜きの一味
+    hito: [
+      { id: "kui2", x: 1472, y: 556, h: 122, art: "foe_yumimochi", when: { not: "m_cleared" } },
+      { id: "kui3", x: 1542, y: 572, h: 126, art: "foe_kosyu", when: { not: "m_cleared" } },
+    ],
     objs: [
       {
         id: "mizusaki",
@@ -124,6 +130,8 @@ export const CH1_SCENES = {
     band: BAND,
     entryX: 160,
     title: "王城の水門",
+    // 門が開くまでは、格子が下りて、泥と葦でうまっている
+    bgAlt: [{ when: "m_chart", name: "shiro_now_ok" }],
     props: [{ t: "mio", x: 800, when: "m_chart" }],
     objs: [
       {
@@ -169,8 +177,10 @@ export const CH1_SCENES = {
         kind: "person",
         color: "#8a8a7a",
         x: 1060,
+        art: "mu_kagiban_s", // 座りこんでいる
+        suwaru: true,
         label: "鍵番",
-        when: "m_kagiban",
+        when: { all: ["m_kagiban", { not: "m_kagi_ue" }, { not: "m_ring" }] },
         event: "m_kagi2",
       },
       {
@@ -280,6 +290,7 @@ export const CH1_EVENTS = {
         ["say", N, "河口って。"],
         ["say", S, "澪標。王都。大きい船は、あそこからしか出ない。"],
         ["say", N, "……母さんの生まれた町だ。そう聞いたことがある。"],
+        ["come", "ganji_k", [2350, 560], [1800, 570], 165, { art: "mu_ganji_t", h: 134, muki: -1 }],
         ["say", "", "桟橋の板が鳴った。橋守の小屋から、大きな男がつるはしを担いで下りてくる。"],
         ["say", G, "澪標へ行くのか。"],
         ["say", S, "ガンジさん。……聞こえてた？"],
@@ -362,7 +373,7 @@ export const CH1_EVENTS = {
                 ["say", G, "おやじ。煮込みは、まだ貝か。"],
                 ["say", E, "貝だよ。石工の旦那は、あのときも貝ばかりほじってた。"],
                 ["say", G, "……よく覚えとる。"],
-                ["say", "", "ナギは、しばらく黙って座っていた。"],
+                ["say", "", "ナギは、しばらく黙っていた。"],
                 ["say", N, "（潮待じゃ、もう誰も言わない名前だ）"],
                 ["say", S, "おじさん。10年くらい前に、舟郵便の女の人が来ませんでしたか。弓を持った。"],
                 ["say", E, "ミサゴさんだろう。来た来た。城の地下へ届け物がある、と言ってな。"],
@@ -463,6 +474,9 @@ export const CH1_EVENTS = {
     ["say", X, "折ったとも。道を知ってるのは、おれたちだけでいい。通りたきゃ銭を払え。"],
     ["say", H, "橋を架ける人間の前で、よく言う。"],
     ["battle", "mio_kui"],
+    ["leave", "foe_kui", [1690, 556], 250, { wait: 0.5 }],
+    ["leave", "kui2", [1690, 548], 270, { wait: 0.35 }],
+    ["leave", "kui3", [1690, 566], 260, { wait: 0.2 }],
     ["flag", "m_cleared"],
     ["say", "", "杭抜きの一味は、舟を捨てて葦の原へ逃げた。"],
     ["say", "", "捨てていった舟の底に、折れた舶刀の柄頭（つかがしら）が転がっている。目釘の穴が、紐を通せる大きさだ。"],
@@ -558,6 +572,9 @@ export const CH1_EVENTS = {
   m_kagi2: [
     ["say", K, "上へ戻る。日に当たって、何か食う。"],
     ["say", K, "姫さまに伝えてくれ。煮込みの店は、まだあると。"],
+    ["leave", "kagiban", [150, 566], 74, { art: "npc_kagiban", wait: 0.4 }],
+    ["flag", "m_kagi_ue"],
+    ["say", "", "年寄りは、壁に手をついて立ち、外の明かりのほうへ歩いていった。"],
   ],
   m_tower: [
     [
@@ -593,6 +610,7 @@ export const CH1_EVENTS = {
             ["say", "", "サヨは手紙をたたんで、水先帳にはさんだ。"],
             ["say", "", "一の輪を、月盤にはめた。目盛りが1つ増えた。"],
             ["say", S, "150年前まで渡れるようになった。……帆船のころだよ。"],
+            ["if", "m_kagi_ue", [], [["leave", "kagiban", [150, 566], 74, { art: "npc_kagiban", wait: 0.4 }]]],
             ["flag", "m_ring"],
             ["say", H, "150年前か。橋は架かってるだろうな。"],
             ["say", G, "戻るぞ。酒場のおやじに礼を言ってから発つ。"],

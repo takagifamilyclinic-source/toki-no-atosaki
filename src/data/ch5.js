@@ -17,6 +17,31 @@ const SM0 = "墨を持った娘";
 
 const BAND = [560, 700];
 
+// 里の者が、いつもの仕事をしている時と、谷の口に集まっている時（心残り「塔を、もう一度倒す」）
+const SHIGOTO = { any: [{ not: "gk_sail" }, "gk_end"] };
+const ATSUMARU = { all: ["gk_sail", { not: "gk_end" }] };
+// 集まっていた里の者が、石段を上がって、それぞれの仕事へ戻る
+export const SATO_KAERU = [
+  ["come", "iwa2", null, [908, 508], 120, { ato: "moto", kei: [[1052, 618], [966, 506]] }],
+  ["come", "iwa4", null, [822, 506], 120, { wait: 1.2, muki: 1, kei: [[1056, 618], [966, 506]] }],
+  ["come", "iwa1", null, [1236, 512], 120, { wait: 2.6, muki: -1, kei: [[1060, 618], [966, 506]] }],
+  ["come", "iwa3", null, [1398, 512], 110, { wait: 4, kei: [[1060, 618], [966, 506]] }],
+  ["come", "iwa6", null, [1424, 624], 90, { wait: 0.6, muki: 1 }],
+  ["come", "iwa5", null, [1462, 512], 110, { wait: 5.2, kei: [[1060, 618], [966, 506]] }],
+];
+// 150年前の里で、石に家の印を彫る人たち（名, 居場所, 絵, 足もと）と、裏返した石の列
+export const KATARU = [
+  ["mukashi2", 968, "mu_mukashi2", 636],
+  ["mukashi6", 904, undefined, 642],
+  ["mukashi4", 818, "mu_mukashi4", 636],
+  ["mukashiko", 862, "mu_mukashiko", 640],
+  ["mukashi3", 744, "mu_mukashi3", 636],
+  ["mukashi7", 680, undefined, 642],
+  ["mukashi1", 590, "mu_mukashi1", 636],
+  ["senzo", 524, undefined, 646],
+];
+export const ISHI_RETSU = [[938, 1], [788, 2], [716, 3], [560, 2]];
+
 export const CH5_SCENES = {
   iwa_now: {
     id: "iwa_now",
@@ -29,8 +54,36 @@ export const CH5_SCENES = {
     entryX: 330,
     footY: 630,
     title: "磐座の里",
-    bgAlt: [{ when: "i_shirushi", name: "iwa_now_ok" }],
+    bgAlt: [
+      { when: { all: ["gk_yu", { not: "gk_end" }] }, name: "iwa_now_ok", tint: "yuiwa", melt: 3 }, // 段を呼び終えて、日が傾く
+      { when: "i_shirushi", name: "iwa_now_ok" },
+    ],
     props: [],
+    oku: [[618, 1], [508, 0.66], [345, 0.46]], // 上の段にいる人ほど小さく
+    // 段の上で石を割っている、里の者
+    hito: [
+      { id: "iwa2", x: 908, y: 508, when: SHIGOTO },
+      { id: "iwa4", x: 822, y: 506, art: "mu_iwa4", muki: 1, when: SHIGOTO },
+      { id: "iwa1", x: 1236, y: 512, art: "mu_iwa1", muki: -1, when: SHIGOTO },
+      { id: "iwa3", x: 1398, y: 512, art: "mu_iwa3", when: SHIGOTO },
+      { id: "iwa5", x: 1462, y: 512, art: "mu_iwa5", when: SHIGOTO },
+      { id: "iwa6", x: 1424, y: 624, art: "mu_iwa6", muki: 1, when: SHIGOTO },
+      // 段を呼ぶ日は、仕事の手を止めて、谷の口に集まっている
+      { id: "ishigashira", x: 1192, y: 626, art: "npc_ishigashira", when: ATSUMARU },
+      { id: "iwa4", x: 1248, y: 618, art: "mu_iwa4", when: ATSUMARU },
+      { id: "iwa1", x: 1302, y: 626, art: "mu_iwa1", when: ATSUMARU },
+      { id: "iwa3", x: 1362, y: 618, art: "mu_iwa3", when: ATSUMARU },
+      { id: "iwa5", x: 1426, y: 628, art: "mu_iwa5", when: ATSUMARU },
+      { id: "iwa6", x: 1482, y: 618, art: "mu_iwa6", when: ATSUMARU },
+      { id: "iwa2", x: 1540, y: 628, art: "mu_iwa2", when: ATSUMARU },
+      // ガンジが据えた、要の石（寄り道のあと）
+      { id: "kaname", x: 540, y: 644, h: 72, art: "mu_kaname2", when: "g_end" },
+      // 段を呼ぶ日に、谷の口に並ぶ石（心残り）。呼び終えると、家へ帰る
+      { id: "ishi_a", x: 1296, y: 664, h: 46, art: "mu_ishi1", when: { all: ["gk_sail", { not: "gk_yu" }, { not: "gk_end" }] } },
+      { id: "ishi_b", x: 1396, y: 656, h: 46, art: "mu_ishi2", when: { all: ["gk_sail", { not: "gk_yu" }, { not: "gk_end" }] } },
+      { id: "ishi_c", x: 1492, y: 666, h: 46, art: "mu_ishi3", when: { all: ["gk_sail", { not: "gk_yu" }, { not: "gk_end" }] } },
+      { id: "ishi_d", x: 1200, y: 676, h: 46, art: "mu_ishi7", when: { all: ["gk_sail", { not: "gk_yu" }, { not: "gk_end" }] } },
+    ],
     objs: [
       {
         id: "atosaki_i",
@@ -45,6 +98,7 @@ export const CH5_SCENES = {
         color: "#6a6a6a",
         x: 820,
         label: "石工の頭",
+        when: SHIGOTO,
         event: "i_kashira",
       },
       {
@@ -61,13 +115,25 @@ export const CH5_SCENES = {
         color: "#5a6a8a",
         x: 1220,
         label: "ハカリ",
-        when: "i_arrive",
+        when: { all: ["i_arrive", { not: "i_end" }] },
+        event: "i_hakari",
+      },
+      {
+        id: "hakari",
+        kind: "person",
+        color: "#5a6a8a",
+        x: 1132, // 石段のはしに、腰を下ろしている
+        label: "ハカリ",
+        art: "mu_hakari_s",
+        suwaru: true,
+        when: { all: ["i_end", { not: "w_arrive" }] }, // このあと、森へ向かう
         event: "i_hakari",
       },
     ],
     exits: [
       {
         x: 1540,
+        ly: 292, // 段の上の人の頭と、右下の丸いボタンより上に
         label: "塔のいただきへ",
         to: "tou_now",
         tx: 200,
@@ -90,6 +156,16 @@ export const CH5_SCENES = {
     footY: 630,
     title: "磐座の里　塔を組み直す年",
     props: [],
+    oku: [[618, 1], [508, 0.66], [345, 0.46]],
+    hito: [
+      { id: "mukashi5", x: 1186, y: 512, art: "mu_mukashi5", muki: -1, when: { not: "gk_sail" } },
+      { id: "mukashi1", x: 742, y: 506, art: "mu_mukashi1", muki: 1, when: { not: "gk_sail" } },
+      // 足場の上の棟梁（印を彫ってくれと、スミに頼みに来た日）
+      { id: "touryou", x: 1098, y: 346, art: "npc_touryou", when: { all: ["gk_start", { not: "gk_sail" }] } },
+      // 家ごとに、てめえの石へ印を彫っている。端から7つめが、ガンジの家の石
+      ...KATARU.map(([id, x, art, y]) => ({ id, x, y, art, h: id === "mukashiko" ? 94 : id === "senzo" ? 128 : 0, muki: -1, when: { all: ["gk_sail", { not: "gk_end" }] } })),
+      ...ISHI_RETSU.map(([x, n], i) => ({ id: "retsu" + i, x, y: 656, h: 44, art: "mu_ishi" + n, when: { all: ["gk_sail", { not: "gk_end" }] } })),
+    ],
     objs: [
       {
         id: "sumi",
@@ -105,6 +181,16 @@ export const CH5_SCENES = {
         color: "#8a4a2a",
         x: 900,
         label: "塔の棟梁",
+        when: { any: [{ not: "gk_start" }, "gk_end"] },
+        event: "i_touryou",
+      },
+      {
+        id: "touryou",
+        kind: "person",
+        color: "#8a4a2a",
+        x: 1338,
+        label: "塔の棟梁",
+        when: { all: ["gk_sail", { not: "gk_end" }] },
         event: "i_touryou",
       },
     ],
@@ -165,12 +251,15 @@ export const CH5_SCENES = {
     entryX: 200,
     footY: 610,
     title: "塔のいただき　塔を寝かせる夜",
+    // 人影とたいまつ、倒れる塔は src/butai.js
+    // 光が抜けた時に、背景は塔の無い絵へ溶ける（火の消えた塔は、その上に描く）
+    bgAlt: [{ when: { any: ["i_nuke", "i_night"] }, name: "tou_oya_ato", melt: 1.3 }],
     props: [],
     objs: [
       {
         id: "hitokage",
         kind: "thing",
-        x: 1000,
+        x: 1120,
         label: "塔の根もとの人影",
         event: "i_night",
       },
@@ -540,6 +629,7 @@ const TOU_RING = [
 ];
 
 const NIGHT = [
+  ["walk", 620, 330], // 人影が見える所まで、わきへ寄る
   [
     "say",
     "",
@@ -560,16 +650,18 @@ const NIGHT = [
     "読んでる。……おれの覚えじゃ、あそこで何も見つからなかった。あとは勘で抜いた。",
   ],
   ["say", G, "いまのあいつは、見つけた。誰の手か分からん印をだ。"],
+  ["flag", "i_tatsu"],
   [
     "say",
     "",
     "人影が立ち上がった。南へ回り、三段目の石に、つるはしを入れた。1つ。2つ。",
   ],
-  [
-    "say",
-    "",
-    "塔が、鳴った。石と石のあいだから、青白い光が1本、細く抜けていく。それを追うように、32段が、谷のほうへゆっくり傾いた。",
-  ],
+  ["flag", "i_nuke"],
+  ["say", "", "塔が、鳴った。石と石のあいだから、青白い光が1本、細く抜けていく。"],
+  ["flag", "i_tao"],
+  ["say", "", "それを追うように、32段が、谷のほうへゆっくり傾いた。"],
+  ["flag", "i_kuzu"],
+  ["ma", 5200],
   [
     "say",
     "",
@@ -598,6 +690,7 @@ const NIGHT = [
     G,
     "数えてるんだ。何段、里へかかったか。……2段だな。おれのときは、16段だった。",
   ],
+  ["flag", "i_ojigi"],
   [
     "say",
     "",
@@ -633,7 +726,16 @@ const NIGHT = [
   ],
   ["say", "", "サヨは、何か言いかけて、やめた。10年会っていない母親のことを、考えている顔だった。"],
   ["say", "", "ふもとの船着きまで下りた。サヨが、月盤を波に当てた。"],
-  ["goto", "iwa_now", 1000],
+  ["goto", "iwa_now", 880],
+  ["come", "ishigashira", [1020, 632], [1020, 632], 90, { art: "mu_ishigashira_s", muki: 1 }],
+  ["come", "hakari", [1148, 630], [1148, 630], 90, { art: "npc_hakari" }],
+  ["come", "tagane", [1214, 634], [1214, 634], 90],
+  ["come", "iwa4", [1282, 618], [1282, 618], 90, { muki: -1 }],
+  ["come", "iwa1", [1340, 626], [1340, 626], 90, { muki: -1 }],
+  ["come", "iwa3", [1402, 616], [1402, 616], 90, { muki: -1 }],
+  ["come", "iwa5", [1470, 624], [1470, 624], 90, { muki: -1 }],
+  ["come", "iwa2", [1084, 614], [1084, 614], 90, { art: "mu_iwa2", muki: 1 }],
+  ["come", "iwa6", [1530, 632], [1530, 632], 90, { muki: -1 }],
   ["say", "", "現在の磐座。石を割る音が、止まっていた。"],
   [
     "say",
@@ -670,17 +772,24 @@ const NIGHT = [
     TS,
     "ハカリねえちゃん。座る？　石、あったかいよ。お日さまが入ってる。",
   ],
+  ["come", "hakari", null, [1132, 630], 60, { ato: "mu_hakari_s", muki: -1 }],
+  ["come", "@tsugumi", null, [1078, 640], 130, { ato: "mu_tsugumi_z", muki: 1 }],
   ["say", "", "ハカリは、石段のはしに腰を下ろした。ツグミが、となりに座った。"],
   ["say", N, "ハカリ。道は、まだ見つかってない。でも、探すのはやめてない。"],
   ["say", HK, "……知っています。あなたが探しているあいだは、わたしも、あなたを敵だと決められない。だから、困っているんです。"],
+  ...SATO_KAERU,
   [
     "say",
     "",
     "里の者が、ひとりずつ仕事へ戻っていく。石を割る音が、また始まった。",
   ],
+  ["come", "ishigashira", null, [952, 632], 60, { art: "npc_ishigashira", muki: -1 }],
   ["say", "", "頭が、立ち上がった。ガンジの前で、初めて足を止めた。"],
   ["say", KS, "のみを置いていけ。研いでおく。"],
   ["say", G, "……取りに来る。"],
+  ["come", "ishigashira", null, 820, 70],
+  ["come", "tagane", null, 1040, 90],
+  ["come", "@tsugumi", null, "@", 150, { art: "walk_tsugumi" }],
   ["flag", "i_end"],
   ["say", "", "5章　塔を倒した男　　おわり"],
   ["say", "てびき", "内海の図に、東の「涸れ海」が加わった。"],
@@ -706,11 +815,13 @@ export const CH5_EVENTS = {
     ],
     ["say", H, "……塔か、これ。どんだけ高かったんだ。"],
     ["say", G, "32段。"],
+    ["come", "iwa2", null, null, null, { art: "mu_iwa2_w1" }],
     [
       "say",
       "",
       "石段の上で、石を割っていた男が手を止めた。となりの女も止めた。誰も、何も言わない。それから、また割りはじめた。",
     ],
+    ["come", "iwa2", null, null, null, { art: "moto" }],
     ["say", S, "……ガンジさん、知り合いじゃないの。"],
     ["say", G, "全員だ。"],
     ["say", G, "灯台の芯を開けられるのは、ここの石工だけだ。ハカリは、それを頼みに来る。先に、頭に会う。"],

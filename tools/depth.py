@@ -21,15 +21,17 @@ else: os.nice(10)
 #   0〜1 の数＝その値の1枚の板にする（斜めに開いた扉など）／(x, y)＝その点と同じ奥行きにする（塔を船とひと続きに）
 #   ["row", 下限]＝下限より手前の物を、高さごとに同じ奥行きへそろえる（枝・綱・柱が入り組んだ所）
 FIX = {"home_now": [([(1296, 338), (1392, 316), (1392, 682), (1296, 646)], .47), ([(901, 0), (979, 0), (979, 792), (901, 792)], .9)]}
-for _n in ("home_now_taken", "home_yoru", "kuchi_naka"): FIX[_n] = FIX["home_now"]
+for _n in ("home_now_taken", "home_now_gone", "home_asa", "home_yoru", "kuchi_naka"): FIX[_n] = FIX["home_now"]
 TOWER = [([(1243, 80), (1402, 80), (1402, 300), (1428, 365), (1243, 265)], (1200, 330))]
 for _n in ("kare_now", "kare_now_ok", "kare_kodai"): FIX[_n] = TOWER
+FIX["kare_kodai"] = TOWER + [([(1070, 322), (1092, 314), (1122, 440), (1156, 506), (1132, 506), (1086, 424)], (1170, 400)), ([(954, 162), (972, 152), (992, 156), (1064, 212), (1140, 268), (1132, 284), (1060, 258), (1000, 216), (958, 192)], (1040, 226)), ([(690, 404), (772, 404), (772, 452), (690, 452)], (740, 520))]  # 船首に巻いた綱を、船とひと続きに
 FIX["shrine_dusk"] = [([(640, 100), (1600, 100), (1600, 730), (640, 730)], ["row", .2])]
 FIX["hinowa"] = [([(860, 625), (1600, 625), (1600, 885), (860, 885)], ["row", .2]), ([(991, 535), (1600, 535), (1600, 745), (991, 745)], (1200, 650))]
 FIX["shiro_now"] = [([(1226, 398), (1600, 398), (1600, 640), (1354, 640), (1294, 694), (1280, 694), (1280, 650), (1226, 640)], (1400, 500))]
+FIX["shiro_now_ok"] = FIX["shiro_now"]
 for _n in ("kane_dusk", "kane_oya", "kane_oya_ato", "kane_x_umi", "kane_x_asa", "kane_x_yoru"): FIX[_n] = [([(351, 397), (371, 397), (371, 426), (351, 426)], (330, 440))]  # 左の家の煙突を、屋根とひと続きに
 # ずれの控えめ度（1＝ふつう）。帆柱や枝など、細い物が密な絵は粗が見えやすいので弱くする
-GAIN = {"shimai_umi": .3, "toki_sail": .3, "mio_sail": .5, "dock_sail": .5, "shrine_dusk": .65, "hinowa": .55, "kare_kodai": .8, "uro_now": .7, "uro_oya": .7, "uro_oya_ato": .7, "tou_now": .8, "tou_oya": .8}
+GAIN = {"shimai_umi": .3, "toki_sail": .3, "mio_sail": .5, "dock_sail": .5, "shrine_dusk": .65, "hinowa": .55, "kare_kodai": .8, "uro_now": .7, "uro_oya": .7, "uro_oya_ato": .7, "tou_now": .8, "tou_oya": .8, "tou_oya_ato": .8}
 
 HOSOI = 14  # これより細い面は「細い物」とみなす（518の高さで数えた点）。大昔の港は、船の鼻先のくぼみが広いので 22
 def fix(name, d):
@@ -118,6 +120,21 @@ def nobasu(im, fill, m, d, L):
     m5 = cv2.medianBlur(out, 5); tobi = (np.abs(out.astype(int) - m5).max(-1) > 40) & (m > 0)  # ぽつんと残った点を消す
     return np.where(tobi[..., None], m5, out)
 
+def umi(im, fill, m, sora, soko):
+    # 後ろが空と海だけの絵。大きな船の後ろをまわりから写すと、船の切れはしが空や海にうかぶので、同じ高さのきれいな所の色からならして作る
+    H, W = m.shape; a = im.astype(np.float32); y0, y1 = int(sora * H / 900), int(soko * H / 900); out = fill.copy()
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV); ok = (cv2.dilate(m, ker(9, 7)) == 0) & (hsv[..., 0] > 92) & (hsv[..., 0] < 118) & (hsv[..., 1] > 40)
+    g = np.random.default_rng(5).normal(0, 1, (H, W)).astype(np.float32); g = cv2.GaussianBlur(g, (0, 0), sigmaX=7, sigmaY=.6); g /= g.std()
+    for r0, r1, sx, sy, nz in ((0, y0, 60, 7, 0), (y0, y1, 90, 1.6, 3.2)):
+        b, w = a[r0:r1] * ok[r0:r1, :, None], ok[r0:r1].astype(np.float32)
+        f = lambda z: cv2.GaussianBlur(z, (0, 0), sigmaX=sx, sigmaY=sy) + 1e-4 * cv2.GaussianBlur(z, (0, 0), sigmaX=sx * 6, sigmaY=sy * 3)
+        c = f(b) / np.maximum(1e-6, f(w))[..., None] + nz * g[r0:r1, :, None]
+        k = cv2.GaussianBlur(cv2.dilate(m[r0:r1], ker(5, 5)).astype(np.float32), (0, 0), 1.5)[..., None]
+        out[r0:r1] = (a[r0:r1] * (1 - k) + c * k).round().clip(0, 255).astype(np.uint8)
+    return out
+
+UMI = {"kare_kodai": (415, 716)}  # 水平線、海の下のはし
+
 def make(name):
     global HOSOI; HOSOI = 22 if name == "kare_kodai" else 14
     t = time.time(); im = cv2.imdecode(np.fromfile(f"assets/bg_{name}.jpg", np.uint8), 1)
@@ -135,6 +152,7 @@ def make(name):
     H = 450; W = int(im.shape[1] * H / im.shape[0]); m = cv2.resize(wide, (W, H), interpolation=cv2.INTER_NEAREST)
     im2, d2, b2 = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), cv2.resize(d, (W, H), interpolation=cv2.INTER_NEAREST), cv2.resize(back, (W, H), interpolation=cv2.INTER_AREA)
     fill = nobasu(im2, ume(im2, m, d2, b2), m, d2, 76)
+    if name in UMI: fill = umi(im2, fill, m, *UMI[name])
     if os.path.exists(f"art-raw/depth/{name}_ura.npy"):  # うしろを計算で描いてある絵（tools/shimai.py）は、それを使う
         back = np.minimum(np.load(f"art-raw/depth/{name}_ura.npy"), d); fill = cv2.resize(cv2.imdecode(np.fromfile(f"art-raw/depth/{name}_ura.png", np.uint8), 1), (W, H), interpolation=cv2.INTER_AREA)
     g = np.median(d[int(h * .767):int(h * .8)]); k = GAIN.get(name, 1)

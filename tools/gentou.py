@@ -828,7 +828,7 @@ CREW_K = [
     ("npc_father", 66, 274, 100, False),
     ("walk_nagi", 110, 272, 92, True),
     ("walk_sayo", 160, 248, 96, False),
-    ("walk_tsugumi", 206, 360, 74, True),
+    ("walk_tsugumi", 206, 360, 74, False),
     ("walk_ganji", 300, 366, 98, False),
     ("walk_hayase", 346, 368, 98, False),
     ("walk_homura", 452, 356, 84, False),

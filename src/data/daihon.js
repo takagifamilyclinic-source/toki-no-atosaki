@@ -6,7 +6,7 @@
 //   ??問い  >札  ;       選択肢
 //   +名                  2つめの引数で渡した、ほかの出来事の列をここへ入れる
 //   #                    おぼえ書き（読まない）
-const val = (v) => (v === "null" ? null : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+const val = (v) => (/^[[{]/.test(v) ? JSON.parse(v) : v === "null" ? null : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 
 export function cond(q) {
   q = q.trim();

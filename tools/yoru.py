@@ -205,7 +205,9 @@ def lantern(a, x, y, s=2):
 
 
 def home_yoru():
-    d = load("bg_home_now")
+    from awase import ie  # 皿4枚・椅子2つ・紐と刀の無い壁
+
+    d = ie("yoru")
     H, W = d.shape[:2]
     e = even(d, 110, 0.85)
     a = night(e, dark=(6, 7, 17), mid=(30, 34, 60), high=(92, 102, 140), gam=1.2, keep=0.5)

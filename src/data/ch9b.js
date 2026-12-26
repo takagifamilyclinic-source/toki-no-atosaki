@@ -139,7 +139,6 @@ export const CH9B_SCENES = {
     footY: 644,
     entryX: 1200,
     title: "ナギの家",
-    bgAlt: [{ name: "home_now" }],
     cast: ["nagi"],
     stuck: MOU,
     objs: [

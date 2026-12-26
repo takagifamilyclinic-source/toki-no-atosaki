@@ -114,6 +114,7 @@ const AIR = {
   // 終章
   lhtop_yoru: "kaze",
   hill_yoru: "kaze",
+  hanare: "nami",
   cellar_yoru: "chika",
   port_yoru: "nami",
   home_yoru: "nami",

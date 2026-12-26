@@ -1,19 +1,20 @@
-# 人と敵の絵の、外側の白いふちを取る。使い方: python tools/unwhite.py <見くらべpngの出力先> [--write]
+# 人と敵の絵の、外側の白いふちと、すき間に残った白い紙（motion.py の NUKI）を取る。使い方: python tools/unwhite.py <見くらべpngの出力先> [名前…] [--write]
 # 元の絵は art-raw/white-backup に写してから書きかえる（公開しない場所）
 import sys, os, glob, shutil
 import numpy as np
 from PIL import Image, ImageDraw
 sys.argv, args = [sys.argv[0]], sys.argv[1:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from motion import strip_white, ROOT
+from motion import strip_white, soroeru, ROOT
 A, B = os.path.join(ROOT, "assets"), os.path.join(ROOT, "art-raw", "white-backup")
 KEEP = set("""foe_kagerou foe_nagarezu foe_izuminushi foe_kuzurenushi foe_nekui foe_shiohami foe_tsubute foe_kagenui foe_tsuribikui foe_hainushi foe_yugehami foe_ushiobi foe_koriba foe_shimohami foe_itohami foe_uronushi npc_sumi npc_tagane npc_touryou npc_ishigashira""".split())   # ふちが無い・透けている絵は、そのまま
 out, write = args[0], "--write" in args
-names = [os.path.basename(f)[:-4] for p in ("npc_", "foe_", "hero_", "walk_") for f in sorted(glob.glob(os.path.join(A, p + "*.png")))]
+PICK = [v for v in args[1:] if not v.startswith("--")]
+names = PICK or [os.path.basename(f)[:-4] for p in ("npc_", "foe_", "hero_", "walk_") for f in sorted(glob.glob(os.path.join(A, p + "*.png")))]
 rows = []
 for n in names:
-    bk = os.path.join(B, n + ".png"); src = bk if os.path.exists(bk) else os.path.join(A, n + ".png")
-    im = Image.open(src).convert("RGBA"); a = np.array(im); b = strip_white(a); was, now = (a[..., 3] > 90).sum(), (b[..., 3] > 0).sum()
+    bk = os.path.join(B, n + ".png"); src = bk if os.path.exists(bk) and not PICK else os.path.join(A, n + ".png")   # 名前を指定した時は、いまの絵から（あとの直しを戻さない）
+    im = Image.open(src).convert("RGBA"); a = np.array(im); b = soroeru(strip_white(a), n); was, now = (a[..., 3] > 90).sum(), (b[..., 3] > 0).sum()
     rows.append((n, im, Image.fromarray(b), 100 * (was - now) / was))
     if write and n not in KEEP:
         os.makedirs(B, exist_ok=True)

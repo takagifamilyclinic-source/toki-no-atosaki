@@ -80,6 +80,7 @@ export const HAVE = [
   "foe_nekui",
   "bg_saka_now",
   "bg_saka_now_dan",
+  "bg_saka_now_asa",
   "bg_saka_past",
   "bg_kako_now",
   "bg_kako_oya",
@@ -109,6 +110,7 @@ export const HAVE = [
   "bg_hillcellar_now",
   "bg_home_now",
   "bg_iso_past",
+  "bg_hanare",
   "bg_isodo_past",
   "bg_port_dusk",
   "bg_port_now",
@@ -237,6 +239,34 @@ export const HAVE = [
   "obj_nabe",
   "obj_ashita",
   "obj_ashita_dai",
+  // 文に合わせた、背景のもう1枚と、話の中で動く人影（butai.js）
+  "bg_home_now_gone",
+  "bg_shiro_now_ok",
+  "bg_kako_oya_ato",
+  "bg_tou_oya_ato",
+  "bg_nagisa_taiko_yami",
+  "bu_kako",
+  "bu_touma",
+  "bu_tou",
+  "bu_uro",
+  "bu_nagisa",
+  // 砦と港の井戸のまわり、一番杭（tools/toride.py）
+  "npc_guard_abura",
+  "npc_guard_suki",
+  "npc_guard_suwari",
+  "npc_mizuko",
+  "npc_mizuko_te",
+  "obj_oke",
+  "obj_ido_futa",
+  "obj_suzu",
+  "obj_yagura",
+  // 町の人と、座った姿・物（tools/murabito.py）
+  ...["iwa1", "iwa2", "iwa3", "iwa4", "iwa5", "iwa6", "senzo", "senzo_w1", "senzo_w2", "mukashi6", "iwa2_w1", "iwa2_w2", "mukashi6_w1", "mukashi6_w2", "mukashi1", "mukashi2", "mukashi3", "mukashi4", "mukashi5", "mukashiko", "soma1", "soma2", "hama1", "hama2", "hama3", "shima1", "shima2", "shima3", "waka1", "waka2", "waka3", "waka4", "waka5", "waka1_s", "waka2_s", "waka3_s", "waka4_s", "waka5_s"].map((v) => "mu_" + v),
+  ...["kure1", "kure2", "kure3", "kure4", "kure5", "kure6", "kureko1", "kureko2", "toriko1", "toriko2", "toriko3", "hiwa_s", "kagiban_s", "hakari_s", "ishigashira_s", "ishigashira_w1", "ishigashira_w2", "homura_s", "homura_sn", "homura_n", "tsugumi_s", "tsugumi_z", "kid_s", "yumishi", "deshi_w1", "deshi_w2"].map((v) => "mu_" + v),
+  ...["iwabune", "iwabune2", "saku", "kaname", "kaname2", "tsuru", "kaeshi", "kishi", "hidoko", "tsutsumi", "yari", "ishi1", "ishi2", "ishi3", "ishi7", "ganji_t", "tsuchi", "yumi", "ura1", "ura2", "ura3", "nibune1", "nibune2", "tebune1", "tebune2", "yabure"].map((v) => "mu_" + v),
+  "obj_donou1",
+  "obj_donou2",
+  "obj_kui1",
 ];
 
 // ---- 絵を読む ----
@@ -256,7 +286,7 @@ export const ART = new Proxy(LOADED, {
 });
 
 export const fileOf = (name) =>
-  name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at|isa|gt)_/.test(name) ? ".webp" : ".png");
+  name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : /^(pc|st|at|isa|gt|bu|mu)_/.test(name) ? ".webp" : ".png");
 function fetchArt(name, now = false, n = 0) {
   line.delete(name);
   going.add(name);
@@ -307,7 +337,7 @@ export const artBusy = () => hot.size > 0;
 export const loadArt = () => queue(HAVE);
 
 // 終章の絵。題の画面では読まず、近づいた時（wantAll）か、初めて使う時（want）に読む
-const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka port_x shimai shimai_umi wakare wakare_michi wakare_yoru";
+const YORU = "hillcellar_yoru hill_yoru port_yoru home_yoru lhtop_yoru lhtop_akari kane_x_umi kane_x_yoru kane_x_asa kuchi_naka home_asa port_x shimai shimai_umi wakare wakare_michi wakare_yoru";
 const BUHIN = "fune oya sail past kodai taiko misago mi1 mi2 mi3 mi4 onna mi5a mi5b te0 te1 ude tsuchi nomi owa kaeri hoshi kumo hama_y hama_a suwaru todai hiru ji ji_h iwa";
 export const LATER = [
   ...YORU.split(" ").map((n) => "bg_" + n),

@@ -15,17 +15,21 @@ import {
   fightUp,
   enterEvent,
   visibleObjs,
+  visibleHito,
   visibleExits,
   hiddenIds,
   isHush,
   isQuiet,
   castOf,
+  tsureOf,
   standOf,
   eraNameOf,
 } from "./scene.js";
 import { test } from "./cond.js";
-import { drawMap, drawScene, sceneCam, setLead, CHARA } from "./render.js";
+import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC } from "./render.js";
 import { toll, tollKo, tsunaHito } from "./kane.js";
+import { rinNaru, takeSnd } from "./butai.js";
+import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
@@ -92,10 +96,27 @@ const storage = getStorage();
 const GUARD = {
   guardMs: 280,
   typing: true,
-  snd: (name, force) => {
+  snd: (name, force, o) => {
     if (name === "kane") toll(time); // 鐘の浜の鐘が揺れる
     if (name === "kane" || name === "bell") tollKo(time); // 港の小さな鐘も
-    sfx(name, { force });
+    if (name === "suzu") rinNaru(time); // 井戸の鈴
+    sfx(name, { force, ...o }); // o＝{vol, rate, delay}（遠くの音は小さく）
+  },
+  hito: (c) => { // 町の人が、歩いて来る・去る
+    const sc = s.mode === "scene" && SCENES[s.sceneId];
+    if (!sc) return;
+    const L = [...visibleObjs(sc, s.flags), ...visibleHito(sc, s.flags), ...(sc.objs || []), ...(sc.hito || [])];
+    if (String(c[1])[0] === "@") {
+      // 一緒に歩いている仲間。列にいない時は、いちばん後ろの人のうしろから出てくる（nai）
+      const na = c[1].slice(1);
+      const A = actors();
+      const a = A.find((v) => v.id === na);
+      const b = a || A[0] || { x: s.x, y: s.y, dir: 1 };
+      L.unshift({ id: c[1], x: a ? a.x : b.x - 58 * (b.dir || 1), y: b.y + 8, art: "walk_" + na, h: na === "tsugumi" ? 102 : 128, nai: !a });
+    }
+    // migi＝[境のx, 行き先]。主人公が境より右にいる時は、こちらへ行く（一行のうしろに隠れないように）
+    const m = c[0] === "come" && c[5] && c[5].migi;
+    ugoku(m && s.x > m[0] ? [c[0], c[1], c[2], m[1], c[4], c[5]] : c, time, s.sceneId, L, sc.footY || 568);
   },
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
@@ -212,6 +233,16 @@ function resetTrail() {
   target = null;
   pending = null;
   moving = false;
+}
+
+// 石工の頭の、のみの音。絵の槌が当たる所に合わせ、遠いほど小さく
+let nomiN = 0;
+function nomiOto() {
+  const n = Math.floor(time / NOMI_SEC);
+  if (n === nomiN) return;
+  nomiN = n;
+  if (s.mode !== "scene" || s.sceneId !== "iwa_now" || battle || menuOpen || bag || ugokiAt(s.sceneId, time)?.has("ishigashira")) return;
+  sfx("nomi", { vol: 0.3 * Math.max(0.12, 1 - Math.abs(s.x - 820) / 900), rate: 0.94 + 0.12 * ((n * 0.618) % 1) });
 }
 
 // 場面や時代に着いた直後に呼ぶ：保存し、入ったときの出来事を起こす
@@ -655,9 +686,10 @@ function update(dt) {
   if (fade && (fade.t += dt) >= fade.dur) fade = null;
   if (melt && (melt.t += dt) >= melt.dur) melt = null;
   const gap = runner.view && runner.view.kind === "ma" ? runner.view : null; // 間のあいだは、窓が無いので下げる
-  const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : TALK_UP) : 0;
+  const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : talkUp(SCENES[s.sceneId])) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   runner.tick(dt * 1000);
+  wasureru();
   // 字が出るたびに小さく鳴らす（3字に1回）
   if (runner.view && runner.view.kind === "say" && runner.view.typed) {
     runner.view.typed = false;
@@ -722,6 +754,8 @@ function update(dt) {
   } else roll = null;
   if (wasBusy && !runner.busy) {
     wasBusy = false;
+    const sc = s.mode === "scene" && SCENES[s.sceneId];
+    if (sc) ugokiOwari(time, [...visibleObjs(sc, s.flags), ...visibleHito(sc, s.flags)]);
     if (fighting) {
       if (!leftFight) fighting.dead = true;
       fighting = null;
@@ -733,6 +767,8 @@ function update(dt) {
   }
   if (runner.busy && !wasBusy) busyKey = s.mode + "/" + s.sceneId + "/" + s.era;
   wasBusy = runner.busy;
+  for (const n of ugokiKatazuke(time, s.mode === "scene" ? s.sceneId : null, runner.busy)) Array.isArray(n) ? sfx(...n) : sfx(n);
+  nomiOto();
   if (runner.walk) {
     if (runner.busy) return stepWalk(dt);
     if (!target) target = { x: runner.walk.x, y: s.y }; // 話が先に終わったら、残りはふつうに歩く
@@ -776,6 +812,7 @@ function update(dt) {
     return;
   }
   moving = true;
+  narabu();
   if (Math.abs(target.x - s.x) > 2) face = target.x > s.x ? 1 : -1;
   if (s.mode === "map") {
     let left = (holding || padWalk ? 300 : 210) * dt;
@@ -830,26 +867,45 @@ function update(dt) {
       }
     }
   }
-  trail.unshift({ x: s.x, y: s.y });
-  if (trail.length > 80) trail.length = 80;
+  nokosu();
+}
+
+// 後ろの人は、先頭の歩いた道をたどる。同じ長さごとに控えるので、歩く速さや画面の速さが変わっても、間は変わらない
+function narabu() {
+  // 場面に入ってすぐは、左に並んでいる
+  if (!trail.length) for (let k = 0; k < 90; k++) trail.push({ x: s.x - k * (s.mode === "map" ? 1.4 : 3), y: s.y });
+}
+// 場面が替わったら、前の場面で歩いた跡は忘れる（仲間が、前の場面の居場所に置き去りにならないように）
+let trailAt = "";
+function wasureru() {
+  const at = s.mode + "/" + s.sceneId;
+  if (at !== trailAt) trail = [];
+  trailAt = at;
+}
+function nokosu() {
+  if (!trail.length) return; // 出口をくぐって、場面が替わったところ
+  const step = s.mode === "map" ? 3.5 : 3.4;
+  let p = trail[0];
+  for (let n = 0; n < 700; n++) {
+    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    if (d < step) break;
+    p = { x: p.x + ((s.x - p.x) / d) * step, y: p.y + ((s.y - p.y) / d) * step };
+    trail.unshift(p);
+  }
+  if (trail.length > 160) trail.length = 160;
 }
 
 // 話の中で歩く（@walk）
 function stepWalk(dt) {
+  narabu();
   const { x, v } = runner.walk;
   const d = x - s.x;
   const step = v * dt;
-  if (Math.abs(d) <= step) {
-    s.x = x;
-    runner.walk = null;
-    moving = false;
-    return;
-  }
-  face = d > 0 ? 1 : -1;
-  s.x += face * step;
-  moving = true;
-  trail.unshift({ x: s.x, y: s.y });
-  if (trail.length > 80) trail.length = 80;
+  if (d) face = d > 0 ? 1 : -1;
+  moving = Math.abs(d) > step;
+  s.x = moving ? s.x + face * step : x;
+  if (!moving) runner.walk = null;
+  nokosu();
 }
 
 function actors() {
@@ -861,12 +917,12 @@ function actors() {
   const gap = s.mode === "map" ? 10 : Math.round(20 * wide);
   const away = sc ? hiddenIds(sc, s.flags) : [];
   // 手前（画面の下）に立って話し始めると、体がせりふの窓に隠れる。話のあいだだけ、少し奥に立っているように描く
-  const lift = sc ? Math.max(0, Math.min(1, up / TALK_UP)) : 0;
+  const lift = sc ? Math.max(0, Math.min(1, up / talkUp(sc))) : 0;
   const rise = (y) => y - lift * Math.max(0, y - Math.max(636, sc ? sc.band[0] + 10 : 0));
   // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
   const walk = (sc && castOf(sc, s.flags)) || s.team;
   const tsuna = sc && tsunaHito(sc, s.flags, runner.busy); // 鐘の綱を引いている人は、別に描く（kane.js）
-  walk.filter((id) => !away.includes(id)).forEach((id, i) => {
+  [...walk, ...(sc ? tsureOf(sc, s.flags, walk) : [])].filter((id) => !away.includes(id)).forEach((id, i) => {
     if (id === tsuna) return;
     const p =
       i === 0
@@ -907,6 +963,7 @@ function watchScene() {
     setLead(old.lead);
     drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy);
     setLead(lead);
+    orikaesu(sctx, snap);
   } else {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.drawImage(canvas, 0, 0);
@@ -923,9 +980,20 @@ function drawMelt() {
   ctx.restore();
 }
 
-// 話のあいだは、せりふの窓に人が隠れないよう、場面を上へずらして見せる（背景の絵は、下に80余っている）
-const TALK_UP = 80;
+// 話のあいだは、せりふの窓に人が隠れないよう、場面を上へずらして見せる。手前に立つ場面ほど、大きくずらす
+const AMARI = 80; // 背景の絵の、下の余り
+const talkUp = (sc) => Math.max(AMARI, Math.min(132, (sc.footY || 568) - 500));
 let up = 0;
+// 絵の余りより大きくずらした時は、いちばん下の地面を折り返して、すき間をうめる
+function orikaesu(c, el) {
+  const n = Math.round((up - AMARI) * dpr);
+  if (n <= 0 || s.mode !== "scene") return;
+  const y = el.height - n; // 絵の下のはし（画面の高さ720のうち）
+  c.save();
+  c.setTransform(1, 0, 0, -1, 0, 2 * y);
+  c.drawImage(el, 0, y - n, el.width, n, 0, y - n, el.width, n);
+  c.restore();
+}
 function drawWorld(era) {
   // era が今と違うとき（flash）は、同じ場所のその時代を見せる
   if (s.mode === "map" || era !== s.era) {
@@ -975,6 +1043,7 @@ function draw() {
   ctx.translate(0, -Math.round(up * dpr) / dpr);
   const title = drawWorld(era);
   ctx.restore();
+  orikaesu(ctx, canvas);
   if (battle) {
     // 戦いのあいだは下に窓が出るので、場面を上へずらして地面を見せる
     ctx.save();
@@ -983,6 +1052,7 @@ function draw() {
     ctx.restore();
   }
   drawMelt();
+  for (const n of takeSnd()) sfx(n); // 場面の中の動き（butai.js）に合わせた音
   // 一枚絵（動く）。消えるときは場面へ溶ける
   const saying = runner.view && runner.view.kind === "say" ? runner.view : null;
   const movie = drawMovie(ctx, runner.pic, time, saying ? saying.text : "", s.flags, runner.view);

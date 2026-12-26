@@ -4,6 +4,7 @@
 export const KOKORO_OPEN = true;
 
 import { FUTA } from "./rpg.js";
+import { KATARU, ISHI_RETSU, SATO_KAERU } from "./ch5.js";
 
 const N = "ナギ";
 const S = "サヨ";
@@ -90,12 +91,20 @@ const N_KIRI = [
     N,
     "……霧が出ると、父さんは飯の途中でも立った。「番だ」って、それだけ言って。",
   ],
+  ["snd", "smash", { vol: 0.34, rate: 0.72 }],
   ["say", "", "沖で、木の割れる音がした。"],
   ["say", FISHER, "離れ岩だ！　乗り上げやがった。舟を出せ、綱を持て！"],
+  ["goto", "port_now", 1720],
+  ["come", "oyaji", [1560, 568], [1806, 568], 190, { art: "npc_fisher", muki: 1, kei: [[1640, 566]] }],
+  ["flag", "_n_deru"],
+  ["ma", 1500, 80],
+  ["say", "", "浜の者が、手こぎの舟で出ていった。"],
+  ["flag", "_n_modoru"],
+  ["ma", 3800, 80],
   [
     "say",
     "",
-    "浜の者が、手こぎの舟で出ていった。しばらくして、2そうを引いて戻ってきた。1そうは、舳先が裂けている。乗っていた者は、濡れただけで済んだ。",
+    "しばらくして、2そうを引いて戻ってきた。1そうは、舳先が裂けている。乗っていた者は、濡れただけで済んだ。",
   ],
   [
     "say",
@@ -105,6 +114,7 @@ const N_KIRI = [
   ["say", N, "……聞いてません。"],
   ["say", FISHER, "そうか。まあ、番のおらん家だ。無理もない。"],
   ["say", N, "（番は、いたんだ。聞かなかったのは、おれのほうだ）"],
+  ["leave", "oyaji", 1470, 130],
   ["flag", "n_kiri"],
   ["say", "てびき", "灯台の戸のわきに、板が吊ってある。灯台の丘へ行こう。"],
 ];
@@ -116,6 +126,9 @@ const N_BOARD = [
     "灯台の戸のわきに、厚い板が吊ってある。まんなかが、すり鉢のようにへこんでいた。下に、柄の黒ずんだ木槌。",
   ],
   ["say", N, "（毎朝、鍵を掛けにここへ来てた。板なんか、見てもいなかった）"],
+  ["snd", "ita"],
+  ["snd", "ita", { delay: 0.7, vol: 0.9 }],
+  ["snd", "ita", { delay: 1.4 }],
   ["say", "", "木槌を取って、打ってみた。"],
   [
     "say",
@@ -193,6 +206,10 @@ const N_HEI = [
     "字が要るか、それ。杭打ちの手順は、おれも字じゃ覚えてねえ。掛け声だ。歌っちまえば、手が勝手に動く。",
   ],
   ["say", HEI, "……歌か。"],
+  ["come", "saku", null, [581, 506], 1, { art: "mu_saku", h: 154 }],
+  ["come", "ko1", [476, 478], [476, 434], 70, { art: "mu_toriko1", h: 104 }],
+  ["come", "ko2", [519, 478], [519, 436], 70, { art: "mu_toriko2", h: 100, wait: 0.35 }],
+  ["come", "ko3", [560, 478], [560, 434], 70, { art: "mu_toriko3", h: 104, wait: 0.7 }],
   [
     "say",
     "",
@@ -200,6 +217,14 @@ const N_HEI = [
   ],
   ["say", SEGARE, "おじさん、歌つくるの？"],
   ["say", HEI, "見世物じゃないぞ。……いや、待て。おまえら、こっちへ来い。"],
+  ...[[1, 716, 466], [2, 772, 524], [3, 828, 580]].map(([i, x, m]) => [
+    "come",
+    "ko" + i,
+    null,
+    [x, 550],
+    200,
+    { kei: [[440, 456], [410, 486], [426, 538]], wait: i * 0.22 - 0.2, migi: [640, [m, 550]] },
+  ]),
   [
     "say",
     "",
@@ -221,6 +246,7 @@ const N_HEI = [
   ],
   ["say", N, "……まだ、決まってないのか。"],
   ["say", HEI, "決まってたら、先月の舟は乗り上げとらん。"],
+  ...[1, 2, 3].map((i) => ["leave", "ko" + i, [640, 432], 230, { kei: [[426, 538], [408, 486], [440, 446]], wait: i * 0.24 - 0.2 }]),
   [
     "say",
     "",
@@ -366,6 +392,8 @@ const N_HIWA = [
   ["say", HIWA, "じゃあ、ヒワは、もう待たなくていいの？"],
   ["say", N, "……いい。長いこと、借りてた。ありがとう。"],
   ["say", HIWA, "うん。"],
+  ["come", "hiwa", null, null, null, { art: "npc_hiwa" }],
+  ["leave", "hiwa", [786, 556], 230, { wait: 1.3 }],
   [
     "say",
     "",
@@ -414,7 +442,7 @@ const N_YORU = [
         "待つ",
         [
           ["flag", "n_yoru"],
-          ["goto", "hill_now", 1560],
+          ["goto", "hill_now", 1500],
           [
             "say",
             "",
@@ -426,6 +454,8 @@ const N_YORU = [
             "月盤を水に当ててきた。……引いてる。離れ岩が出てる晩だよ。",
           ],
           ["say", N, "なら、歌うのは離れ岩だ。"],
+          ["goto", "hanare", 660],
+          ["snd", "ita", { vol: 0.4, delay: 1.3 }],
           [
             "say",
             "",
@@ -442,6 +472,7 @@ const N_YORU = [
             "",
             "ナギが歌いだした。声が低くて、霧に吸われる。ツグミの声が、その上に乗った。",
           ],
+          ["flag", "n_hikari"],
           [
             "say",
             "",
@@ -450,13 +481,21 @@ const N_YORU = [
           ["say", S, "来た！　歌は止めないで。止めたら舟が迷う。"],
           ["say", N, "歌いながらやる。"],
           ["battle", "n_kiri"],
+          ["flag", "n_chiru"],
           ["say", "", "魚は、霧の中へ散った。歌は、とぎれなかった。"],
+          ["flag", "n_fune"],
+          ["ma", 3400, 80],
           [
             "say",
             "",
             "櫂の音がした。板と歌のあいだを、黒い影がゆっくり抜けていく。荷舟だ。舳先の男が、こちらへ手を上げた。",
           ],
+          ["snd", "ita", { vol: 0.4, delay: 0.2 }],
+          ["snd", "ita", { vol: 0.4, delay: 1.0 }],
+          ["snd", "ita", { vol: 0.4, delay: 1.8 }],
           ["say", "", "上で、板が3つ続けて鳴った。「みな入った」の合図だ。"],
+          ["flag", "n_ake"],
+          ["goto", "hill_now", 1664],
           ["say", "", "夜が明けて、霧が切れた。ナギは灯台の戸に、鍵を掛けた。"],
           [
             "say",
@@ -503,6 +542,8 @@ const N_YORU = [
             },
           ),
           ["say", "", "浜のほうで、子どもの声がした。もう、3番を歌っている。"],
+          ["leave", "oyaji", 1000, 130, { kei: [[1716, 612], [1560, 616]] }],
+          ["flag", "n_asa"],
           ["say", "", "（心残り「誰も歌えない3番」　おわり）"],
           FUTA_TIP,
         ],
@@ -587,6 +628,7 @@ const U_IDO = [
   ["say", "", "ツグミは、腰の鎖から鈴を1つ外した。いちばん小さい、古い鈴だ。"],
   ["say", TS, "これ、ここにつるしていい？"],
   ["say", IDOBAN, "なんだ、鈴か。毒でなきゃ、かまわん。何のまじないだ。"],
+  ["flag", "u_tsurusu"],
   [
     "say",
     TS,
@@ -601,12 +643,14 @@ const U_IDO = [
   ["say", TS, "鳴らさなかったら、やくそくしてない。だから、待たなくていい。"],
   ["say", MIZUKO, "鳴らしたら、待ってていいの？"],
   ["say", TS, "うん。待ってていい。"],
+  ["snd", "suzu"],
   ["say", "", "子どもは、背のびして鈴を鳴らした。それから、門のほうを見た。"],
   [
     "say",
     MIZUKO,
     "とうちゃん、あした浜の見張りに出るの。……鳴らしてって、言ってくる！",
   ],
+  ["flag", "u_hashiru"],
   ["say", "", "子どもは、桶を置いたまま走っていった。"],
   ["say", IDOBAN, "……桶。"],
   [
@@ -614,6 +658,7 @@ const U_IDO = [
     "",
     "兵は、ため息をついて、桶に水を汲んでやった。それから、誰も見ていないのを確かめて、鈴を1回だけ鳴らした。",
   ],
+  ["snd", "suzu"],
   ["say", S, "……針が回った。"],
   ["flag", "u_suzu"],
   ["say", "てびき", "現在の港へ戻って、井戸ばたの子に会おう。"],
@@ -683,12 +728,17 @@ const U_DUSK = [
     "ここじゃ誰も、どこへも行かないもんね。出ていく人がいないから、鳴らす人もいない。",
   ],
   ["say", TS, "ツグミが、はじめて。"],
+  ["come", "@tsugumi", null, [426, 616], 110],
   ["say", "", "ツグミは、背のびして紐を引いた。"],
+  ["snd", "suzu"],
+  ["ma", 1900, 80],
   ["say", "", "鈴が鳴った。小さい音だ。乾いた入り江の底を、渡っていく。"],
+  ["come", "@tsugumi", null, "@", 110],
   [
     "if",
     "n_hiwa",
     [
+      ["come", "hiwa", [-40, 566], [540, 568], 250],
       [
         "say",
         "",
@@ -696,6 +746,7 @@ const U_DUSK = [
       ],
     ],
     [
+      ["come", "hiwa", [-40, 566], [540, 568], 150],
       ["say", "", "岬のほうから、子どもが下りてきた。"],
       ["say", HIWA, "役のとちゅうなんだけど。きこえたから、きちゃった。"],
     ],
@@ -715,7 +766,11 @@ const U_DUSK = [
   ["say", HIWA, "こんど、って何？"],
   ["say", TS, "……鈴が鳴った、そのあと。"],
   ["say", HIWA, "ふうん。じゃあ、待ってる。待つのは、とくいだもん。"],
+  ["come", "hiwa", null, [430, 616], 110],
   ["say", "", "ヒワは、岸壁の上の鈴を見上げていた。それから、自分でも1回、紐を引いた。"],
+  ["snd", "suzu"],
+  ["ma", 1900, 80],
+  ["come", "hiwa", null, "@", 110],
   ["say", HIWA, "ヒワは、どこにも行かないけど。鳴らしてみたかったの。"],
   ["flag", "u_dusk"],
   ["say", "てびき", "現在の港へ戻ろう。井戸ばたで、あの子が待っている。"],
@@ -731,7 +786,9 @@ const U_DUSK_AFTER = [
 const U_END = [
   ["say", TK, "鳴らしてきた？"],
   ["say", TS, "鳴らしてきた。"],
+  ["snd", "suzu"],
   ["say", "", "ツグミは、井戸の鈴の紐を引いた。澄んだ音がした。"],
+  ["snd", "suzu"],
   ["say", "", "ナズナの子が、まねをして、すぐに鳴らした。"],
   ["say", TN, "あなたは、どこへも行かないでしょ。"],
   ["say", TK, "いくもん。あした、ツグミちゃんをむかえに、浜まで。"],
@@ -974,7 +1031,7 @@ const MK_END = [
   [
     "say",
     "",
-    "浜のはし。裏返してあった舟は、3そうに減っている。年寄りのとなりで、12、3の子が舟釘を打っていた。",
+    "浜のはし。裏返してあった舟は、3そうに減っている。年寄りのとなりで、12か13くらいの子が舟釘を打っていた。",
   ],
   ["say", "", "年寄りの斧は、刃の元が三角に欠けていた。"],
   [
@@ -1118,6 +1175,9 @@ const GK_SAIL = [
     "寝た日に、里のもんじゃなくなる。誰の石でもなくなる。おれは、それを20年ほっといた。",
   ],
   ["say", TR, "……てめえが倒すんだったな。"],
+  ["come", "touryou", null, [1338, 636], 215, { kei: [[942, 505], [1058, 618]] }],
+  ["come", "mukashi5", null, [1296, 624], 170, { muki: 1, wait: 1.4, kei: [[966, 506], [1056, 618]] }],
+  ["come", "ishi_tr", [1392, 668], [1392, 668], 90, { art: "mu_ishi1", h: 46, wait: 4.2 }],
   [
     "say",
     "",
@@ -1132,12 +1192,16 @@ const GK_SAIL = [
   ],
   ["say", SU, "32段、ぜんぶですか。"],
   ["say", TR, "ぜんぶでい。家の者に、てめえの石はてめえで彫らせろ。"],
+  ["leave", "ishi_tr", null, 90],
+  ...KATARU.map(([id, x, art, y], i) => ["come", id, i % 2 ? [560, 616] : [1040, 618], [x, y], 130, { art: art || (id === "senzo" ? "mu_senzo" : "mu_mukashi6"), ato: art ? undefined : "moto", h: id === "mukashiko" ? 94 : 0, muki: -1, wait: (i >> 1) * 0.55 }]),
+  ...ISHI_RETSU.map(([x, n], i) => ["come", "retsu" + i, [x, 656], [x, 656], 90, { art: "mu_ishi" + n, h: 44, wait: 1.6 + i * 0.4 }]),
   [
     "say",
     "",
     "里じゅうの家から、人が出てきた。石を1つずつ裏返して、のみを入れていく。子どもは、親の手もとを見ていた。",
   ],
   ["say", SU, "後の石工さん。あなたの家の印は、どれですか。"],
+  ["come", "@ganji", null, [592, 676], 150, { muki: -1, kei: [[980, 674]] }],
   [
     "say",
     "",
@@ -1150,6 +1214,7 @@ const GK_SAIL = [
     "彫っているのは、ガンジと同じ肩をした男だった。男は顔を上げずに、のみを入れつづけた。",
   ],
   ["say", S, "……針が回った。"],
+  ["come", "@ganji", null, "@", 230],
   ["flag", "gk_sail"],
   ["say", "てびき", "現在の磐座へ戻って、タガネに会おう。"],
 ];
@@ -1180,6 +1245,8 @@ const GK_END = [
   ["say", KS, "呼べ。上からだ。"],
   ["say", "", "ガンジは、谷のふちに立った。"],
   ["say", G, "……32段。波にのみ。"],
+  ["come", "iwa3", null, [1238, 648], 110, { muki: 1, tataku: 1 }],
+  ["come", "iwa6", null, [1352, 648], 110, { muki: -1, wait: 1.6 }],
   [
     "say",
     "",
@@ -1193,6 +1260,8 @@ const GK_END = [
     "石の山が、動いた。塔の火の名残に寄っていた物が、石が減るのをいやがって、這い出してくる。",
   ],
   ["battle", "tani_yobu"],
+  ["come", "iwa3", null, "@", 140],
+  ["come", "iwa6", null, "@", 140],
   ["say", "", "獣は砕けた。ガンジは、そのあいだも声を止めなかった。"],
   ["say", G, "……8段。二つ山。"],
   ["say", G, "7段。"],
@@ -1200,23 +1269,28 @@ const GK_END = [
   ["say", KS, "呼べ。"],
   ["say", G, "……7段。山に二の字。"],
   ["say", "", "誰も、出てこない。その家は、20年、空いている。"],
+  ["come", "@ganji", null, [1258, 676], 120, { kei: [[1090, 684]], muki: -1 }],
+  ["say", "", "ガンジは、腰ののみを抜いて、自分で谷へ下りた。"],
+  ["come", "@ganji", null, [1258, 676], 260, { muki: -1, tataku: 1 }],
+  ["ma", 1500, 130],
+  ["say", "", "石を、1回叩いた。"],
+  ...["iwa4", "iwa1", "iwa3", "iwa5", "iwa6", "iwa2"].map((v, i) => ["come", v, null, null, null, { tataku: 1, wait: [0.1, 0.02, 0.17, 0, 0.26, 0.09][i] }]),
+  ["ma", 1300, 130],
   [
     "say",
     "",
-    "ガンジは、腰ののみを抜いて、自分で谷へ下りた。石を、1回叩いた。",
-  ],
-  [
-    "say",
-    "",
-    "音が、谷に響いた。上で、里の者が、いっせいに自分の石を叩いた。返事のようだった。",
+    "音が、谷に響いた。里の者が、いっせいに自分の石を叩いた。返事のようだった。",
   ],
   ["say", G, "……6段。"],
+  ["come", "@ganji", null, "@", 120],
+  ["flag", "gk_yu"],
   [
     "say",
     "",
     "1段まで呼び終えたとき、日は傾いていた。谷には、欠けらしか残っていない。",
   ],
   ["say", KS, "寝た。"],
+  ["leave", "ishigashira", [966, 506], 85, { kei: [[1056, 618]] }],
   ["say", "", "それだけ言って、年寄りは里へ上がっていった。"],
   [
     "say",
@@ -1255,6 +1329,8 @@ const GK_END = [
     },
   ),
   ["say", "", "（心残り「塔を、もう一度倒す」　おわり）"],
+  ...SATO_KAERU,
+  ["come", "ishigashira", [966, 506], 820, 85, { art: "npc_ishigashira", kei: [[1056, 618]] }],
   FUTA_TIP,
 ];
 const GK_TAGANE_WAIT = [
@@ -1405,6 +1481,8 @@ export const KOKORO_OBJS = {
       kind: "person",
       color: "#b89a6a",
       x: 1190,
+      art: "mu_hiwa_s", // 折れた灯台の根もとに座っている
+      suwaru: true,
       label: "岬の子",
       when: open({ all: ["n_uta_now", { not: "n_hiwa" }] }),
       event: "n_hiwa",
@@ -1452,14 +1530,58 @@ export const KOKORO_OBJS = {
   ],
 };
 
-// 霧のかかる場面（絵の上に白いもやを重ねる）
-const FOG = open({
-  any: [
-    { all: ["n_kiri", { not: "n_ban" }] },
-    { all: ["n_yoru", { not: "n_end" }] },
+// 霧のかかる場面（絵の上に白いもやを重ねる）。港は、入った時から霧（n_kiri の話がすぐ始まる）
+const YORU = { all: ["n_yoru", { not: "n_ake" }, { not: "n_end" }] };
+const AKE = { all: ["n_ake", { not: "n_asa" }] };
+export const KOKORO_FOG = {
+  port_now: open({ any: [{ all: ["i_end", { not: "n_ban" }] }, YORU] }),
+  hill_now: open({ any: [{ all: ["n_kiri", { not: "n_ban" }] }, YORU] }),
+};
+// 霧の晩の離れ岩。話の中でだけ行く（絵は tools/kiri.py）
+export const KOKORO_SCENES = {
+  hanare: {
+    id: "hanare",
+    place: "hill",
+    era: "now",
+    outdoor: true,
+    width: 1600,
+    band: [580, 620],
+    entryX: 660,
+    title: "離れ岩",
+    fog: "n_yoru",
+    kiri: "usui",
+    props: [],
+    objs: [],
+    exits: [],
+  },
+};
+// 夜と、明けがたの丘
+export const KOKORO_BG = {
+  hill_now: [
+    { when: YORU, name: "hill_now", tint: "kiri" },
+    { when: AKE, name: "hill_now", tint: "ake", melt: 2.4 },
   ],
-});
-export const KOKORO_FOG = { port_now: FOG, hill_now: FOG };
+};
+// 話の時だけいる人と、浜に伏せた舟
+const DAIKU_IRU = { all: ["mg_end", "k_end"] };
+const NANA = { all: [DAIKU_IRU, { not: "mk_sail" }] }; // 直しを待つ舟が7そう。訳が残った後は、3そうに減る
+export const KOKORO_HITO = {
+  hill_now: [
+    { id: "oyaji", x: 1632, y: 566, art: "npc_fisher", when: open(YORU) }, // 灯台の戸のわきで、板を打つ
+    { id: "oyaji", x: 1760, y: 570, art: "npc_fisher", when: open(AKE) },
+  ],
+  saka_now: [
+    { id: "nushi", x: 1522, y: 606, h: 62, art: "mu_kaeshi", when: open(DAIKU_IRU) }, // 直している舟
+    { id: "ura_a", x: 1392, y: 566, h: 42, art: "mu_ura2", when: open(DAIKU_IRU) },
+    { id: "ura_b", x: 1506, y: 560, h: 42, art: "mu_ura3", when: open(DAIKU_IRU) },
+    { id: "ura_c", x: 1478, y: 696, h: 60, art: "mu_ura1", when: open(DAIKU_IRU) },
+    { id: "ura_d", x: 1252, y: 546, h: 38, art: "mu_ura1", when: open(NANA) },
+    { id: "ura_e", x: 1130, y: 540, h: 38, art: "mu_ura3", when: open(NANA) },
+    { id: "ura_f", x: 1012, y: 546, h: 38, art: "mu_ura2", when: open(NANA) },
+    { id: "ura_g", x: 1306, y: 702, h: 60, art: "mu_ura2", when: open(NANA) },
+    { id: "deshi", x: 1396, y: 612, h: 112, art: "mu_deshi_w1", when: open({ all: [DAIKU_IRU, "mk_sail"] }) },
+  ],
+};
 
 // 港に入ったときに始まる（5章を終えたあと）
 export const KOKORO_ENTER = {
