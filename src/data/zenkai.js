@@ -147,9 +147,10 @@ export const ZENKAI = [
 export function zenkaiOf(flags) {
   let sho = "";
   let hit = null;
+  const tojita = { w_end2: "ch8", z_end: "ch9" }; // 次の章がまだ開いていない版では、その先へ案内しない
   for (const [f, a, b] of ZENKAI) {
     if (f === "章") sho = a;
-    else if (flags && flags[f]) hit = { flag: f, sho, hanashi: a, tsugi: b };
+    else if (flags && flags[f]) hit = { flag: f, sho, hanashi: a, tsugi: tojita[f] && !flags[tojita[f]] ? "この先は準備中。やり残したことがあれば、いまのうちに回れる。" : b };
   }
   return hit;
 }

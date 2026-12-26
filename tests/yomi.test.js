@@ -45,6 +45,11 @@ test("前回まで: 文は長すぎず、書き方の決まりを守る", () => 
   }
   assert.equal(zenkaiOf({}), null);
   assert.equal(zenkaiOf({ intro: true, gone: true }).flag, "gone");
+  // 次の章が閉じている版では、その先へ案内しない
+  assert.match(zenkaiOf({ w_end2: true }).tsugi, /準備中/);
+  assert.doesNotMatch(zenkaiOf({ w_end2: true, ch8: true }).tsugi, /準備中/);
+  assert.match(zenkaiOf({ z_end: true, ch8: true }).tsugi, /準備中/);
+  assert.doesNotMatch(zenkaiOf({ z_end: true, ch9: true }).tsugi, /準備中/);
   assert.equal(zenkaiOf({ intro: true, end: true, m_ring: true }).sho, "1章　王女が持ち出した鍵");
 });
 

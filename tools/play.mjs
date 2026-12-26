@@ -89,6 +89,7 @@ async function one(job) {
     else if (k === "tap") await tap(a, c);
     else if (k === "act") await tap(1186, 404);
     else if (k === "talk") for (let i = 0; i < a; i++) { await tap(640, 620); await pg.waitForTimeout(c || 330); }
+    else if (k === "x") await pg.evaluate((x) => { window.__toki.state.x = x; }, a); // ["x",場所]（その場所へすぐ移る）
     else if (k === "koma") for (let i = 0; i < a; i++) { // ["koma",枚数,1枚ごとのせりふの数]
       for (let m = 0; m < c * 2; m++) { await tap(640, 620); await pg.waitForTimeout(150); }
       await pg.waitForTimeout(500);
