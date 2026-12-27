@@ -1,5 +1,5 @@
 // 人物のコマ。絵は tools/motion.py が1枚絵から作った assets/pc_*（歩き・待ち）、st_*（戦いの待ち）、at_*（攻撃）。
-import { ART, layLit } from "./art.js";
+import { ART, layLit, miburiDe } from "./art.js";
 import { SHEETS } from "./data/sheets.js";
 
 // 1コマを、足もと (x, footY)・高さ h で描く。描けたら true（絵がまだなら false。呼んだ側が前の描き方に落とす）
@@ -7,6 +7,7 @@ export function drawCel(ctx, name, i, x, footY, h, flip = false) {
   const m = SHEETS[name];
   const im = ART[name];
   if (!m || !im) return false;
+  if (miburiDe(ctx, name, i, x, footY, h, flip, 0, (X, Y) => drawCel(ctx, name, i, X, Y, h, flip))) return true;
   const k = h / m.h;
   const cx = (m.cx ?? m.cw / 2) * k;
   const y = footY - (m.ch - m.foot) * k;

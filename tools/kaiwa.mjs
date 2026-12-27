@@ -33,6 +33,8 @@ await pg.addInitScript(() => {
   K.susumu = (ms) => { K.now += ms; const L = K.cb.splice(0); for (const f of L) f(K.now); };
 });
 let n = 0;
+const gyou = []; // どのコマから、どのせりふか
+await pg.exposeFunction("kaku", (who, iro, text) => gyou.push([n, who, iro || "", text]));
 await pg.exposeFunction("dasu", (url) => fs.writeFileSync(path.join(out, `f_${String(n++).padStart(4, "0")}.jpg`), Buffer.from(url.split(",")[1], "base64")));
 await pg.goto("https://ev.test/blank");
 await pg.evaluate(async (q) => {
@@ -64,7 +66,7 @@ await pg.evaluate(async (q) => {
   T.start(q.run || EVENTS[q.ev]);
   for (let i = 0; i < (q.tobu || 0); i++) { K.susumu(1000 / 60); if (T.view && T.view.kind === "say") { T.view.full = true; T.view.age = 999; T.tap(); } }
   const el = document.getElementById("game");
-  let full = 0;
+  let full = 0, mae = null;
   if (q.gyou) {
     for (let i = 0; i < 4000 && T.busy; i++) {
       const v = T.view;
@@ -79,10 +81,12 @@ await pg.evaluate(async (q) => {
   for (let f = 0; f < q.sec * 30; f++) {
     for (let k = 0; k < 2; k++) K.susumu(1000 / 60);
     const v = T.view;
+    if (v && v !== mae && v.kind === "say") { mae = v; await window.kaku(v.who, v.iro, v.text); }
     if (v && v.kind === "say" && v.full) { if ((full += 1000 / 30) > (q.matsu || 700) + Math.min(600, v.text.length * 8)) { T.tap(); full = 0; } } else full = 0;
     if (!T.busy) break;
     await window.dasu(el.toDataURL("image/jpeg", 0.92));
   }
 }, q);
+fs.writeFileSync(path.join(out, "gyou.json"), JSON.stringify(gyou));
 console.log(out.split("/").pop(), n + "コマ");
 await b.close();

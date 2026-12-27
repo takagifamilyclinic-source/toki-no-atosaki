@@ -502,10 +502,16 @@ export function layLit(ctx, name, im, put) {
   }
 }
 
+// 会話で身ぶりをしている人は、ここから hito.js が描く（描いたら true）
+let hito = null;
+export const setHito = (f) => { hito = f; };
+export const miburiDe = (...a) => !!hito && hito(...a);
+
 // 足もと (x, footY) に、高さ h で描く。描けたら true。puff＝息づかい（足もとを留めて、縦に少し伸ばす割合）
 export function drawArt(ctx, name, x, footY, h, flip = false, puff = 0) {
   const im = ART[name];
   if (!im) return false;
+  if (miburiDe(ctx, name, 0, x, footY, h, flip, puff, (X, Y) => drawArt(ctx, name, X, Y, h, flip, puff))) return true;
   const w = (h * im.width) / im.height;
   h *= 1 + puff;
   if (flip) {

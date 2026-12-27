@@ -8,6 +8,8 @@ import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
 import { drawButai, drawKiri, drawTomoshi, butaiPeople, ageta } from "./butai.js";
 import { drawArt, drawBg, setShade, shadeNow, KAGE_IRO, ART, coming, bgComing, want } from "./art.js";
 import { soroeru, okuNo, arukiKata, migiE } from "./noteki.js";
+import { hitoMai } from "./hito.js";
+import { hitoNa, oboeru, zurashi } from "./miburi.js";
 import { ugokiAt } from "./ugoki.js";
 import { shiftAt, setU } from "./relief.js";
 import { OX, HL, SUNA, nuru, kumo } from "./haba.js";
@@ -890,7 +892,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     d.key = d.r ? "no" + d.i : (d.p ? "p" : "o") + d.o.id;
     iru.push({ key: d.key, art, h: d.r ? FIELD_H[d.r.foe] || 100 : d.p ? uH(d.p, d.o, art) : (d.o.h || NPC_H[d.o.id] || 132) * big1, q: d.r ? arukiKata(Math.abs(d.r.x - playerX)) : { aruku: d.p && d.p.moving ? 1 : 0 }, sh: shadeNow(), naga: !!naga });
   }
-  const teki = iru.length ? soroeru(ctx, iru, t) : null;
+  const hitobito = hitoMai(); // 会話で身ぶりをしている人
+  const teki = iru.length || hitobito.length ? soroeru(ctx, iru, t, hitobito) : null;
   for (const d of drawables) {
     if (d.q) {
       light(d.q.x);
@@ -902,7 +905,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const bob = d.a.moving ? Math.abs(Math.sin(t * 12)) * 5 : 0;
       const id = d.a.id;
       const ah = (id === "tsugumi" ? 102 : 128) * big1;
-      const ax = d.a.x - cam;
+      if (id) oboeru(id, d.a.x);
+      const ax = d.a.x - cam + (id ? zurashi(id, ah, d.a.dir >= 0) : 0);
       light(d.a.x);
       const cel = id && walkCel(id, d.a.x, d.a.y, d.a.moving, t);
       if (!id || !draw(ax, d.a.y + 6, ah, () => drawCel(ctx, "pc_" + id, cel, ax, d.a.y + 8, ah, d.a.dir < 0) || drawArt(ctx, "walk_" + id, ax, d.a.y + 8 - bob, ah, d.a.dir < 0)))
@@ -939,6 +943,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const art = kawari(o, s.flags, NPC_ART[o.id], t);
       const big = (o.h || NPC_H[o.id] || 132) * big1;
       const flip = art && !MUKANU.test(art) && (migimuki(art) ? playerX < o.x : playerX > o.x);
+      const na = art && hitoNa(art);
+      if (na) oboeru(na, o.x);
+      const xm = x + (na ? zurashi(na, big, playerX > o.x) : 0); // 身ぶりで、前へ出る・下がる
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
         drawArt(ctx, art, x - 46, foot - 4, 84, flip, breath(t, 1));
@@ -947,7 +954,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       // 仲間になる人は、町に立っているときも同じコマで動く
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
       if (painted && tsunaTe(scene, o, playerX, t) && draw(x, foot - 2, big, () => drawKoOnna(ctx, x, foot, big, t))) ;
-      else if (!art || !(o.koshi ? (a, b, c, fn) => fn() : draw)(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || okuNo(ctx, teki, d.key, x, foot, flip) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || (want(art), !coming(art))) person(ctx, x, foot - 8, o.color, t, false);
+      else if (!art || !(o.koshi ? (a, b, c, fn) => fn() : draw)(xm, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), xm, foot, big, flip)) || okuNo(ctx, teki, d.key, x, foot, flip) || drawArt(ctx, art, xm, foot, big, flip, breath(t, o.x)))) if (!art || (want(art), !coming(art))) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (foggy && painted && isFune(o) && placeOf(scene)) ; // もう描いた
     else if (painted && isFune(o) && placeOf(scene)) drawFune(ctx, scene, o, cam, t, lamp, alt && alt.tint); // 水ぎわや地面に合わせて置く（fune.js）

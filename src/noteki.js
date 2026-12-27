@@ -9,9 +9,9 @@ const mochi = new Map(); // 名 → { b 体, k 影の体, t }
 const tane = (k) => [...k].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 97, 7) * 0.37;
 const KURO = { rgb: KAGE_IRO.split(",").map((v) => v / 255), near: 0 };
 
-// list＝[{ key, art:"foe_…", h, q しぐさ, sh その場の光, naga 長い影も要るか }]。返すのは 名→体
-export function soroeru(ctx, list, t) {
-  const on = new Map(), mai = [];
+// list＝[{ key, art:"foe_…", h, q しぐさ, sh その場の光, naga 長い影も要るか }]、hoka＝いっしょに作っておく人の体（hito.js）。返すのは 名→体
+export function soroeru(ctx, list, t, hoka = []) {
+  const on = new Map(), mai = [...hoka];
   for (const o of list) {
     const foe = (o.art || "").slice(4);
     if (!HONE[foe] || !o.art.startsWith("foe_")) continue;

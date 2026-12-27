@@ -37,6 +37,7 @@ import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
 import { loadArt, want, wantAll, wantBg, yondeoku } from "./art.js";
 import { kaoSaki } from "./kao.js";
+import { mukau, susumuMiburi } from "./miburi.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
@@ -767,7 +768,9 @@ function update(dt) {
   const gap = runner.view && runner.view.kind === "ma" ? runner.view : null; // 間のあいだは、窓が無いので下げる
   const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : talkUp(SCENES[s.sceneId])) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
+  yoru = Math.abs(rise - up) > 7;
   runner.tick(dt * 1000);
+  susumuMiburi(runner.view && runner.view.kind === "say" ? runner.view : null, time, runner.busy && !battle, !yoru);
   if (runner.view && runner.view.kind === "say" && runner.view !== yomiAto) {
     yomiAto = runner.view;
     kioku.add(yomiAto.who, yomiAto.text, bashoNa());
@@ -1008,7 +1011,7 @@ function actors() {
   const away = sc ? hiddenIds(sc, s.flags) : [];
   // 手前（画面の下）に立って話し始めると、体がせりふの窓に隠れる。話のあいだだけ、少し奥に立っているように描く
   const lift = sc ? Math.max(0, Math.min(1, up / talkUp(sc))) : 0;
-  const rise = (y) => y - lift * Math.max(0, y - Math.max(636, sc ? sc.band[0] + 10 : 0));
+  const rise = (y) => y - lift * Math.max(0, y - (sc ? tachi(sc) : 636));
   // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
   const walk = (sc && castOf(sc, s.flags)) || s.team;
   const tsuna = sc && tsunaHito(sc, s.flags, runner.busy); // 鐘の綱を引いている人は、別に描く（kane.js）
@@ -1021,7 +1024,12 @@ function actors() {
             x: s.x - i * (s.mode === "map" ? 14 : 60 * wide),
             y: s.y,
           };
-    list.push({ x: p.x, y: rise(p.y), color: CHARA[id] || "#888", moving, id, dir: face });
+    const dir = sc ? mukau(id, p.x, face, moving) : face; // 話のあいだは、話している人のほうを向く
+    if (i === 0) face = dir;
+    const y = rise(p.y);
+    // 話のあいだは、並んだ人の間を少しあける（身ぶりで前へ出ても、重ならないように）
+    const x = lift && i ? clampToBand(sc, p.x + lift * 16 * i * (p.x <= s.x ? -1 : 1), y, s.flags).x : p.x;
+    list.push({ x, y, color: CHARA[id] || "#888", moving: moving || (yoru && Math.hypot(x - p.x, y - p.y) > 4), id, dir });
   });
   if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: y ?? Math.max(604, sc.band[0] + 4), color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
   return list.reverse();
@@ -1116,8 +1124,10 @@ function drawMelt() {
 
 // 話のあいだは、せりふの窓に人が隠れないよう、場面を上へずらして見せる。手前に立つ場面ほど、大きくずらす
 const AMARI = 80; // 背景の絵の、下の余り
-const talkUp = (sc) => Math.max(AMARI, Math.min(132, (sc.footY || 568) - 500));
+const tachi = (sc) => Math.max(Math.min(636, (sc.footY || 568) + 30), sc.band[0] + 10); // 話のあいだ、手前の人が立つ所
+const talkUp = (sc) => Math.max(AMARI, Math.min(132, tachi(sc) + 8 - 512)); // 足もとが、せりふの窓（上のはし 512）に隠れないように
 let up = 0;
+let yoru = false; // 話しはじめと終わりに、立つ所へ寄っているあいだ
 // 絵の余りより大きくずらした時は、いちばん下の地面を折り返して、すき間をうめる
 function orikaesu(c, el) {
   const n = Math.round((up - AMARI) * dpr);

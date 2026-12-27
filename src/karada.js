@@ -1,11 +1,14 @@
-// 敵の体。1枚の絵に骨を入れ、あご・尾・腕・灯を曲げて描く（WebGL）。骨の表は data/hone.js、動きの決まりは shigusa.js。
+// 敵と人の体。1枚の絵に骨を入れ、あご・尾・腕・灯・首・腰を曲げて描く（WebGL）。
+// 敵：骨の表は data/hone.js、動きの決まりは shigusa.js。人：骨の表は data/hone_hito.js、動きの決まりは miburi.js、置くのは hito.js。
 // WebGL が使えない端末では何もせず false を返し、呼んだ側が今までどおり絵をそのまま描く。
 import { ART, shadeNow } from "./art.js";
 import { HONE } from "./data/hone.js";
+import { honeHito } from "./data/hone_hito.js";
+import { SHEETS } from "./data/sheets.js";
 import { newShigusa } from "./shigusa.js";
 
 const GX = 40, GY = 36, NV = (GX + 1) * (GY + 1); // 網の目
-const VS = "attribute vec2 p,q;uniform vec4 s;varying vec2 v;void main(){v=q;gl_Position=vec4(p*s.xy+s.zw,0.,1.);}";
+const VS = "attribute vec2 p,q;uniform vec4 s,c;varying vec2 v;void main(){v=q*c.xy+c.zw;gl_Position=vec4(p*s.xy+s.zw,0.,1.);}";
 const FS = `precision highp float;
 uniform sampler2D im;uniform vec4 iro,tasu,kie;uniform float toji;uniform vec3 fuchi;uniform float shiro;uniform vec4 me[3];uniform vec2 sz;varying vec2 v;
 float h(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -67,7 +70,7 @@ function start() {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     loc = {};
-    for (const n of ["im", "s", "iro", "tasu", "kie", "toji", "fuchi", "shiro", "me", "sz"]) loc[n] = gl.getUniformLocation(pr, n);
+    for (const n of ["im", "s", "c", "iro", "tasu", "kie", "toji", "fuchi", "shiro", "me", "sz"]) loc[n] = gl.getUniformLocation(pr, n);
     gl.uniform1i(loc.im, 0);
     cv.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); off = true; });
     cv.addEventListener("webglcontextrestored", () => { off = false; gl = null; tex.clear(); });
@@ -77,6 +80,21 @@ function start() {
     gl = null;
   }
   return !off;
+}
+
+// 名 → 骨の表・絵・寸法。w・h＝1コマの大きさ、H＝背の高さ、fy＝足もとの y。敵は assets/foe_<名>、人は絵の名そのまま（仲間は、コマの並んだ1枚の紙）
+const MOTO = new Map();
+export function motoOf(name) {
+  let m = MOTO.get(name);
+  if (m) return m;
+  const teki = HONE[name], im = ART[teki ? "foe_" + name : name];
+  if (!im) return null;
+  const c = teki ? null : SHEETS[name], w = c ? c.cw : im.width, h = c ? c.ch : im.height;
+  const r = teki || honeHito(name, w, h);
+  if (!r) return null;
+  m = { r, im, w, h, H: c ? c.h : h, fy: c ? c.ch - c.foot : h, cols: c ? c.cols : 1 };
+  MOTO.set(name, m);
+  return m;
 }
 
 // 骨の効きぐあい（0〜1）。p＝囲み [[x,y]…]（中は1、外へ soft だけかけて0）、e＝だ円 [x,y,rx,ry]、j＝付け根から先 [x0,y0,x1,y1,曲がり方]
@@ -120,11 +138,11 @@ function senOf(sen, x, y) {
 
 // 絵ごとに1回だけ作る：網の目の元の位置と、骨の効きぐあい
 const KATA = new Map();
-function kataOf(name, w, h) {
+function kataOf(name, m) {
   let k = KATA.get(name);
+  const { w, h, r } = m;
   if (k && k.w === w) return k;
-  const r = HONE[name];
-  k = { w, h, rest: new Float32Array(NV * 2), hone: [], fx: r.ashi ?? w / 2 };
+  k = { w, h, H: m.H, fy: m.fy, rest: new Float32Array(NV * 2), hone: [], fx: r.ashi ?? w / 2 };
   for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) k.rest.set([(i / GX) * w, (j / GY) * h], (j * (GX + 1) + i) * 2);
   for (const b of r.hone) {
     const at = [], wt = [], sn = [];
@@ -180,15 +198,15 @@ function mageru(k, r, g, so) {
 }
 // 体ぜんたいの、のびちぢみとかたむき（足もとを留める）。絵の単位で、絵のまんなかの足もとからのずれを返す
 function zentai(k, z, x, y, M) {
-  const q = (k.h - y) / k.h;
-  return [(x - k.fx) * z.sx + (k.fx - k.w / 2) + M * z.lean * k.h * (q < 0 ? -1 : 1) * Math.abs(q) ** 1.25, -(k.h - y) * z.sy];
+  const q = (k.fy - y) / k.H;
+  return [(x - k.fx) * z.sx + (k.fx - k.w / 2) + M * z.lean * k.H * (q < 0 ? -1 : 1) * Math.abs(q) ** 1.25, -(k.fy - y) * z.sy];
 }
 
 // 灯などの1点が、いまどこにあるか（足もとからのずれ・画面の単位）
 export function ten(b, x0, y0, so = 0) {
-  const r = HONE[b.name], im = ART["foe_" + b.name];
-  if (!r || !im) return [0, 0];
-  const k = kataOf(b.name, im.width, im.height), M = r.migi ? -1 : 1;
+  const m = motoOf(b.name);
+  if (!m) return [0, 0];
+  const r = m.r, k = kataOf(b.name, m), M = r.migi ? -1 : 1;
   let x = x0, y = y0;
   r.hone.forEach((h, i) => {
     const w = h.nami || !kiku(h, so) ? 0 : omosa(h, x0, y0);
@@ -207,12 +225,17 @@ export function karada(name, tane = 0) {
   return HONE[name] ? { name, g: newShigusa(HONE[name], tane), s: 1, cel: null } : null;
 }
 
-// 前に出る腕や武器を、絵から切り分ける。切った跡は、まわりの色をのばしてうめる（ume の囲みの中だけ）
+// 前に出る腕や武器を、絵から切り分ける。切った跡は、まわりの色をのばしてうめる（ume の囲みの中だけ）。nuku＝体から消す所が、切る囲みとちがう時
+// コマの並んだ紙（仲間）では、どのコマも同じ囲みで切る
 const KIRU = new Map();
-function kiriwake(name, im, r) {
+function kiriwake(name, m) {
+  const { im, r } = m;
   if (KIRU.has(name)) return KIRU.get(name);
   const kami = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; return c; };
-  const michi = (g, p) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  const michi = (g, p) => {
+    g.beginPath();
+    for (let Y = 0; Y + m.h <= im.height; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) { p.forEach(([x, y], i) => (i ? g.lineTo(X + x, Y + y) : g.moveTo(X + x, Y + y))); g.closePath(); }
+  };
   const moto = kami(), g = moto.getContext("2d"), mai = [moto];
   g.drawImage(im, 0, 0);
   for (const k of r.kiru) {
@@ -223,7 +246,7 @@ function kiriwake(name, im, r) {
     mai.push(c);
     g.save();
     g.globalCompositeOperation = "destination-out";
-    michi(g, k.p);
+    michi(g, k.nuku || k.p);
     g.fill();
     g.restore();
   }
@@ -245,30 +268,47 @@ function kiriwake(name, im, r) {
     for (let d = 2; d <= (k.d || 36); d += 2) for (let a = 0; a < 8; a++) g.drawImage(s, Math.round(Math.cos((a * Math.PI) / 4) * d), Math.round(Math.sin((a * Math.PI) / 4) * d));
     g.restore();
   }
+  // 奥の腕を大きく開く時の絵：手前の腕を裏返して、奥の肩に付ける（utsusu）
+  for (const u of r.utsusu || []) {
+    const c = kami(), q = c.getContext("2d"), k = u.k || 0.94;
+    for (let Y = 0; Y + m.h <= im.height; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) {
+      q.save();
+      q.beginPath();
+      q.rect(X, Y, m.w, m.h);
+      q.clip();
+      q.translate(X + u.e[0], Y + u.e[1]);
+      q.scale(-k, k);
+      q.drawImage(mai[u.moto], X, Y, m.w, m.h, -u.s[0], -u.s[1], m.w, m.h);
+      q.restore();
+    }
+    q.globalCompositeOperation = "source-atop";
+    q.fillStyle = "rgba(20,12,40,0.13)"; // 体の向こうなので、少し暗く
+    q.fillRect(0, 0, c.width, c.height);
+    mai.push(c);
+  }
   KIRU.set(name, mai);
   return mai;
 }
 const kasane = (r) => (r.kiru ? r.kiru.length : 0);
 // 重ねる順：体の後ろの物 → 体 → 前の物
-const junOf = (r) => (r.jun ||= [...(r.kiru || []).flatMap((k, i) => (k.ushiro ? [i + 1] : [])), 0, ...(r.kiru || []).flatMap((k, i) => (k.ushiro ? [] : [i + 1]))]);
+const junOf = (r) => (r.jun ||= [...(r.utsusu || []).map((_, i) => r.kiru.length + 1 + i), ...(r.kiru || []).flatMap((k, i) => (k.ushiro ? [i + 1] : [])), 0, ...(r.kiru || []).flatMap((k, i) => (k.ushiro ? [] : [i + 1]))]);
 
 // 絵を、画面の点の細かさに合わせて縮めてから渡す（縮めずに渡すと、細い線がちらつく）
 function texOf(name, so, high) {
   const key = name + "/" + so;
-  const r = HONE[name], im = ART["foe_" + name];
-  if (!im) return null;
+  const m = motoOf(name), { r, im, H } = m;
   const w = im.width, h = im.height;
-  const k = Math.min(1, high / h);
+  const k = Math.min(1, ((r.hito ? 1.45 : 1) * high) / H); // 人は、少し細かめに渡す（動かない時の絵と、はっきりさをそろえる）
   let t = tex.get(key);
   if (t && Math.abs(t.k / k - 1) < 0.12) { tex.delete(key); tex.set(key, t); return t; }
   if (t) gl.deleteTexture(t.t);
-  else if (tex.size > 18) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b.t); tex.delete(a); }
+  else if (tex.size > 24) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b.t); tex.delete(a); }
   const c = document.createElement("canvas");
   c.width = Math.max(2, Math.round(w * k));
   c.height = Math.max(2, Math.round(h * k));
   const g = c.getContext("2d");
   g.imageSmoothingQuality = "high";
-  g.drawImage(kasane(r) ? kiriwake(name, im, r)[so] : im, 0, 0, w, h, 0, 0, c.width, c.height);
+  g.drawImage(kasane(r) ? kiriwake(name, m)[so] : im, 0, 0, w, h, 0, 0, c.width, c.height);
   t = { t: gl.createTexture(), k };
   gl.bindTexture(gl.TEXTURE_2D, t.t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -279,7 +319,7 @@ function texOf(name, so, high) {
   return t;
 }
 
-// 1コマの初めに、その画面に出る敵をまとめて描いておく。list＝[{ b: 体, h: 画面での高さ, shiro, tasu:[r,g,b,強さ], kie:0〜1, fuchi, alpha, sh その場の光（書かなければ、いまの光） }]
+// 1コマの初めに、その画面に出る敵と人をまとめて描いておく。list＝[{ b: 体（人は cel0＝何コマ目か）, h: 画面での高さ, shiro, tasu:[r,g,b,強さ], kie:0〜1, fuchi, alpha, sh その場の光（書かなければ、いまの光） }]
 // 描けたら true。あとは oku で1体ずつ置く
 export function yoi(ctx, list) {
   for (const q of list) if (q.b) q.b.cel = null;
@@ -291,16 +331,16 @@ export function yoi(ctx, list) {
   const cells = [];
   for (const q of list) {
     if (!q.b) continue;
-    const r = HONE[q.b.name], im = ART["foe_" + q.b.name];
-    if (!r || !im) continue;
-    const s = q.h / im.height, w = im.width * s;
+    const m = motoOf(q.b.name);
+    if (!m) continue;
+    const { r, im } = m, s = q.h / m.H, w = m.w * s;
     // まわりに、動いた分の余りをとる（左・右・上・下）
     const yo = r.yo || [0.42, 0.34, 0.4, 0.12];
     const L = w / 2 + yo[0] * q.h, R = w / 2 + yo[1] * q.h, T = q.h * (1 + yo[2]), B = q.h * yo[3];
     const cw = Math.ceil((L + R) * ten1) + 2, ch = Math.ceil((T + B) * ten1) + 2;
     if (x + cw > LIM) { x = 0; y += row; row = 0; }
     q.b.s = s;
-    cells.push({ q, r, im, s, L, T, cw, ch, x, y });
+    cells.push({ q, m, r, im, s, L, T, cw, ch, x, y });
     x += cw; row = Math.max(row, ch); W = Math.max(W, x);
   }
   const Hh = y + row;
@@ -314,7 +354,8 @@ export function yoi(ctx, list) {
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
   for (const c of cells) {
-    const { q, r, im, s } = c, g = q.b.g, k = kataOf(q.b.name, im.width, im.height);
+    const { q, m, r, im, s } = c, g = q.b.g, k = kataOf(q.b.name, m), n = q.b.cel0 || 0;
+    gl.uniform4f(loc.c, m.w / im.width, m.h / im.height, ((n % m.cols) * m.w) / im.width, (Math.floor(n / m.cols) * m.h) / im.height);
     gl.viewport(c.x, cv.height - c.y - c.ch, c.cw, c.ch);
     // 足もと（まんなか）を原点に、絵の単位 → 枠の中
     const e = s * ten1, M = r.migi ? -1 : 1;
@@ -330,6 +371,7 @@ export function yoi(ctx, list) {
     gl.uniform1f(loc.toji, me.length ? g.me : 0);
     gl.uniform2f(loc.sz, im.width, im.height);
     for (const so of junOf(r)) {
+      if (g.nai && g.nai[so]) continue; // いまは出さない重ね（奥の腕の、2通りの絵の片方）
       const t = texOf(q.b.name, so, q.h * ten1);
       if (!t) continue;
       gl.bindTexture(gl.TEXTURE_2D, t.t);
@@ -398,6 +440,13 @@ export function oku(ctx, b, x, footY, flip = false) {
   const c = b && b.cel;
   if (!c) return false;
   const w = c.w / c.k, h = c.h / c.k;
+  // 画面の点の境目に合わせて置く（ずれると、ぼける）
+  const m = ctx.getTransform();
+  if (!m.b && !m.c && Math.abs(m.a - c.k) < 1e-3) {
+    const X = (x + (flip ? c.L : -c.L)) * m.a + m.e, Y = (footY - c.T) * m.d + m.f;
+    x += (Math.round(X) - X) / m.a;
+    footY += (Math.round(Y) - Y) / m.d;
+  }
   if (flip) {
     ctx.save();
     ctx.translate(x, 0);
