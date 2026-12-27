@@ -35,7 +35,7 @@ import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
-import { loadArt, wantAll, wantBg, yondeoku } from "./art.js";
+import { loadArt, want, wantAll, wantBg, yondeoku } from "./art.js";
 import { kaoSaki } from "./kao.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
@@ -133,7 +133,10 @@ const GUARD = {
   },
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
-  begin: (cmds) => preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0), songOf)),
+  begin: (cmds) => {
+    kaoSaki([cmds]).forEach(want); // この話に出てくる顔
+    preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0), songOf));
+  },
 };
 
 // 結末まで見たか（題の灯台に灯がともる）、「前の日」の控えがあるか
@@ -1232,7 +1235,7 @@ function draw() {
   if (saying) {
     // 終章の一枚絵（x_）の上では、せりふの窓を使う（だれが話しているか分かるように）
     if (movie && !(runner.pic && runner.pic.startsWith("x_"))) drawCaption(ctx, saying, time);
-    else ui.drawSay(ctx, saying, time);
+    else ui.drawSay(ctx, saying, time, !!movie);
     if (yomiMado()) drawYomiBtn(ctx, YOMI_SAY, true);
   }
   if (runner.view && runner.view.kind === "choice") ui.drawChoice(ctx, runner.view);

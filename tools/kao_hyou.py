@@ -173,12 +173,12 @@ ME = ("tojiru", "han", "nikkori", "hiraku", "fuseru", "niramu", "sageru")
 MA = ("yuru", "komaru", "ikaru", "ageru")
 
 
-def bu(me1, me2, ma1, ma2, kuchi_, moto_me, moto_ma, moto_ku, hitomi=(None, None), atsu=2, matome={}):
+def bu(me1, me2, ma1, ma2, kuchi_, moto_me, moto_ma, moto_ku, hitomi=(None, None), atsu=2, matome={}, hoso=False):
     """部品の表をまとめて作る。me1・me2＝手前と奥の目の箱、ma1・ma2＝眉(左, 右, 行, 太さ, 色, 動く大きさ)、moto_*＝もとの絵のままの範囲"""
     b = {"me_futsu": [("moto", *r) for r in moto_me]}
     maru = me1[2] - me1[0] > 8 and me1[3] - me1[1] > 7 and not hitomi[0]
     for k in ME:
-        b["me_" + k] = [me(k, me1, "r", atsu, hitomi[0], maru), me(k, me2, "l", atsu, hitomi[1], maru)]
+        b["me_" + k] = [me(k, me1, "r", atsu, hitomi[0], maru, hoso), me(k, me2, "l", atsu, hitomi[1], maru, hoso)]
     b["ma_futsu"] = [("moto", *r) for r in moto_ma]
     for k in MA:
         b["ma_" + k] = [ma(k, m[0], m[1], m[2], u, m[3], m[4], m[5]) for m, u in ((ma1, "r"), (ma2, "l"))]
@@ -357,9 +357,9 @@ HITO.update({
 
 
 # ---- 町の人。場所は、もとのシートの点の位置のまま書く ----
-def machi(moto, atama, me1, me2, ma1, ma2, kuchi, hanten=False, nibai=False, ten=None, tenme=False, hige=False, warai=False, mayu=None, futosa=4, **o):
+def machi(moto, atama, me1, me2, ma1, ma2, kuchi, hanten=False, nibai=False, ten=None, tenme=False, hige=False, warai=False, mayu=None, futosa=4, hosome=False, **o):
     """atama＝頭の(左, 上, 右, まん中)。me1・ma1＝手前、me2・ma2＝奥の、目と眉の箱(左, 上, 右, 下)。kuchi＝口の箱。
-    tenme＝点だけの目。hige＝口がひげの中（消さずに上から描く）。warai＝もとの絵が、口を開けた笑い顔。mayu＝眉の色（省くと、もとの絵から取る）。futosa＝眉のいちばん太い所"""
+    tenme＝点だけの目。hige＝口がひげの中（消さずに上から描く）。warai＝もとの絵が、口を開けた笑い顔。mayu＝眉の色（省くと、もとの絵から取る）。futosa＝眉のいちばん太い所。hosome＝もとの目が、伏せたような細い目"""
     k = 2 if nibai else 1
     ten = ten or round(min(3.4, max(2.1, 150 / ((atama[2] - atama[0]) * k))), 2)
     hidari, migi, takasa = round(112 / ten / k), round(121 / ten / k), round(237 / ten / k)
@@ -400,12 +400,14 @@ def machi(moto, atama, me1, me2, ma1, ma2, kuchi, hanten=False, nibai=False, ten
     q["iro"] = {"m": kage, "d": tuple(int(v * 0.8) for v in hada[(e1[0] + e1[2]) // 2]), **o.get("iro", {})}
     q["kesu"] = [m1, m2] + ([] if kakusu else [b1, b2]) + ([] if hige else [mk])
     d1, d2 = (0, 1, 2, 1, "k", 1), (0, 1, 2, 1, "k", 1)
-    b = bu(e1, e2, d1 if kakusu else may(b1), d2 if kakusu else may(b2), (kx, ky, kw), [m1, m2], [] if kakusu else [b1, b2], mk, atsu=2 if e1[3] - e1[1] > 4 else 1)
+    b = bu(e1, e2, d1 if kakusu else may(b1), d2 if kakusu else may(b2), (kx, ky, kw), [m1, m2], [] if kakusu else [b1, b2], mk, atsu=2 if e1[3] - e1[1] > 4 else 1, hoso=True)
     if tenme:
         b.update({"me_" + n: [ten_me(n, e1[0], e1[2], e1[1], e1[3], "r"), ten_me(n, e2[0], e2[2], e2[1], e2[3], "l")] for n in ME})
     if kakusu:
         for n in MA:
             b["ma_" + n] = [ma(n, e[0], e[2], e[1] - 3, u, 1, "k", 0.7) for e, u in ((e1, "r"), (e2, "l"))] if n in ("komaru", "ikaru") else []
+    if hosome:
+        b["me_fuseru"] = b["me_futsu"]
     if hige:
         for n in ("ku_warau", "ku_he", "ku_musubu"):
             b[n] = b["ku_futsu"]
@@ -435,14 +437,14 @@ MACHI = {
     "sakaba": lambda: machi(D, (168, 71, 211, 192), (187, 92, 195, 97), (202, 92, 208, 97), (185, 86, 196, 91), (203, 86, 209, 91), (194, 105, 204, 109), hige=True),
     "fisher": lambda: machi(A, (187, 25, 225, 206), (205, 45, 207, 49), (216, 45, 218, 49), (203, 41, 211, 45), (214, 41, 220, 45), (207, 55, 215, 57), nibai=True, tenme=True),
     "shop": lambda: machi(A, (128, 26, 164, 147), (144, 46, 147, 48), (156, 46, 158, 48), (142, 40, 148, 43), (154, 40, 160, 43), (146, 54, 156, 58), nibai=True, tenme=True),
-    "toumoku": lambda: machi(P4, (383, 80, 427, 403), (399, 108, 410, 113), (385, 108, 394, 113), (396, 103, 412, 108), (383, 103, 394, 108), (391, 122, 403, 128), hanten=True, hige=True, nozoku=[[(340, 90), (373, 90), (373, 121), (365, 133), (340, 133)]]),
+    "toumoku": lambda: machi(P4, (383, 80, 427, 403), (399, 108, 410, 113), (385, 108, 394, 113), (396, 103, 412, 108), (383, 103, 394, 108), (391, 122, 403, 128), hanten=True, hige=True, fuchi=3, nozoku=[[(340, 90), (373, 90), (373, 121), (365, 133), (340, 133)]]),
     "tagane": lambda: machi(IWA, (242, 35, 290, 264), (260, 70, 270, 74), (246, 70, 254, 74), (258, 65, 270, 70), (246, 65, 254, 70), (252, 84, 264, 89), hanten=True, shiroi=1),
     "ishigashira": lambda: machi(IWA, (73, 19, 118, 95), (87, 49, 99, 54), (74, 48, 82, 53), (86, 44, 99, 49), (73, 45, 81, 48), (78, 64, 91, 69), hanten=True, shiroi=1, hige=True),
     "kid": lambda: machi(B, (124, 56, 171, 147), (142, 82, 149, 88), (155, 82, 160, 88), (140, 79, 146, 82), (154, 79, 161, 82), (146, 92, 157, 98), warai=True, tane=[(132, 127), (133, 128), (132, 128), (133, 127)]),
     "yadori": lambda: machi(KOKORO, (397, 39, 451, 424), (422, 72, 432, 77), (439, 72, 447, 77), (420, 66, 437, 71), (439, 66, 449, 71), (426, 91, 442, 95), tane=[(407, 92), (386, 94), (384, 92)]),
     "osa": lambda: machi(P4, (41, 58, 93, 70), (67, 86, 77, 92), (81, 86, 90, 92), (65, 82, 80, 87), (82, 82, 91, 87), (69, 100, 87, 104)),
     "mizusaki": lambda: machi(D, (279, 72, 320, 301), (298, 95, 306, 99), (313, 95, 318, 99), (297, 90, 308, 95), (313, 90, 320, 94), (303, 106, 313, 110), ten=3.2, tane=[(287, 107), (288, 107), (288, 108), (287, 111), (285, 108)], nozoku=[[(322, 108), (360, 108), (360, 160), (322, 160)]]),
-    "obaba": lambda: machi(P3, (281, 76, 331, 304), (294, 117, 304, 121), (284, 116, 289, 120), (293, 110, 306, 115), (283, 110, 289, 115), (290, 129, 302, 133), hanten=True, mayu=(214, 206, 204), nozoku=[[(255, 147), (284, 147), (284, 160), (255, 160)]]),
+    "obaba": lambda: machi(P3, (281, 76, 331, 304), (294, 117, 304, 121), (284, 116, 289, 120), (293, 110, 306, 115), (283, 110, 289, 115), (290, 129, 302, 133), hanten=True, mayu=(214, 206, 204), hosome=True, nozoku=[[(255, 147), (284, 147), (284, 160), (255, 160)]]),
     "kajika": lambda: machi(P4, (176, 59, 215, 197), (190, 84, 200, 88), (205, 84, 212, 88), (189, 80, 204, 84), (204, 80, 213, 84), (197, 96, 208, 101), tane=[(173, 70), (172, 73)], nozoku=[[(150, 40), (182, 40), (182, 61), (177, 68), (176, 78), (150, 78)]]),
     "touryou": lambda: machi(IWA, (554, 21, 606, 580), (573, 54, 584, 60), (557, 54, 566, 59), (570, 47, 588, 55), (554, 47, 566, 55), (560, 70, 580, 77), hanten=True, shiroi=1),
     "murako": lambda: machi(KOKORO, (554, 128, 630, 592), (584, 172, 595, 182), (604, 172, 614, 182), (584, 166, 596, 171), (604, 166, 614, 170), (593, 189, 605, 193), tane=[(577, 198), (578, 198), (579, 198), (580, 198)]),

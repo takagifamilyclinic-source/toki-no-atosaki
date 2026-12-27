@@ -1,29 +1,33 @@
 // 会話の窓に出す顔。土台の上に、目・眉・口の部品を重ねる（絵と部品の表は tools/kao.py が作る。AIの絵ではない）。
 // まばたきをし、字が出ているあいだは口が動く。絵は1点＝1ピクセルなので、画面の点の整数倍で描いて、にじませない。
-import { ART, coming, want } from "./art.js";
+import { ART, todokanai, want } from "./art.js";
 import { BU, COLS, HITO, KAO } from "./data/kao.js";
 import { NA } from "./data/kao_na.js";
 
 export const KAO_W = 196; // 顔のために空ける幅
+const OSAME = 0.7; // 窓の中に収める時の大きさ
 const BAI = 4; // いちど4倍の大きな点にしてから、画面の大きさに合わせる（点の大きさがそろい、にじまない）
 const MABA = new Set(["me_futsu", "me_niramu", "me_sageru"]); // まばたきをする目
 
 const BAN = Object.fromEntries(BU.map((n, i) => [n, i]));
 
-// この行に出す顔。view.iro＝台本のせりふの4つめ：「悲」＝表情、「無」＝顔を出さない（姿の見えない声）、
-// 「:kane」「悲:kane」＝同じ名の人の、ほかの姿。無ければ null（名の無い文・顔の絵が無い人）。
-// 絵がまだ届いていない時は mada＝true（場所だけ空けておく。字の始まる所が、途中で動かないように）
+// 台本のせりふの4つめ（表情のしるし）から、だれの、どの顔か。「悲」＝表情、「無」＝顔を出さない（姿の見えない声）、
+// 「:kane」「悲:kane」＝同じ名の人の、ほかの姿。顔の絵が無い人は null
 function dare(who, shirushi) {
   const [iro, sugata] = (shirushi || "").split(":");
   const id = iro === "無" ? null : sugata || NA[who];
   return HITO[id] ? { id, iro, art: "kao_" + id } : null;
 }
+
+// この行に出す顔。無ければ null（名の無い文・顔の絵が無い人・絵がどうしても届かない時）。
+// 絵がまだ届いていない時は mada＝true（場所だけ空けておく。字の始まる所が、途中で動かないように）
 export function kaoOf(view) {
   const d = dare(view.who, view.iro);
   if (!d) return null;
   const { id, iro, art } = d;
   const mada = !ART[art];
-  if (mada && !coming(art)) want(art);
+  if (mada) want(art);
+  if (mada && todokanai(art)) return null;
   return { id, art, q: HITO[id], iro: KAO[iro] ? iro : "", mada };
 }
 
@@ -73,6 +77,7 @@ function kumu(k, parts) {
   const { q, id } = k;
   let o = e.get(id);
   if (!o) {
+    if (e.size > 11) e.delete(e.keys().next().value); // 絵をため過ぎない（また話したら、作り直す）
     const c = kami((q.w + 2) * BAI, (q.h + 2) * BAI);
     e.set(id, (o = { c, g: c.getContext("2d"), f: fuchi(k), key: "" }));
   }
@@ -90,8 +95,9 @@ function kumu(k, parts) {
   return o.c;
 }
 
-// x＝左のはし、mado＝窓の上のはし、soko＝下のはし（ここで切る）。view.age＝この行が出てからの時間（ミリ秒）
-export function drawKao(ctx, k, view, x, mado, soko, t) {
+// x＝左のはし、mado＝窓の上のはし、soko＝下のはし（ここで切る）。view.age＝この行が出てからの時間（ミリ秒）。
+// osame＝窓の中に収まる大きさで描く（一枚絵の上では、絵にかからないように）
+export function drawKao(ctx, k, view, x, mado, soko, t, osame = false) {
   if (k.mada) return;
   const { q, id } = k;
   const [me, ma, ku, ku2] = KAO[k.iro];
@@ -102,8 +108,8 @@ export function drawKao(ctx, k, view, x, mado, soko, t) {
   const hane = view.same && age < 120 ? 1 : 0; // 続けて話す時は、軽くうなずく
   const yure = k.iro === "叫" && age < 260 ? (Math.floor(age / 45) % 2 ? 1 : -1) : 0;
   const deru = view.same ? 0 : (1 - Math.min(1, age / 200)) ** 2 * -26; // 話し手が替わったら、左からすっと出る
-  const T = q.ten; // 1点を、画面の単位でいくつに描くか（もとの絵の細かさに合わせて、人ごとにちがう）
-  const X = x + (q.yoru + yure - 1) * T + deru;
+  const T = q.ten * (osame ? OSAME : 1); // 1点を、画面の単位でいくつに描くか（もとの絵の細かさに合わせて、人ごとにちがう）
+  const X = x + (osame ? (KAO_W * (1 - OSAME)) / 2 : 0) + (q.yoru + yure - 1) * T + deru;
   const Y = soko - (q.h - iki - hane + 1) * T;
   ctx.save();
   // 窓の左と下のふちで切る。窓より上は、左へも少しはみ出してよい（髪など）

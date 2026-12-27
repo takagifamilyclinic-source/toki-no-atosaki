@@ -343,6 +343,8 @@ export function want(name) {
 }
 // もうすぐ届くはずの絵か。届くまでは、仮の形を出さずに待つ
 export const coming = (name) => !LOADED[name] && (line.has(name) || going.has(name));
+// 何度か読みに行っても、届かなかった絵か
+export const todokanai = (name) => lost.has(name);
 
 // 画面が、まだ絵を待っているか（待っているあいだは、先読みの曲を頼まない）
 export const artBusy = () => hot.size > 0;

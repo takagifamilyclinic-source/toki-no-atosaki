@@ -152,7 +152,8 @@ export function sayMado(hl = HL) {
   return { x: (W - w) / 2, w, moji: Math.min(MOJI_W, w - 96 - KAO_W) }; // moji＝顔が有る時の、文字の幅
 }
 
-export function drawSay(ctx, view, t) {
+// movie＝一枚絵の上（顔を、窓の中に収まる大きさにする）
+export function drawSay(ctx, view, t, movie = false) {
   const { x, w, moji } = sayMado();
   const kao = kaoOf(view);
   const yose = kao ? KAO_W : 0; // 顔の分、名札と文字を右へ寄せる
@@ -190,7 +191,7 @@ export function drawSay(ctx, view, t) {
     ctx.beginPath();
     ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 8);
     ctx.fill();
-    drawKao(ctx, kao, view, x + 6, y, y + h - 7, t);
+    drawKao(ctx, kao, view, x + 6, y, y + h - 7, t, movie);
   }
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -236,9 +237,9 @@ export function drawSay(ctx, view, t) {
     const bob = Math.sin(t * 5) * 4;
     ctx.fillStyle = "#e8c56a";
     ctx.beginPath();
-    ctx.moveTo(x + w - 54, y + h - 36 + bob);
-    ctx.lineTo(x + w - 30, y + h - 36 + bob);
-    ctx.lineTo(x + w - 42, y + h - 20 + bob);
+    ctx.moveTo(x + w - 44, y + h - 36 + bob);
+    ctx.lineTo(x + w - 20, y + h - 36 + bob);
+    ctx.lineTo(x + w - 32, y + h - 20 + bob);
     ctx.fill();
   }
   ctx.restore();

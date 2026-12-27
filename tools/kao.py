@@ -215,6 +215,27 @@ def hadairo(c, y0, y1):
     return o
 
 
+def umeru(dai, masu):
+    """masu の所を、まわりの肌の色からなめらかにうめる（町の人用）。線・髪・鼻の影など、肌から遠い色は使わない"""
+    v = dai[..., :3].astype(float)
+    l = v @ np.array([0.3, 0.6, 0.1])
+    chikaku = masu.copy()  # うめる所から4点まで
+    for _ in range(4):
+        n = np.pad(chikaku, 1)
+        chikaku = n[1:-1, 1:-1] | n[:-2, 1:-1] | n[2:, 1:-1] | n[1:-1, :-2] | n[1:-1, 2:]
+    k = chikaku & ~masu & (dai[..., 3] > 0) & (l > 100) & (v[..., 0] > v[..., 1]) & (v[..., 1] > v[..., 2] - 6)
+    s0 = np.median(v[k & (l >= np.median(l[k]))], axis=0)  # 明るいほうの半分の、まん中の色＝この人の肌
+    hada = k & (np.abs(v - s0).sum(2) < 96)
+    o = np.pad(np.where(hada[..., None], v, s0), ((1, 1), (1, 1), (0, 0)))
+    w = np.pad((hada | masu).astype(float), 1)[..., None]
+    naka = w[:-2, 1:-1] + w[2:, 1:-1] + w[1:-1, :-2] + w[1:-1, 2:]
+    for _ in range(500):  # まわりの4点の平均に、少しずつ近づける
+        n = o[:-2, 1:-1] * w[:-2, 1:-1] + o[2:, 1:-1] * w[2:, 1:-1] + o[1:-1, :-2] * w[1:-1, :-2] + o[1:-1, 2:] * w[1:-1, 2:]
+        ok = masu & (naka[..., 0] > 0)
+        o[1:-1, 1:-1][ok] = (n / np.maximum(naka, 1))[ok]
+    dai[masu, :3] = np.clip(np.round(o[1:-1, 1:-1][masu]), 0, 255)
+
+
 def tsukuru(q):
     """1人ぶん。返すのは (土台, {部品の名: 絵})"""
     if callable(q):
@@ -240,12 +261,18 @@ def tsukuru(q):
                 if (r * 3 + g * 6 + b) / 10 > q.get("kiyome_l", 105):
                     dai[y, x, :3] = hada[x]
     soto = None
-    if "shiroi" in q:  # 顔の輪郭と、その外には、部品を描かない
+    if "shiroi" in q:  # 顔の輪郭と、その外には、部品を描かない。fuchi＝輪郭の線が太い人は、暗い点をもう何点ぶん守るか
         soto = c[..., 3] == 0
-        for i in range(2 if q.get("nibai") else 1):
+        kurai = (c[..., :3].astype(int) @ np.array([3, 6, 1])) < 400
+        for i in range((2 if q.get("nibai") else 1) + q.get("fuchi", 0)):
             n = np.pad(soto, 1)
-            soto = n[1:-1, 1:-1] | n[:-2, 1:-1] | n[2:, 1:-1] | n[1:-1, :-2] | n[1:-1, 2:]
+            n = n[1:-1, 1:-1] | n[:-2, 1:-1] | n[2:, 1:-1] | n[1:-1, :-2] | n[1:-1, 2:]
+            soto = n if i < (2 if q.get("nibai") else 1) else soto | (n & kurai)
         dai[soto] = c[soto]
+        masu = np.zeros_like(soto)
+        for k in q.get("kesu", []):
+            masu[max(0, k[1]) : k[3], max(0, k[0]) : k[2]] = True
+        umeru(dai, masu & ~soto)
     parts = {}
     for n, ps in q["bu"].items():
         a = np.zeros_like(c)
@@ -275,8 +302,8 @@ def nuri(a, x, y, c):
         a[y, x, 3] = 255
 
 
-def me(kind, box, uchi, atsu=2, hitomi=None, maru=False):
-    """目。box＝(左, 上, 右, 下)、uchi＝鼻がわ（"r" 右／"l" 左）、atsu＝まつげの太さ、hitomi＝見ひらいた時の瞳の(左, 右)、maru＝大きな目（見ひらいた時の瞳を丸くする）"""
+def me(kind, box, uchi, atsu=2, hitomi=None, maru=False, hoso=False):
+    """目。box＝(左, 上, 右, 下)、uchi＝鼻がわ（"r" 右／"l" 左）、atsu＝まつげの太さ、hitomi＝見ひらいた時の瞳の(左, 右)、maru＝大きな目（見ひらいた時の瞳を丸くする）、hoso＝町の人の細い目（見ひらいた時に、左右の白目がつながって、めがねに見えないようにする）"""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
 
@@ -308,7 +335,7 @@ def me(kind, box, uchi, atsu=2, hitomi=None, maru=False):
             for y in range(y0 + L, y1):
                 if y < y0 + L + atsu:
                     nuri(a, x, y, iro["K"])
-                elif np.abs(c[y, x, :3].astype(int) - np.array(hada[x])).sum() > 26:
+                elif np.abs(c[y, x, :3].astype(int) - dai[y, x, :3].astype(int)).sum() > 26:
                     nuri(a, x, y, c[y, x, :3])
             if kind == "fuseru" and 0.12 < u < 0.88:  # 上まぶたの、うすい線
                 nuri(a, x, y0 - round(yama * 0.7), iro["d"])
@@ -316,6 +343,10 @@ def me(kind, box, uchi, atsu=2, hitomi=None, maru=False):
     def hiraku(a, c, dai, hada, iro):
         cx, cy = (x0 + x1 - 1) / 2, (y0 + y1 - 1) / 2
         rx, ry = w / 2 + 0.2, h / 2 + 0.9
+        if hoso:  # はばを、目じりがわへ寄せてせばめる
+            n = max(3.4, min(rx - 0.7, 4.6))
+            cx += (rx - 0.2 - n) * (-0.4 if uchi == "r" else 0.4)
+            rx = n
         for y in range(y0 - 2, y1 + 2):
             for x in range(x0 - 1, x1 + 1):
                 r = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
@@ -335,6 +366,14 @@ def me(kind, box, uchi, atsu=2, hitomi=None, maru=False):
                     if r <= 1:
                         nuri(a, x, y, iro["K"] if r > 0.6 or y < cy + 0.8 else iro["h"])
             nuri(a, math.floor(cx - hx * 0.3), round(cy - hy * 0.3), iro["W"])
+            return
+        if hoso:  # 瞳は白目のまん中に、たて長に。光を1つ入れる
+            hx, hy = max(1.2, rx * 0.4), ry * 0.62
+            for y in range(y0 - 1, y1 + 2):
+                for x in range(x0, x1):
+                    if abs(x - cx) <= hx and abs(y - cy - 0.2) <= hy:
+                        nuri(a, x, y, iro["K"] if y < cy + 0.8 else iro["h"])
+            nuri(a, math.ceil(cx - hx), math.ceil(cy + 0.2 - hy) + 1, iro["W"])
             return
         ha, hb = hitomi or (round(cx - w * 0.19), round(cx + w * 0.19))
         for y in range(round(cy - h * 0.24), round(cy + h * 0.34) + 1):
