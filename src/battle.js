@@ -1115,6 +1115,7 @@ export function createBattle(
       exp: foes.reduce((n, f) => n + f.exp, 0),
       gold: foes.reduce((n, f) => n + f.gold, 0),
     },
+    acts: [], // いま手を出した相手の番号（絵の側が読んで消す）
     events: [], // 絵の側が読んで消す：{kind, side, index, amount, text}
   };
 }
@@ -1336,12 +1337,14 @@ function aimAt(b, f, targets) {
 function foeTurn(b, f) {
   f.gauge = 0;
   f.worn = 0;
+  f.te = "hit"; // 手の種類（画面の動き用）：hit／big 溜めた一撃／all みんなへ／cast 唱える／drum 太鼓／tame 溜め／nige 逃げる
   if (f.flee) {
     f.fleeT = (f.fleeT || 0) + 1;
     if (f.fleeT > f.flee) {
       // 逃げた。経験もお金も残さない
       f.hp = 0;
       f.fled = true;
+      f.te = "nige";
       b.reward.exp -= f.exp;
       b.reward.gold -= f.gold;
       b.events.push({ kind: "name", text: f.name + "は逃げた" });
@@ -1358,6 +1361,7 @@ function foeTurn(b, f) {
     if (f.shellT > f.shell.again) {
       f.shellOn = true;
       f.hurtMul = 1;
+      f.te = "cast";
       b.events.push({ kind: "name", text: f.shell.text });
       b.events.push({ kind: "shell", side: "foe", index: b.foes.indexOf(f), up: true });
       return;
@@ -1367,6 +1371,7 @@ function foeTurn(b, f) {
   const mates = b.foes.filter((x) => x !== f && x.hp > 0);
   // 鼓手：味方の敵がいるあいだは太鼓だけ叩く。攻めと速さを少しずつ上げる
   if (f.drum && mates.length) {
+    f.te = "drum";
     b.events.push({ kind: "name", text: "攻め太鼓" });
     for (const x of mates) {
       x.atkMul = Math.max(
@@ -1389,6 +1394,7 @@ function foeTurn(b, f) {
     if (worst) {
       const amount = Math.min(worst.maxHp - worst.hp, f.heals);
       worst.hp += amount;
+      f.te = "cast";
       b.events.push({ kind: "name", text: "呼び灯" });
       b.events.push({
         kind: "heal",
@@ -1406,6 +1412,7 @@ function foeTurn(b, f) {
   // 溜めた次の手：特大の一撃。目くらましで外れ、かばうで半分
   if (f.charging) {
     f.charging = false;
+    f.te = "big";
     if (wall) wall.guard -= 1;
     if (f.miss) {
       f.miss = false;
@@ -1420,22 +1427,26 @@ function foeTurn(b, f) {
   f.step = (f.step || 0) + 1;
   const step = f.pattern ? f.pattern[(f.step - 1) % f.pattern.length] : "hit";
   if (step === "all" && !f.miss) {
+    f.te = "all";
     b.events.push({ kind: "name", text: f.all || "なぎ払い" });
     for (const t of targets) strikeHero(b, f, t, f.allMul || 0.75, t.guard > 0, true);
     return;
   }
   if (step === "charge") {
+    f.te = "tame";
     f.charging = true;
     b.events.push({ kind: "name", text: f.chargeText || CHARGE_TEXT });
     return;
   }
   if (step === "ebb") {
+    f.te = "cast";
     // ナガレズ：こちらのゲージを引き戻す
     b.events.push({ kind: "name", text: "引き戻し" });
     for (const t of targets) t.gauge = Math.max(0, t.gauge - 40);
     return;
   }
   if (step === "pin") {
+    f.te = "cast";
     // カゲヌイ：1人を縫いとめる。しばらく動けない
     b.events.push({ kind: "name", text: "影縫い" });
     h.pinT = PIN_MS;
@@ -1443,6 +1454,7 @@ function foeTurn(b, f) {
     return;
   }
   if (step === "mist") {
+    f.te = "cast";
     b.events.push({ kind: "name", text: "よどみ" });
     for (const t of targets) t.slowT = MIST_MS;
     return;
@@ -1461,6 +1473,11 @@ function foeTurn(b, f) {
   }
   strikeHero(b, f, h, 1, !!wall);
 }
+
+// 相手のゲージの進み（1ミリ秒あたり）。みんなが背を向けたら、待たせずに進める。まだの人がいれば、少しゆっくり
+const hayasa = (b, f) => ((f.spd * f.spdMul * (f.glow ? (alive(b.heroes).every((h) => h.back) ? 5 : 0.8) : f.slowT > 0 ? 0.5 : 1)) * 100) / FILL_MS;
+// あと何ミリ秒で手を出すか（画面で、打つ前に構えさせる）。動けない相手は、ずっと先
+export const nokori = (b, f) => (f.hp <= 0 || f.stopT > 0 || f.openT > 0 ? 1e9 : (100 - f.gauge) / hayasa(b, f));
 
 export function tick(b, dtMs) {
   if (b.result) return;
@@ -1490,16 +1507,14 @@ export function tick(b, dtMs) {
         f.stopT = Math.max(0, f.stopT - dtMs);
         continue;
       }
-      // みんなが背を向けたら、待たせずに進める。まだの人がいれば、少しゆっくり
-      const calm = f.glow ? (alive(b.heroes).every((h) => h.back) ? 5 : 0.8) : f.slowT > 0 ? 0.5 : 1;
+      const rate = hayasa(b, f);
       if (f.slowT > 0) f.slowT = Math.max(0, f.slowT - dtMs);
-      f.gauge = Math.min(
-        100,
-        f.gauge + (f.spd * f.spdMul * calm * dtMs * 100) / FILL_MS,
-      );
+      f.gauge = Math.min(100, f.gauge + rate * dtMs);
       if (f.gauge >= 100) {
-        b.lastFoe = b.foes.indexOf(f); // 画面の演出用：いま動いた相手
+        const j = b.foes.indexOf(f), n0 = b.events.length;
+        b.acts.push(j); // 画面の動き用：いま動いた相手
         foeTurn(b, f);
+        for (const e of b.events.slice(n0)) e.by = j;
         judge(b);
         if (b.result) return;
       }

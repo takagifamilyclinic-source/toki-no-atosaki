@@ -188,7 +188,7 @@ async function one(job) {
         await pg.waitForTimeout(q.none ? 60 : 110);
       }
       for (const n of await pg.evaluate(() => window.__heard || [])) got[n] = (got[n] || 0) + 1;
-      console.log(job.name, "鳴った音", Object.entries(got).map(([n, v]) => n + v).join(" "));
+      console.log(job.name, "鳴った音", Object.entries(got).map(([n, v]) => n + "×" + v).join(" "));
     } else if (k === "snd") console.log(job.name, a || "", await pg.evaluate(() => {
       const t = window.__toki, st = t.sound();
       if (!st.ctx) return "音はまだ始まっていない";

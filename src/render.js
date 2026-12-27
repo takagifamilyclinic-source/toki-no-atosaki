@@ -6,7 +6,8 @@ import { drawChika } from "./miseba.js";
 import { drawKane, drawHamabe, hamaPeople, hamaOnly, tsunaPerson, tsunaTe, drawKoOnna, drawKoKane } from "./kane.js";
 import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
 import { drawButai, drawKiri, drawTomoshi, butaiPeople, ageta } from "./butai.js";
-import { drawArt, drawBg, setShade, ART, coming, bgComing, want } from "./art.js";
+import { drawArt, drawBg, setShade, shadeNow, KAGE_IRO, ART, coming, bgComing, want } from "./art.js";
+import { soroeru, okuNo, arukiKata, migiE } from "./noteki.js";
 import { ugokiAt } from "./ugoki.js";
 import { shiftAt, setU } from "./relief.js";
 import { OX, HL, SUNA, nuru, kumo } from "./haba.js";
@@ -302,14 +303,15 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  for (const r of roamers) {
+  const teki = soroeru(ctx, roamers.map((r, i) => ({ key: "umi" + i, art: "foe_" + r.foe, h: (FIELD_H[r.foe] || 100) * 0.42, q: arukiKata(1.4 * Math.hypot(r.x - s.x, r.y - s.y)) })), t);
+  for (const [i, r] of roamers.entries()) {
     const h = (FIELD_H[r.foe] || 100) * 0.42;
     ctx.strokeStyle = "rgba(255,255,255,0.5)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(r.x, r.y, 20 + Math.sin(t * 3) * 3, 7, 0, 0, Math.PI * 2);
     ctx.stroke();
-    if (!drawArt(ctx, "foe_" + r.foe, r.x, r.y + 4, h, r.dir > 0) && !coming("foe_" + r.foe)) blob(ctx, r.x, r.y, h, t);
+    if (!okuNo(ctx, teki, "umi" + i, r.x, r.y + 4, r.dir > 0) && !drawArt(ctx, "foe_" + r.foe, r.x, r.y + 4, h, r.dir > 0 !== migiE(r.foe)) && !coming("foe_" + r.foe)) blob(ctx, r.x, r.y, h, t);
     if (Math.hypot(r.x - s.x, r.y - s.y) < 150) roamTag(ctx, r, r.x, r.y - h - 4);
   }
   for (const a of actors) {
@@ -645,7 +647,7 @@ function longShade(ctx, q, x, y, cam, fn, koku = 1) {
   ctx.transform(1, 0, -k * 0.6, -0.6, 0, 0);
   ctx.translate(-x, -y - 1);
   ctx.globalAlpha *= Math.min(0.9, q.koi * koku);
-  setShade("26,12,34");
+  setShade(KAGE_IRO);
   fn();
   ctx.restore();
 }
@@ -843,7 +845,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       }
   for (const o of here) if (!ugo || !ugo.has(o.id)) drawables.push({ y: o.kind === "person" ? 560 + (o.y || foot0) - foot0 : painted && isFune(o) ? (inFront(scene) ? 900 : isWakare(scene) ? 300 : 556) : 556, o }); // 物（船など）は、人の後ろに
   for (const a of actors) if (!ugo || !ugo.has("@" + a.id)) drawables.push({ y: a.y, a });
-  for (const r of roamers) drawables.push({ y: r.y, r });
+  for (const [i, r] of roamers.entries()) drawables.push({ y: r.y, r, i });
   if (painted && hamaOnly(scene)) for (const q of hamaPeople(ctx, cam, s.flags, t, playerX, bare)) drawables.push({ y: q.y, q });
   const tsuna = painted && !bare && tsunaPerson(ctx, cam, scene, s.flags, t, playerX, talk);
   if (tsuna) drawables.push({ y: tsuna.y, q: tsuna });
@@ -876,6 +878,19 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     footShade(ctx, x, y, h);
     return fn();
   };
+  const uH = (p, o, art) => (p.h || NPC_H[o.id] || NPC_H[(art || "").slice(4)] || 132) * big1 * okuK(scene, p.y);
+  // 敵の体は、先にまとめて作っておく（noteki.js）
+  const iru = [];
+  for (const d of drawables) {
+    const x = d.r ? d.r.x : d.p ? d.p.x : d.o ? d.o.x : null;
+    if (x === null || x - cam < -OX - 260 || x - cam > W + OX + 260) continue;
+    const art = d.r ? "foe_" + d.r.foe : d.p ? d.p.art || kawari(d.o, s.flags, NPC_ART[d.o.id], t) : d.o.kind === "person" ? kawari(d.o, s.flags, NPC_ART[d.o.id], t) : "";
+    if (!art || !art.startsWith("foe_")) continue;
+    light(x);
+    d.key = d.r ? "no" + d.i : (d.p ? "p" : "o") + d.o.id;
+    iru.push({ key: d.key, art, h: d.r ? FIELD_H[d.r.foe] || 100 : d.p ? uH(d.p, d.o, art) : (d.o.h || NPC_H[d.o.id] || 132) * big1, q: d.r ? arukiKata(Math.abs(d.r.x - playerX)) : { aruku: d.p && d.p.moving ? 1 : 0 }, sh: shadeNow(), naga: !!naga });
+  }
+  const teki = iru.length ? soroeru(ctx, iru, t) : null;
   for (const d of drawables) {
     if (d.q) {
       light(d.q.x);
@@ -900,7 +915,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const h = FIELD_H[r.foe] || 100;
       const hop = Math.abs(Math.sin(t * 7 + r.home)) * 4;
       light(r.x);
-      if (!draw(x, r.y + 4, h, () => drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0, breath(t, r.home, 0.03))) && !coming("foe_" + r.foe)) blob(ctx, x, r.y, h, t);
+      if (!draw(x, r.y + 4, h, () => okuNo(ctx, teki, d.key, x, r.y + 6, r.dir > 0) || drawArt(ctx, "foe_" + r.foe, x, r.y + 6 - hop, h, r.dir > 0 !== migiE(r.foe), breath(t, r.home, 0.03))) && !coming("foe_" + r.foe)) blob(ctx, x, r.y, h, t);
       if (Math.abs(r.x - playerX) < 420) roamTag(ctx, r, x, r.y - h - 8);
       continue;
     }
@@ -908,10 +923,10 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     if (d.p) {
       const p = d.p;
       const art = p.art || kawari(o, s.flags, NPC_ART[o.id], t);
-      const h = (p.h || NPC_H[o.id] || NPC_H[(art || "").slice(4)] || 132) * big1 * okuK(scene, p.y);
+      const h = uH(p, o, art);
       light(p.x);
       const sora = p.up > 0 || (o.koshi && Math.hypot(p.x - o.x, p.y - o.y) < 3); // 跳んでいる人・腰かけている人の下に、影は出さない
-      drawUgoku(ctx, p, o, art, p.x - cam, h, t, p.face ? p.face > 0 : playerX > p.x, (x, y, hh, fn) => (sora ? fn() : p.wade > 3 ? inWater(ctx, x, y, hh, p.wade, t, fn) : draw(x, y, hh, fn, p.kage)), naga && kage);
+      drawUgoku(ctx, p, o, art, p.x - cam, h, t, p.face ? p.face > 0 : playerX > p.x, (x, y, hh, fn) => (sora ? fn() : p.wade > 3 ? inWater(ctx, x, y, hh, p.wade, t, fn) : draw(x, y, hh, fn, p.kage)), naga && kage, d.key && ((X, Y, flip) => okuNo(ctx, teki, d.key, X, Y, flip)));
       continue;
     }
     // 絵の中に描いてある物（壁の道具など）の印は、奥行きで動いた絵に合わせる
@@ -932,7 +947,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       // 仲間になる人は、町に立っているときも同じコマで動く
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null;
       if (painted && tsunaTe(scene, o, playerX, t) && draw(x, foot - 2, big, () => drawKoOnna(ctx, x, foot, big, t))) ;
-      else if (!art || !(o.koshi ? (a, b, c, fn) => fn() : draw)(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || (want(art), !coming(art))) person(ctx, x, foot - 8, o.color, t, false);
+      else if (!art || !(o.koshi ? (a, b, c, fn) => fn() : draw)(x, foot - 2, Math.min(big, 200 * big1), () => (pal && drawCel(ctx, "pc_" + pal, idleCel(pal, t), x, foot, big, flip)) || okuNo(ctx, teki, d.key, x, foot, flip) || drawArt(ctx, art, x, foot, big, flip, breath(t, o.x)))) if (!art || (want(art), !coming(art))) person(ctx, x, foot - 8, o.color, t, false);
     }
     else if (foggy && painted && isFune(o) && placeOf(scene)) ; // もう描いた
     else if (painted && isFune(o) && placeOf(scene)) drawFune(ctx, scene, o, cam, t, lamp, alt && alt.tint); // 水ぎわや地面に合わせて置く（fune.js）
@@ -1004,7 +1019,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   liftDark(ctx, t);
 }
 // 歩いて来る・去る人。right＝右を向く。絵は1枚なので、足を運ぶ拍で上下し、わずかに左右へ傾く
-function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage) {
+function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage, tai) {
   if (!art) return;
   if (!ART[art]) return void want(art); // 届くまでは出さない
   if (art === "mu_saku") return void drawArt(ctx, art, x + shiftAt(p.x, p.y + 94), p.y, h); // 背景の柵と同じ所に重ねて、うしろの人を隠す
@@ -1035,7 +1050,8 @@ function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage) {
     ctx.save();
     ctx.translate(x, foot);
     ctx.rotate(p.moving ? Math.sin(step) * 0.028 : (p.utsu || 0) * (right ? 0.13 : -0.13));
-    const ok = drawArt(ctx, art, 0, -up, h, flip, p.tate < 1 ? p.tate - 1 : p.moving ? 0 : breath(t, p.x));
+    if (tai && p.tate < 1) ctx.scale(1, Math.max(0.01, p.tate));
+    const ok = (tai && tai(0, 0, flip)) || drawArt(ctx, art, 0, -up, h, flip, tai ? 0 : p.tate < 1 ? p.tate - 1 : p.moving ? 0 : breath(t, p.x));
     ctx.restore();
     return ok;
   });

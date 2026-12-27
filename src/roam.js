@@ -12,7 +12,7 @@ export const FIELD_H = {
   kagerou: 66,
   koriba: 92,
   shimohami: 100,
-  shiohami: 100,
+  shiohami: 82,
   nekui: 100,
   yugehami: 100,
   hieiwa: 96,

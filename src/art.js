@@ -453,6 +453,9 @@ let shade = null;
 export function setShade(base, near = 0) {
   shade = base ? { base, near } : null;
 }
+export const KAGE_IRO = "26,12,34"; // 長い影の色
+// いまの光の色（karada.js・noteki.js が使う）。無ければ null
+export const shadeNow = () => shade && { rgb: shade.base.split(",").map((v) => v / 255), near: shade.near, kage: shade.base === KAGE_IRO };
 const SHADED = new Map();
 function shaded(name, im, base) {
   const key = name + "|" + base;

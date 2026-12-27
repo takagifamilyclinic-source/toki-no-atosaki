@@ -1,4 +1,7 @@
 // 戦闘の絵と操作。計算は battle.js。場面の絵の上に重ねて描く。
+import { HONE } from "./data/hone.js";
+import { newTeki, susumuTeki, utareTeki, tsuyosa, teOf, hazu, eOf, takasa, sorou, okuTeki, sugata, kietaka } from "./teki.js";
+import { MINNA, miOf, drawTekiFx } from "./tekifx.js";
 import { sfx, duck } from "./sound.js";
 import { HIT_SE, KIND_SE, LEAD } from "./data/tunes.js";
 // 画面の下に窓を置く：左が命令、右が仲間の体力・わざの力・ゲージ。
@@ -17,13 +20,14 @@ import {
   formOf,
   reach,
   teamFor,
+  nokori,
 } from "./battle.js";
 import { BATTLES } from "./battle.js";
 import { MONEY, TECHS } from "./data/rpg.js";
 import { person, CHARA, inWater } from "./render.js";
 import { SCENES } from "./data/scenes.js";
 import { drawArt, drawWhite, coming } from "./art.js";
-import { drawCel, blowCel, breath } from "./motion.js";
+import { drawCel, blowCel } from "./motion.js";
 import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.js";
 import { W, H } from "./data/world.js";
 import { OX, HL, nuru } from "./haba.js";
@@ -84,7 +88,6 @@ const ISA_SE = { glow: ["akari", { rate: 0.8 }], open: ["nawa"], close: ["door",
 // 子どもは小さく描く
 const HERO_H = { tsugumi: 138 };
 // 絵の高さ（画面の単位）
-const ART_H = { isari: 520, harihami: 134, harinushi: 372, sunahami: 100, kagehami: 130, fujihami: 130, yuhami: 160, yobihami: 130, tsubohami: 150, shinhami: 250, kagenui: 290, nagarezu: 150, hainushi: 300, kuzurenushi: 310, izuminushi: 310, uronushi: 320, tsuribikui: 320, itohami: 170, ushiobi: 120, koriba: 140, shimohami: 150, kagerou: 100, shiohami: 150, tsubute: 84, nekui: 150, yugehami: 150, hieiwa: 150, funakui: 280, dorohami: 130, sokobi: 110, kuregui: 260, kagiban: 250, yodomi: 150, koborebi: 78, scout: 150, yumimochi: 150, tatemochi: 156, kosyu: 150, kogashira: 215, isogani: 125, arashidori: 150, togeuo: 120 };
 const PLAIN = { touma: "slash", homura: "slash", tsugumi: "smash", migiwa: "slash", nagi: "slash", sayo: "arrow", hayase: "smash", ganji: "smash" };
 
 function win(ctx, r) {
@@ -119,6 +122,7 @@ export function createSession(s, battleId, canLeave = false) {
   let fx = []; // 演出
   let flash = {}; // 打たれた直後の白い点滅 { "foe0": ms }
   let shake = 0;
+  let uke = {}; // 打たれた人の、のけぞり { 番号: { t, k } }
   form = formOf(battleId);
   let banner = null; // わざの名前
   const rec = (BATTLES[battleId] && BATTLES[battleId].rec) || 0;
@@ -131,7 +135,7 @@ export function createSession(s, battleId, canLeave = false) {
   // 打つ前の間（踏みこみ・合体技の割りこみ）。at で数字と当たりの演出を出す
   let stage = null;
   let held = null; // 技が当たるまで画面に出しておく、打つ前の様子
-  let lunge = null; // 打ってきた相手の、短い踏みこみ { j, t }
+  let teki = newTeki(b.foes); // 敵の体（骨で動く）
   let swung = false; // 打つ音を、踏みこみに合わせて先に鳴らした
   let told = false; // わざの名の音も、もう鳴らした
   let turnOf = null; // いま番が来ている人（番が来た音を1度だけ鳴らす）
@@ -243,7 +247,7 @@ export function createSession(s, battleId, canLeave = false) {
   }
 
   function drain() {
-    if (!b.events.length) return;
+    if (!b.events.length) return void (b.acts.length = 0);
     const named = b.events.find((e) => e.kind === "name");
     const kind = named ? FX[named.text] : null;
     const from = actor
@@ -272,11 +276,8 @@ export function createSession(s, battleId, canLeave = false) {
           (kind === "buff" || h.id === actor) &&
           spawn(kind, heroPos(i).x, heroPos(i).y, { dur: 700 }),
       );
-    // 相手が打ってきたとき：その相手が、こちらへ短く踏みこむ
-    if (!actor && b.lastFoe >= 0 && b.events.some((e) => e.side === "hero" && (e.kind === "hit" || e.kind === "miss")))
-      lunge = { j: b.lastFoe, t: 0 };
     if (isa && !actor && b.events.some((e) => e.side === "hero" && (e.kind === "hit" || e.kind === "miss"))) isa.bite = 1;
-    b.lastFoe = -1;
+    b.acts.length = 0;
     for (const e of b.events) {
       if (e.kind === "name") {
         banner = { text: e.text, t: 1100 };
@@ -313,7 +314,17 @@ export function createSession(s, battleId, canLeave = false) {
       if (e.kind === "heal") spawn("heal", p.x, p.y, { dur: 700 });
       else if (e.kind === "hit") {
         flash[e.side + e.index] = 220;
-        if (e.side === "hero") spawn("claw", p.x, p.y - 60);
+        if (e.side === "hero") uke[e.index] = { t: 0, k: Math.min(1.5, 0.7 + (3 * e.amount) / b.heroes[e.index].maxHp) };
+        const by = !isa && !actor && b.foes[e.by]; // 打ってきた相手（体の作りに合わせた跡を出す）
+        if (e.side === "foe") utareTeki(teki, e.index, tsuyosa(b.foes[e.index], e.amount));
+        if (by && by.te === "all") {
+          spawn("spark", p.x, p.y - 60);
+          shake = 260;
+        } else if (by) {
+          const big = by.te === "big";
+          spawn(miOf(HONE[eOf(by)])[0], p.x, p.y - 62, { big, iro: (HONE[eOf(by)] || {}).miIro, dur: big ? 640 : 480 });
+          if (big) shake = 300;
+        } else if (e.side === "hero") spawn("claw", p.x, p.y - 60);
         else if (kind === "boom" || kind === "fire" || kind === "bolt") {
           spawn(kind, p.x, p.y - 50, kind === "bolt" ? { dur: 420 } : undefined);
         }
@@ -379,8 +390,7 @@ export function createSession(s, battleId, canLeave = false) {
 
   // 相手の体のすぐ前まで、どれだけ離れて立つか
   function reachOf(j) {
-    const f = b.foes[j];
-    return (ART_H[f.art || f.key] || (f.big ? 230 : 150)) * 0.38 + 60;
+    return takasa(b.foes[j]) * 0.38 + 60;
   }
 
   // 近くで打つ人は、相手の前まで踏みこむ。合体技は、打つ前に割りこみの絵を出す
@@ -436,6 +446,54 @@ export function createSession(s, battleId, canLeave = false) {
     return true;
   }
 
+  // 相手の手：体が動きはじめてから、当たる時に数字を出す。mae＝手を出す前の様子
+  function foeStage(mae) {
+    const acts = b.acts.filter((j) => b.foes[j].te !== "tame" && b.foes[j].te !== "nige");
+    if (!acts.length || isa) return false;
+    const { at, dur } = hazu(acts.map((j) => b.foes[j]));
+    stage = { type: "foe", acts, te: Object.fromEntries(acts.map((j) => [j, teOf(b.foes[j])])), t: 0, at, dur };
+    held = mae;
+    lock = dur;
+    const named = b.events.find((e) => e.kind === "name");
+    if (named) {
+      banner = { text: named.text, t: 1100 };
+      sfx("tech", { rate: 0.62 });
+      told = true;
+    }
+    const oto = (name, rate, vol) => sfx(name, { delay: Math.max(0, at / 1000 - (LEAD[name] || 0)), rate, vol });
+    for (const j of acts) {
+      const f = b.foes[j], p = foePos(j), high = takasa(f), te = teOf(f);
+      const kuchi = { x0: p.x - high * 0.3, y0: p.y - high * 0.46 };
+      const mato = b.events.filter((e) => e.by === j && e.side === "hero");
+      if (te === "all") {
+        const m = MINNA[f.all] || MINNA["なぎ払い"];
+        spawn(m[0], 0, 0, { iro: m[1], kata: m[4], at, dur: at + 440, ...kuchi, ashi: p.y + 4, mato: mato.map((e) => heroPos(e.index)) });
+        oto(m[2], m[3], 0.8);
+      } else if (te === "ya") {
+        const r = HONE[eOf(f)], ya = r.mi === "ya";
+        for (const e of mato) spawn(ya ? "t_tobu" : "t_tama", heroPos(e.index).x, heroPos(e.index).y - 62, { ...kuchi, t: -40, dur: at - 40, iro: r.miIro, moe: r.mi === "hi" });
+        if (mato.some((e) => e.kind === "hit") || ya) oto(miOf(r)[1], miOf(r)[2], miOf(r)[3]);
+      } else if (te === "hit" || te === "big") {
+        const m = miOf(HONE[eOf(f)]);
+        if (mato.some((e) => e.kind === "hit")) oto(m[1], m[2] * (te === "big" ? 0.82 : 1), m[3] * (te === "big" ? 1.5 : 1));
+      } else if (te === "drum") {
+        spawn("t_taiko", p.x - 28, p.y - high * 0.36, { dur: 950 });
+        for (const d of [0.06, 0.3, 0.54]) sfx("smash", { delay: d, rate: 0.62, vol: 0.5 });
+      } else if (named && named.text === "よどみ") spawn("t_moya", 0, 0, { dur: 1200 });
+      else if (named && named.text === "引き戻し") {
+        spawn("t_hiku", 0, 0, { dur: 900 });
+        oto("wave", 1.3, 0.5);
+      } else if (named && named.text === "影縫い") {
+        const i = b.heroes.findIndex((h, n) => h.pinT > 0 && !(mae.heroes[n].pinT > 0));
+        if (i >= 0) spawn("t_nuu", heroPos(i).x, heroPos(i).y - 62, { t: -60, dur: 900 });
+      } else {
+        const e = b.events.find((x) => x.by === j && x.kind === "heal");
+        if (e) spawn("t_watasu", foePos(e.index).x, foePos(e.index).y - takasa(b.foes[e.index]) * 0.5, { ...kuchi, dur: 620 });
+      }
+    }
+    return true;
+  }
+
   // 踏みこんでいる人の、いまのずれ
   function dashOff(i) {
     if (!stage) return null;
@@ -457,6 +515,17 @@ export function createSession(s, battleId, canLeave = false) {
 
   // いま出すコマ：打っている人は攻撃、ほかは息をして待つ
   function drawHero(ctx, h, i, x, y, t) {
+    const u = uke[i];
+    if (!u || h.hp <= 0) return hitori(ctx, h, i, x, y, t);
+    // 打たれた：うしろへのけぞって、もどる
+    const v = u.t / 380, k = u.k * (v < 0.16 ? v / 0.16 : (1 - (v - 0.16) / 0.84) ** 2);
+    ctx.save();
+    ctx.translate(x - 15 * k, y);
+    ctx.rotate(-0.115 * k);
+    hitori(ctx, h, i, 0, 0, t);
+    ctx.restore();
+  }
+  function hitori(ctx, h, i, x, y, t) {
     const back = !!h.back && h.hp > 0; // 灯に背を向けている
     const high = HERO_H[h.id] || 172;
     let c = -1;
@@ -511,6 +580,7 @@ export function createSession(s, battleId, canLeave = false) {
 
   ses.update = (dtMs) => {
     if (isa) stepIsari(isa, dtMs, b);
+    else susumuTeki(teki, held ? held.foes : b.foes, stage && stage.type === "foe" ? stage : null, (j) => nokori(b, b.foes[j]), dtMs);
     for (const p of pops) p.t += dtMs;
     pops = pops.filter((p) => p.t < 900);
     for (const f of fx) f.t += dtMs;
@@ -518,7 +588,7 @@ export function createSession(s, battleId, canLeave = false) {
     for (const k of Object.keys(flash))
       if ((flash[k] -= dtMs) <= 0) delete flash[k];
     if (shake > 0) shake -= dtMs;
-    if (lunge && (lunge.t += dtMs) >= 340) lunge = null;
+    for (const i of Object.keys(uke)) if ((uke[i].t += dtMs) >= 380) delete uke[i];
     if (banner && (banner.t -= dtMs) <= 0) banner = null;
     if (stage) {
       const was = stage.t;
@@ -532,7 +602,10 @@ export function createSession(s, battleId, canLeave = false) {
           const x = own ? heroPos(i).x : st.cx;
           const y = own ? heroPos(i).y - 70 : st.cy;
           spawn("motif", x, y, { id: r.id, dur: 760, gy: y + (own ? 74 : 66), from: heroPos(i) });
-          for (const j of st.foes) flash["foe" + j] = 130;
+          for (const j of st.foes) {
+            flash["foe" + j] = 130;
+            utareTeki(teki, j, 0.6);
+          }
           if (!own) shake = 150;
         }
       // 音は、当たる瞬間に山が来るように、少し早く鳴らす
@@ -549,7 +622,8 @@ export function createSession(s, battleId, canLeave = false) {
     if (b.result) {
       if (!endT && b.result === "lose") sfx("lose");
       endT += dtMs;
-      if (b.result === "win" && !report && endT > 700)
+      // 知らせは、最後の相手が消えてから
+      if (b.result === "win" && !report && endT > 700 && (isa || endT > 2000 || teki.every((k) => k.owari < 0 || kietaka(k))))
         report = { exp: b.reward.exp, gold: b.reward.gold, rows: settle(b, s) };
       return;
     }
@@ -557,7 +631,9 @@ export function createSession(s, battleId, canLeave = false) {
       lock -= dtMs;
       return;
     }
+    const mae = !isa && b.foes.some((f) => f.hp > 0 && nokori(b, f) <= dtMs + 1) ? lookNow() : null;
     tick(b, dtMs);
+    if (mae && b.acts.length && foeStage(mae)) return;
     drain();
     // 番が来た人がいたら、小さく知らせる
     if (b.active !== turnOf) {
@@ -588,7 +664,8 @@ export function createSession(s, battleId, canLeave = false) {
         fx = [];
         stage = null;
         held = null;
-        lunge = null;
+        teki = newTeki(b.foes);
+        uke = {};
         banner = null;
         pick = null;
         page = "root";
@@ -664,6 +741,7 @@ export function createSession(s, battleId, canLeave = false) {
   }
 
   function drawFx(ctx, f) {
+    if (drawTekiFx(ctx, f)) return;
     const k = f.t / f.dur; // 0→1
     const fade = 1 - k;
     ctx.save();
@@ -1136,13 +1214,37 @@ export function createSession(s, battleId, canLeave = false) {
     }
   }
 
+  // 足もとの影。跳んでいる間は、小さくうすくなる
+  function foeKage(ctx, x, y, high, up, alpha) {
+    const q = Math.max(0.45, 1 - Math.max(0, up) / (high * 0.9));
+    ctx.fillStyle = `rgba(10,12,28,${0.3 * alpha * q})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, high * 0.36 * q, high * 0.075 * q, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 倒れた相手：粒になって消える。人は、走って逃げるか、ひざをつく
+  function drawOwari(ctx, f, j) {
+    const k = teki[j];
+    if (!k.b || kietaka(k)) return;
+    const p = foePos(j), g = sugata(k), x = p.x + k.b.g.zen.dx + g.dx, dy = k.b.g.zen.dy;
+    if (!f.fly) foeKage(ctx, x, p.y + 4, takasa(f), -dy, g.alpha * (1 - g.kie));
+    if (okuTeki(ctx, k, x, p.y + 6 + dy)) return;
+    // 骨で動かせない端末では、うすくなって消える
+    ctx.save();
+    ctx.globalAlpha *= g.alpha * (1 - g.kie);
+    drawArt(ctx, "foe_" + eOf(f), x, p.y + 6 + dy, takasa(f), !!(HONE[eOf(f)] || {}).migi !== g.flip);
+    ctx.restore();
+  }
+
   function drawFoe(ctx, f, j, t) {
     if (isa) return drawBoss(ctx, f, j);
     const p = foePos(j);
+    const k = teki[j];
     const hitNow = flash["foe" + j] > 0;
-    const artH = ART_H[f.art || f.key] || (f.big ? 230 : 150);
-    const step = lunge && lunge.j === j ? -Math.sin((lunge.t / 340) * Math.PI) * (artH > 220 ? 46 : 84) : 0;
-    const dx = (hitNow ? Math.sin(t * 90) * 6 : 0) + step;
+    const artH = takasa(f);
+    const z = k.b ? k.b.g.zen : { dx: 0, dy: 0 };
+    const dx = (hitNow ? Math.sin(t * 90) * 3 : 0) + z.dx;
+    const dy = z.dy;
     // 止まっている・遅れている敵には、頭の上に印を出す
     if (f.hp > 0 && (f.stopT > 0 || f.slowT > 0)) {
       ctx.fillStyle = f.stopT > 0 ? "rgba(120,150,220,0.92)" : "rgba(90,110,140,0.9)";
@@ -1154,15 +1256,11 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.textAlign = "center";
       ctx.fillText(f.stopT > 0 ? "止め" : "遅れ", p.x, p.y - artH - 19);
     }
-    if (!f.fly) {
-      ctx.fillStyle = "rgba(10,12,28,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x + dx, p.y + 4, artH * 0.36, artH * 0.075, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // 背負った硝子の波：割れているあいだは、折れた姿の絵
-    const art = "foe_" + (f.art || f.key) + (f.shell && !f.shellOn ? "_w" : "");
-    if (!drawArt(ctx, art, p.x + dx, p.y + 6, artH, false, f.stopT > 0 ? 0 : breath(t, j, 0.035))) {
+    if (!f.fly) foeKage(ctx, p.x + dx, p.y + 4, artH, -dy, 1);
+    const art = "foe_" + eOf(f);
+    const ugoku = okuTeki(ctx, k, p.x + dx, p.y + 6 + dy); // 骨で動く体。使えない端末では、1枚の絵のまま
+    const ura = !!(HONE[eOf(f)] || {}).migi; // 右向きに描いてある絵
+    if (!ugoku && !drawArt(ctx, art, p.x + dx, p.y + 6 + dy, artH, ura, z.sy ? z.sy - 1 : 0)) {
       if (coming(art)) return;
       if (f.kind === "human")
         person(ctx, p.x + dx, p.y, f.color, t, false, f.big ? 1.35 : 1.05);
@@ -1204,13 +1302,29 @@ export function createSession(s, battleId, canLeave = false) {
       }
     }
     // 当たったとき：その姿のまま白く光る（絵の無い敵だけ、丸で光らせる）
-    if (hitNow && !drawWhite(ctx, art, p.x + dx, p.y + 6, artH, Math.min(0.8, flash["foe" + j] / 160))) {
+    if (hitNow && !ugoku && !drawWhite(ctx, art, p.x + dx, p.y + 6 + dy, artH, Math.min(0.8, flash["foe" + j] / 160))) {
       ctx.fillStyle = "rgba(255,255,255,0.35)";
       ctx.beginPath();
       ctx.arc(p.x, p.y - 50, 60, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (f.shellOn) drawShell(ctx, p.x + dx, p.y + 6, artH, t);
+    if (f.shellOn) drawShell(ctx, p.x + dx, p.y + 6 + dy, artH, t);
+  }
+  // 相手の状態（溜め・盾・太鼓で上がった分・弱らせ）
+  function shirushi(f) {
+    const marks = [];
+    if (!f || f.hp <= 0) return marks;
+    if (f.shellOn) marks.push(["殻", "#c4ecff"]);
+    if (f.charging) marks.push(["溜め！", "#ff6b5a"]);
+    if (f.cover) marks.push(["かばう", "#d8c08a"]);
+    if (f.atkMul > 1.01) marks.push(["攻↑", "#ffb04a"]);
+    if (f.spdMul > 1.01) marks.push(["速↑", "#ffb04a"]);
+    if (f.atkMul < 0.99) marks.push(["攻↓", "#8fd0ff"]);
+    return marks;
+  }
+  // 相手の名・体力・様子の印。前に立つ相手の体に隠れないように、体をぜんぶ描いたあとに出す
+  function drawNafuda(ctx, f, j, t) {
+    const p = foePos(j);
     bar(ctx, p.x - 50, p.y + 14, 100, 8, f.hp / f.maxHp, "#e0603a");
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
@@ -1218,14 +1332,7 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.lineJoin = "round";
     ctx.lineWidth = 4;
     ctx.strokeStyle = "rgba(8,12,24,0.72)"; // 石だたみや砂の上でも読めるように、ふちを付ける
-    // 相手の状態（溜め・盾・太鼓で上がった分・弱らせ）
-    const marks = [];
-    if (f.shellOn) marks.push(["殻", "#c4ecff"]);
-    if (f.charging) marks.push(["溜め！", "#ff6b5a"]);
-    if (f.cover) marks.push(["かばう", "#d8c08a"]);
-    if (f.atkMul > 1.01) marks.push(["攻↑", "#ffb04a"]);
-    if (f.spdMul > 1.01) marks.push(["速↑", "#ffb04a"]);
-    if (f.atkMul < 0.99) marks.push(["攻↓", "#8fd0ff"]);
+    const marks = shirushi(f);
     const fuda = (text, x, y, iro) => {
       ctx.strokeText(text, x, y);
       ctx.fillStyle = iro;
@@ -1237,13 +1344,16 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.font = "bold 19px sans-serif";
     const haba = marks.map((m) => ctx.measureText(m[0]).width + 9);
     const zen = haba.reduce((v, w) => v + w, 0);
-    let mx = yoko ? p.x + (naHaba - zen) / 2 + 9 : p.x - (zen - 9) / 2;
+    // 右どなりの相手にも印があれば、ぶつからないよう左へ寄せる（左どなりに印が無い時だけ）
+    const tonari = yoko && b.foes[j + 1] ? shirushi(b.foes[j + 1]) : [];
+    const yose = tonari.length && !shirushi(b.foes[j - 1]).length ? Math.max(0, p.x + (naHaba + zen) / 2 + 12 - (foePos(j + 1).x - tonari.reduce((v, m) => v + ctx.measureText(m[0]).width + 9, -9) / 2)) : 0;
+    let mx = (yoko ? p.x + (naHaba - zen) / 2 + 9 : p.x - (zen - 9) / 2) - yose;
     marks.forEach((m, i) => {
       fuda(m[0], mx + (haba[i] - 9) / 2, p.y + (yoko ? 41 : 62), m[1]);
       mx += haba[i];
     });
     ctx.font = "bold 21px sans-serif";
-    fuda(f.name, yoko ? p.x - zen / 2 : p.x, p.y + 42, "#fff");
+    fuda(f.name, (yoko ? p.x - zen / 2 : p.x) - yose, p.y + 42, "#fff");
     if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
     // 線・輪のわざ：この相手をねらうと何体に当たるか
     if (pick && pick.side === "foe" && pick.cmd.type === "tech") {
@@ -1268,7 +1378,9 @@ export function createSession(s, battleId, canLeave = false) {
       nuru(ctx);
     }
     if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
-    b.foes.forEach((f, j) => (f.hp > 0 || isa) && drawFoe(ctx, f, j, t));
+    if (!isa) sorou(ctx, teki, b.foes, flash); // この画面の敵を、まとめて作っておく
+    b.foes.forEach((f, j) => (f.hp > 0 || isa ? drawFoe(ctx, f, j, t) : drawOwari(ctx, f, j)));
+    if (!isa) b.foes.forEach((f, j) => f.hp > 0 && !coming("foe_" + eOf(f)) && drawNafuda(ctx, f, j, t));
     if (isa) {
       drawTide(ctx, isa, false);
       drawFather(ctx, isa);
@@ -1293,7 +1405,7 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.fill();
       }
       ctx.globalAlpha = h.hp > 0 ? 1 : 0.35;
-      const dx = hitNow ? Math.sin(t * 90) * 6 : h.id === b.active ? 16 : 0;
+      const dx = hitNow ? Math.sin(t * 90) * 3 : h.id === b.active ? 16 : 0;
       const wet = !isa && s.mode === "scene" && SCENES[s.sceneId] && SCENES[s.sceneId].wade; // 床に水のある所では、足首までつかる
       if (wet) inWater(ctx, p.x + dx, p.y + 10, 170, wet * 1.3, t, () => drawHero(ctx, h, i, p.x + dx, p.y + 10, t));
       else {
@@ -1565,7 +1677,7 @@ export function createSession(s, battleId, canLeave = false) {
         316,
       );
     }
-    if (b.result === "win") {
+    if (b.result === "win" && (report || isa)) {
       const rows2 = report ? report.rows.filter((r) => r.levels) : [];
       const lines = [];
       for (const r of rows2) {
