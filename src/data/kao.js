@@ -2,7 +2,7 @@
 export const COLS = 8;
 // 部品の並び順（どの人も同じ）
 export const BU = ["dai", "me_futsu", "me_tojiru", "me_han", "me_nikkori", "me_hiraku", "me_fuseru", "me_niramu", "me_sageru", "ma_futsu", "ma_yuru", "ma_komaru", "ma_ikaru", "ma_ageru", "ku_futsu", "ku_musubu", "ku_warau", "ku_hanasu", "ku_warai_hanasu", "ku_sakebu", "ku_he", "ku_he_hanasu", "ku_kuishibaru", "ku_o"];
-// w・h＝1人ぶんの点の数、ten＝1点を画面の単位でいくつに描くか、yoru＝左右へずらす点の数
+// w・h＝1人ぶんの点の数、ten＝1点を画面の単位でいくつに描くか、yoru＝左右へずらす点の数、boka＝右のはしの、うすくした点の数
 export const HITO = {
   nagi: { w: 82, h: 92, ten: 2.6, yoru: 0 },
   sayo: { w: 92, h: 92, ten: 2.6, yoru: -3 },
@@ -24,27 +24,27 @@ export const HITO = {
   hiwa: { w: 109, h: 111, ten: 2.14, yoru: 0 },
   aratame: { w: 100, h: 102, ten: 2.34, yoru: 0 },
   granny: { w: 69, h: 70, ten: 3.4, yoru: 0 },
-  sakaba: { w: 69, h: 70, ten: 3.4, yoru: 0 },
+  sakaba: { w: 69, h: 70, ten: 3.4, yoru: 0, boka: 5 },
   fisher: { w: 112, h: 112, ten: 2.1, yoru: 0 },
   shop: { w: 112, h: 112, ten: 2.1, yoru: 0 },
-  toumoku: { w: 69, h: 70, ten: 3.4, yoru: 0 },
+  toumoku: { w: 69, h: 70, ten: 3.4, yoru: 0, boka: 5 },
   tagane: { w: 75, h: 76, ten: 3.12, yoru: 0 },
   ishigashira: { w: 70, h: 71, ten: 3.33, yoru: 0 },
   kid: { w: 73, h: 74, ten: 3.19, yoru: 0 },
   yadori: { w: 84, h: 85, ten: 2.78, yoru: 0 },
   osa: { w: 81, h: 82, ten: 2.88, yoru: 0 },
-  mizusaki: { w: 73, h: 74, ten: 3.2, yoru: 0 },
+  mizusaki: { w: 73, h: 74, ten: 3.2, yoru: 0, boka: 6 },
   obaba: { w: 77, h: 79, ten: 3.0, yoru: 0 },
   kajika: { w: 69, h: 70, ten: 3.4, yoru: 0 },
-  touryou: { w: 81, h: 82, ten: 2.88, yoru: 0 },
+  touryou: { w: 81, h: 82, ten: 2.88, yoru: 0, boka: 6 },
   murako: { w: 111, h: 113, ten: 2.1, yoru: 0 },
   guard: { w: 70, h: 71, ten: 3.33, yoru: 0 },
   urui: { w: 108, h: 110, ten: 2.14, yoru: 0 },
   sumi: { w: 71, h: 73, ten: 3.26, yoru: 0 },
   nazuna: { w: 108, h: 109, ten: 2.17, yoru: 0 },
   nazunako: { w: 79, h: 81, ten: 2.94, yoru: 0 },
-  ninai: { w: 84, h: 86, ten: 2.78, yoru: 0 },
-  soma: { w: 75, h: 76, ten: 3.12, yoru: 0 },
+  ninai: { w: 84, h: 86, ten: 2.78, yoru: 0, boka: 6 },
+  soma: { w: 75, h: 76, ten: 3.12, yoru: 0, boka: 6 },
   omori: { w: 104, h: 104, ten: 2.27, yoru: 0 },
   peddler: { w: 90, h: 92, ten: 2.59, yoru: 0 },
   kagiban: { w: 69, h: 70, ten: 3.4, yoru: 0 },

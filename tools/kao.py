@@ -288,8 +288,9 @@ def tsukuru(q):
         if soto is not None:
             a[soto] = 0
         parts[n] = a
-    if q.get("bokasu") and (dai[:, -1, 3] > 0).any():  # 肩が右のはしまで続いている人は、文字にかからないように、はしをうすくする
-        n = round(18 / q.get("ten", 2.6))
+    q["boka"] = round(18 / q.get("ten", 2.6)) if q.get("bokasu") and (dai[:, -1, 3] > 0).any() else 0
+    if q["boka"]:  # 肩が右のはしまで続いている人は、文字にかからないように、はしをうすくする
+        n = q["boka"]
         for i in range(n):
             dai[:, -1 - i, 3] = (dai[:, -1 - i, 3] * ((i + 0.5) / n)).astype(np.uint8)
     return dai, parts
@@ -502,14 +503,16 @@ def hitori(n):
     retsu = (len(BUHIN) + COLS) // COLS
     if DAKE and n not in DAKE and f.exists():  # 名を決めて書き出す時は、ほかの人は大きさだけ見る
         w, h = Image.open(f).size
-        return n, w // COLS, h // retsu, q.get("ten", 2.6), q.get("yoru", 0), f.stat().st_size
+        w, h = w // COLS, h // retsu
+        a = np.asarray(Image.open(f).convert("RGBA"))[:h, w - 1, 3]
+        return n, w, h, q.get("ten", 2.6), q.get("yoru", 0), f.stat().st_size, round(18 / q.get("ten", 2.6)) if q.get("bokasu") and a.any() else 0
     dai, parts = tsukuru(q)
     h, w, _ = dai.shape
     o = Image.new("RGBA", (w * COLS, h * retsu))
     for i, a in enumerate([dai] + [parts[b] for b in BUHIN]):
         o.paste(Image.fromarray(a), ((i % COLS) * w, (i // COLS) * h))
     o.save(f, lossless=True, quality=100, method=6)
-    return n, w, h, q.get("ten", 2.6), q.get("yoru", 0), f.stat().st_size
+    return n, w, h, q.get("ten", 2.6), q.get("yoru", 0), f.stat().st_size, q["boka"]
 
 
 DAKE = []
@@ -528,8 +531,8 @@ def kaku(hy):
     print(len(L), "人", sum(v[5] for v in L), "バイト")
     js = "// tools/kao.py が書き出す。手で直さない（直すのは tools/kao_hyou.py）\n"
     js += f"export const COLS = {COLS};\n// 部品の並び順（どの人も同じ）\nexport const BU = {json.dumps(['dai'] + BUHIN)};\n"
-    js += "// w・h＝1人ぶんの点の数、ten＝1点を画面の単位でいくつに描くか、yoru＝左右へずらす点の数\nexport const HITO = {\n"
-    js += "".join(f"  {n}: {{ w: {w}, h: {h}, ten: {t}, yoru: {y} }},\n" for n, w, h, t, y, _ in L)
+    js += "// w・h＝1人ぶんの点の数、ten＝1点を画面の単位でいくつに描くか、yoru＝左右へずらす点の数、boka＝右のはしの、うすくした点の数\nexport const HITO = {\n"
+    js += "".join(f"  {n}: {{ w: {w}, h: {h}, ten: {t}, yoru: {y}{f', boka: {b}' if b else ''} }},\n" for n, w, h, t, y, _, b in L)
     js += "};\n// 表情＝[目, 眉, 口, 話す時の口]。空の名＝ふつうの顔。台本のせりふの4つめに、この1字を書く\nexport const KAO = {\n"
     js += "".join(f"  {k or json.dumps('')}: {json.dumps(list(v))},\n" for k, v in hy.KAO.items()) + "};\n"
     (ROOT / "src" / "data" / "kao.js").write_text(js, encoding="utf-8")

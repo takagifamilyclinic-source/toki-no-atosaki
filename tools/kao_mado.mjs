@@ -21,10 +21,10 @@ await pg.route("https://ev.test/**", (r) => {
 await pg.goto("https://ev.test/blank");
 const url = await pg.evaluate(
   async ([L, retsu, waku]) => {
-    const [U, A, K, H] = await Promise.all(["ui", "art", "kao", "data/kao_na"].map((m) => import("/src/" + m + ".js")));
+    const [U, K] = await Promise.all(["ui", "kao"].map((m) => import("/src/" + m + ".js")));
     const [sw0, sh0] = waku.split("x").map(Number);
     (await import("/src/haba.js")).setHaba(sw0, sh0, sw0 / sh0 > 2 ? 47 : 0);
-    for (const [who] of L) for (let i = 0; i < 200 && H.NA[who] && !A.ART["kao_" + H.NA[who]]; i++) { K.kaoOf({ who, text: "" }); await new Promise((ok) => setTimeout(ok, 20)); }
+    for (const [who, , iro] of L) for (let i = 0; i < 200 && K.kaoOf({ who, text: "", iro })?.mada; i++) await new Promise((ok) => setTimeout(ok, 20));
     const { x, w } = U.sayMado();
     const sw = w + 24, sh = 340, s = 0.75;
     const c = Object.assign(document.createElement("canvas"), { width: sw * retsu * s, height: sh * Math.ceil(L.length / retsu) * s });

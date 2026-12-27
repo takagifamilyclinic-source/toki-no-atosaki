@@ -69,6 +69,16 @@ function fuchi(k) {
   g.globalCompositeOperation = "source-in";
   g.fillStyle = "rgba(243,226,173,0.62)";
   g.fillRect(0, 0, w + 2, h + 2);
+  const n = k.q.boka;
+  if (n) {
+    // 右のはしをうすくした人は、ふちも先に消えるように
+    const u = g.createLinearGradient(w + 1 - n, 0, w + 1 - n * 0.4, 0);
+    u.addColorStop(0, "#000");
+    u.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalCompositeOperation = "destination-in";
+    g.fillStyle = u;
+    g.fillRect(0, 0, w + 2, h + 2);
+  }
   return c;
 }
 // 部品を重ねた、1枚の絵。組み合わせが変わった時だけ作り直す
