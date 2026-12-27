@@ -2,7 +2,8 @@ import { ERAS, ERA_NAME } from "./state.js";
 import { canSwitch, WHY_TEXT } from "./era.js";
 import { W, H } from "./data/world.js";
 import { wrapText } from "./wrap.js";
-import { nuru } from "./haba.js";
+import { HL, nuru } from "./haba.js";
+import { KAO_W, drawKao, kaoOf } from "./kao.js";
 import { kaku } from "./ji.js";
 
 export const WATCH = { x: 1196, y: 76, r: 50 };
@@ -144,9 +145,17 @@ const WHO_COLOR = {
   渡りの年寄り: "#8a8a4a",
 };
 
+// 窓の横の形。顔の分だけ左右へ広げる。横に長い画面では、文字の幅は顔が有っても無くても同じ 1044
+export const MOJI_W = 1044;
+export function sayMado(hl = HL) {
+  const w = Math.min(MOJI_W + 96 + KAO_W, W - 40 + 2 * hl);
+  return { x: (W - w) / 2, w, moji: Math.min(MOJI_W, w - 96 - KAO_W) }; // moji＝顔が有る時の、文字の幅
+}
+
 export function drawSay(ctx, view, t) {
-  const x = 70;
-  const w = W - 140;
+  const { x, w, moji } = sayMado();
+  const kao = kaoOf(view);
+  const yose = kao ? KAO_W : 0; // 顔の分、名札と文字を右へ寄せる
   const h = 178;
   // 話し手が替わったときだけ、下からすっと出す
   const k = view.same ? 1 : Math.min(1, (view.age || 0) / 160);
@@ -170,6 +179,19 @@ export function drawSay(ctx, view, t) {
   ctx.beginPath();
   ctx.roundRect(x + 7, y + 7, w - 14, h - 14, 9);
   ctx.stroke();
+  if (kao) {
+    // 顔のうしろに、その人の色をうすく敷く
+    const c = WHO_COLOR[view.who] || "#8a7a5a";
+    const g = ctx.createLinearGradient(x + 8, 0, x + 8 + KAO_W + 150, 0);
+    g.addColorStop(0, c + "78");
+    g.addColorStop(0.5, c + "4a");
+    g.addColorStop(1, c + "00");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 8);
+    ctx.fill();
+    drawKao(ctx, kao, view, x + 6, y + h - 7, t);
+  }
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   // 名札：窓の左上にのせる
@@ -178,23 +200,23 @@ export function drawSay(ctx, view, t) {
     const nw = Math.max(120, ctx.measureText(view.who).width + 56);
     ctx.fillStyle = "rgba(10,14,24,0.97)";
     ctx.beginPath();
-    ctx.roundRect(x + 26, y - 24, nw, 44, 10);
+    ctx.roundRect(x + yose + 26, y - 24, nw, 44, 10);
     ctx.fill();
     ctx.strokeStyle = "rgba(232,197,106,0.85)";
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = WHO_COLOR[view.who] || "#8a7a5a";
     ctx.beginPath();
-    ctx.roundRect(x + 36, y - 14, 8, 24, 3);
+    ctx.roundRect(x + yose + 36, y - 14, 8, 24, 3);
     ctx.fill();
     ctx.fillStyle = "#f3e2ad";
-    ctx.fillText(view.who, x + 54, y + 7);
+    ctx.fillText(view.who, x + yose + 54, y + 7);
   }
   // 本文。折り返しは全文で決めてから、出ている字数で切る（途中で行が動かない）
   const said = !!view.who;
   ctx.font = said ? "30px sans-serif" : "28px serif";
   ctx.fillStyle = said ? "#ffffff" : "#d5dbe6";
-  const lines = wrap(ctx, view.text, w - 96).slice(0, 3);
+  const lines = wrap(ctx, view.text, kao ? moji : MOJI_W).slice(0, 3);
   let left = view.full ? Infinity : view.shown || 0;
   const lh = 44;
   let ty = y + (said ? 62 : 56) + ((3 - lines.length) * lh) / (said ? 3 : 2);
@@ -203,7 +225,7 @@ export function drawSay(ctx, view, t) {
     const chars = [...line];
     ctx.fillText(
       left >= chars.length ? line : chars.slice(0, left).join(""),
-      x + 48,
+      x + yose + 48,
       ty,
     );
     left -= chars.length;

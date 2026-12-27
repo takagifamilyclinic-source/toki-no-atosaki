@@ -5,6 +5,8 @@ import { flat, relief } from "./relief.js";
 import { OX } from "./haba.js";
 
 export const HAVE = [
+  "kao_nagi",
+  "kao_sayo",
   "pc_nagi",
   "st_nagi",
   "at_nagi",
