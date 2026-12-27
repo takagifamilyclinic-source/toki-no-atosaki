@@ -5,6 +5,7 @@
 import { ART, drawArt, want } from "./art.js";
 import { breath } from "./motion.js";
 import { shiftAt } from "./relief.js";
+import { OX, sen } from "./haba.js";
 
 const PI2 = Math.PI * 2;
 const TOP = 100; // 絵の y − 100 ＝ 画面の y
@@ -273,21 +274,23 @@ function kako(ctx, cam, flags, t, m) {
     }
     // 灰を巻きこんで、盛り上がる水
     const h = 78 * k * (1 + 0.06 * Math.sin(t * 7));
+    const at3 = sen(ctx);
+    const obi = (x0, y0, w0) => ctx.fillRect(x0, at3(y0), w0, at3(y0 + 3) - at3(y0));
     for (let yy = 0; yy < h; yy += 3) {
       const v = yy / h;
       const w = 96 * Math.sqrt(1 - v * v) + 22 * Math.pow(1 - v, 6) + 3 * Math.sin(t * 5 + v * 9);
       const l = 26 + 34 * v;
       ctx.fillStyle = `rgba(${l},${l + 9},${l + 30},${0.96 * k})`;
-      ctx.fillRect(Math.round((x - w) / 3) * 3, Math.round(y + 6 - yy), Math.round((2 * w) / 3) * 3, 3);
+      obi(Math.round((x - w) / 3) * 3, Math.round(y + 6 - yy), Math.round((2 * w) / 3) * 3);
       ctx.fillStyle = `rgba(150,166,196,${(0.25 + 0.5 * v) * k})`; // ふちの照り
-      ctx.fillRect(Math.round((x - w) / 3) * 3, Math.round(y + 6 - yy), 6, 3);
-      ctx.fillRect(Math.round((x + w) / 3) * 3 - 3, Math.round(y + 6 - yy), 3, 3);
+      obi(Math.round((x - w) / 3) * 3, Math.round(y + 6 - yy), 6);
+      obi(Math.round((x + w) / 3) * 3 - 3, Math.round(y + 6 - yy), 3);
     }
     // すその丸み
     for (let q = 1; q < 5; q++) {
       const w = 118 * Math.sqrt(1 - (q / 5) ** 2);
       ctx.fillStyle = `rgba(26,35,56,${0.96 * k})`;
-      ctx.fillRect(Math.round((x - w) / 3) * 3, Math.round(y + 6 + q * 3), Math.round((2 * w) / 3) * 3, 3);
+      obi(Math.round((x - w) / 3) * 3, Math.round(y + 6 + q * 3), Math.round((2 * w) / 3) * 3);
     }
     // 流れ落ちる水のすじと、灰のかたまり
     for (let i = 0; i < 44; i++) {
@@ -665,7 +668,7 @@ function soko(ctx, at, t, ima, owari) {
   // 海だけ（白い岩の後ろは描かない）
   ctx.save();
   ctx.beginPath();
-  ctx.rect(-60, 346, P(1272, 480)[0] - 9 + 60, 58);
+  ctx.rect(-OX - 60, 346, P(1272, 480)[0] - 9 + OX + 60, 58);
   ctx.rect(P(1484, 480)[0] + 3, 346, 600, 58);
   ctx.clip();
   const g = ctx.createLinearGradient(0, 346, 0, 404);
@@ -674,12 +677,12 @@ function soko(ctx, at, t, ima, owari) {
   g.addColorStop(0.72, `rgba(214,238,250,${0.86 * k})`);
   g.addColorStop(1, "rgba(180,214,236,0)");
   ctx.fillStyle = g;
-  ctx.fillRect(-60, 346, 1500, 58);
+  ctx.fillRect(-OX - 60, 346, 1500 + 2 * OX, 58);
   // うねりのすじ
   for (let i = 0; i < 70; i++) {
     const w = 26 + 90 * rnd(i + 5);
     ctx.fillStyle = `rgba(${i % 2 ? "120,164,196" : "255,255,255"},${0.5 * k * (0.4 + 0.6 * rnd(i + 9))})`;
-    ctx.fillRect(1500 * rnd(i) - 80 + 14 * Math.sin(t * 1.4 + i), 350 + Math.round(24 * rnd(i + 31)) * 2, w, 2);
+    ctx.fillRect((1500 + 2 * OX) * rnd(i) - OX - 80 + 14 * Math.sin(t * 1.4 + i), 350 + Math.round(24 * rnd(i + 31)) * 2, w, 2);
   }
   // 口。ふちは、ぎざぎざ
   for (let dy = -20; dy <= 20; dy += 2) {
@@ -892,7 +895,7 @@ function ichiban(ctx, cam, flags, t, { S }) {
   if (!flags.pile) return;
   const x = 2380 - cam + shiftAt(2380, 432);
   const y = 432 - TOP;
-  if (x < -80 || x > 1360) return;
+  if (x < -OX - 80 || x > 1360 + OX) return;
   const im = ART.obj_kui1;
   if (!im) return void want("obj_kui1");
   for (let i = 0; i < 9; i++) { // 水に映る影
@@ -1163,7 +1166,7 @@ function haru(ctx, cam, name, R, soto) {
   if (!im) return void want(name);
   for (const [x0, y0, x1, y1] of R) {
     const x = x0 - soto - cam + shiftAt((x0 + x1) / 2, (y0 + y1) / 2), w = x1 - x0 + 2 * soto, h = y1 - y0 + 2 * soto;
-    if (x < 1280 && x + w > 0) ctx.drawImage(im, x0 - soto, y0 - soto, w, h, x, y0 - soto - TOP, w, h);
+    if (x < 1280 + OX && x + w > -OX) ctx.drawImage(im, x0 - soto, y0 - soto, w, h, x, y0 - soto - TOP, w, h);
   }
 }
 function minatoOya(ctx, cam, flags, t) {

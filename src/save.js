@@ -56,25 +56,30 @@ function isObj(o) {
   return !!o && typeof o === "object" && !Array.isArray(o);
 }
 
+// 記録として使える形か
+export function yoi(s) {
+  return (
+    isObj(s) &&
+    s.v === 1 &&
+    ERAS.includes(s.era) &&
+    (s.mode === "map" || s.mode === "scene") &&
+    Number.isFinite(s.x) &&
+    Number.isFinite(s.y) &&
+    isObj(s.flags) &&
+    isObj(s.items) &&
+    Array.isArray(s.visited) &&
+    Array.isArray(s.party) &&
+    (s.mode === "map" ||
+      (typeof s.sceneId === "string" &&
+        !!SCENES[s.sceneId] &&
+        SCENES[s.sceneId].era === s.era))
+  );
+}
+
 export function deserialize(str) {
   try {
     const s = JSON.parse(str);
-    const ok =
-      isObj(s) &&
-      s.v === 1 &&
-      ERAS.includes(s.era) &&
-      (s.mode === "map" || s.mode === "scene") &&
-      Number.isFinite(s.x) &&
-      Number.isFinite(s.y) &&
-      isObj(s.flags) &&
-      isObj(s.items) &&
-      Array.isArray(s.visited) &&
-      Array.isArray(s.party) &&
-      (s.mode === "map" ||
-        (typeof s.sceneId === "string" &&
-          !!SCENES[s.sceneId] &&
-          SCENES[s.sceneId].era === s.era));
-    return ok ? fixHeroes(s) : newState();
+    return yoi(s) ? fixHeroes(s) : newState();
   } catch {
     return newState();
   }

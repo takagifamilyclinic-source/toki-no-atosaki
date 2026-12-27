@@ -4,6 +4,7 @@
 import { ART, want } from "./art.js";
 import { drawNodo } from "./beat.js";
 import { W, H } from "./data/world.js";
+import { OX, nuru, fuchi, sen } from "./haba.js";
 
 const PI2 = Math.PI * 2;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -54,9 +55,11 @@ function sheet(key, w = W, h = H) {
   let c = CV[key];
   if (!c) {
     const el = document.createElement("canvas");
-    el.width = w;
-    el.height = h;
     c = CV[key] = { el, g: el.getContext("2d") };
+  }
+  if (c.el.width !== w || c.el.height !== h) {
+    c.el.width = w;
+    c.el.height = h;
   }
   c.g.setTransform(1, 0, 0, 1, 0, 0);
   c.g.globalAlpha = 1;
@@ -123,6 +126,7 @@ function yozora(g, hy, t, { top, low, star }) {
 // 水面：水平線から上の絵（src）を、行ごとにずらして写す
 function mizu(ctx, src, hy, bottom, t, { amp = 1, over = null } = {}) {
   const n = 4;
+  const at = sen(ctx);
   for (let y = 0; y < bottom - hy; y += n) {
     const u = y / (bottom - hy);
     const a = (2 + 13 * u) * amp;
@@ -134,7 +138,8 @@ function mizu(ctx, src, hy, bottom, t, { amp = 1, over = null } = {}) {
       0,
       hy - n - two(y * (1 + 0.05 * Math.sin(y * 0.8 + t * 1.7))),
     );
-    ctx.drawImage(src, 0, sy, W, n, dx - 24, hy + y, W + 48, n);
+    const y0 = at(hy + y);
+    ctx.drawImage(src, 0, sy, W, n, dx - 24, y0, W + 48, at(hy + y + n) - y0);
   }
   if (over) {
     const q = ctx.createLinearGradient(0, hy, 0, bottom);
@@ -352,13 +357,14 @@ function inFire(ctx, name, local, t) {
   ctx.fillStyle = q;
   ctx.fillRect(-W, -W, W * 2, W * 2);
   ctx.restore();
+  const at = sen(ctx);
   for (let y = 0; y < 560; y += 4) {
     const e = Math.pow(Math.abs(y - FY) / FY, 2);
     const dx =
       (Math.sin(y * 0.026 - t * 3.1) * 2.2 +
         Math.sin(y * 0.061 - t * 5.3) * 1.2) *
       (0.6 + 2.4 * e);
-    ctx.drawImage(lay.el, 0, y, W, 4, dx, y, W, 4);
+    ctx.drawImage(lay.el, 0, y, W, 4, dx, at(y), W, at(y + 4) - at(y));
   }
   glow(ctx, W / 2, 400, 700, EM, 0.12 * f, 260);
   embers(ctx, t, 30, 1);
@@ -419,6 +425,7 @@ function maboroshi(g, p, dx, t, k, y0, y1) {
   const n = 4;
   const a = 1.3 + 22 * (1 - k) * (1 - k);
   g.globalAlpha = k;
+  const at = sen(g);
   for (let y = 0; y < im.height; y += n) {
     const Y = p.y + y;
     if (Y + n <= y0 || Y >= y1) continue;
@@ -430,9 +437,9 @@ function maboroshi(g, p, dx, t, k, y0, y1) {
       im.width,
       h,
       p.x + dx + two(Math.sin(y * 0.047 + t * 1.5) * a),
-      Y,
+      at(Y),
       im.width,
-      h,
+      at(Y + h) - at(Y),
     );
   }
   g.globalAlpha = 1;
@@ -591,6 +598,7 @@ function ship(ctx, t, yami) {
   const x = 48 + two(Math.sin(t * 0.5) * 3);
   const y = 424 - WL + two(Math.sin(t * 1.15) * 3);
   // 映り
+  const at = sen(ctx);
   for (let r = 0; r < 76; r += 4) {
     ctx.globalAlpha = 0.34 * (1 - r / 76);
     ctx.drawImage(
@@ -600,9 +608,9 @@ function ship(ctx, t, yami) {
       im.width,
       4,
       x + two(Math.sin(r * 0.4 - t * 2) * (2 + r * 0.09)),
-      y + WL + r,
+      at(y + WL + r),
       im.width,
-      4,
+      at(y + WL + r + 4) - at(y + WL + r),
     );
   }
   ctx.globalAlpha = 1;
@@ -1529,26 +1537,28 @@ function nodo(ctx, name, local, t) {
     g.addColorStop(1, "rgba(14,38,88,0.98)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(-10, H + 100);
-    for (let x = -10; x <= W + 20; x += 20) ctx.lineTo(x, top(x));
-    ctx.lineTo(W + 20, H + 100);
+    const [x0, x1] = [-OX - 10, W + OX + 20]; // 画面のはしから、はしまで
+    ctx.moveTo(x0, H + 100);
+    for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, top(x));
+    ctx.lineTo(x1, top(x1));
+    ctx.lineTo(x1, H + 100);
     ctx.fill();
     ctx.strokeStyle = "rgba(236,248,255,0.9)";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    for (let x = -10; x <= W + 20; x += 20) x < 0 ? ctx.moveTo(x, top(x)) : ctx.lineTo(x, top(x));
+    for (let x = x0; x <= x1 + 20; x += 20) ctx.lineTo(x, top(x));
     ctx.stroke();
     ctx.fillStyle = "rgba(226,244,255,0.75)";
     for (let i = 0; i < 60; i++) {
       const u = (t * (0.24 + 0.3 * rnd(i + 30)) + rnd(i)) % 1;
-      const x = rnd(i + 60) * W;
+      const x = rnd(i + 60) * (W + 2 * OX) - OX;
       const y = top(x) + 10 + (1 - u) * 420 * rnd(i + 90);
       ctx.fillRect(two(x + Math.sin(t * 2 + i) * 6), two(y), 2 + 2 * (i % 2), 2 + 2 * (i % 2));
     }
   }
   if (kiru >= 0 && kiru < 1.1) {
     ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - ease(kiru / 1.1))})`;
-    ctx.fillRect(-20, -20, W + 40, H + 140);
+    nuru(ctx, -20, H + 140);
   }
   ctx.restore();
 }
@@ -1582,24 +1592,40 @@ for (let i = 1; i <= 9; i++) GENTOU["x_sora" + i] = G(sora, "sora");
 export const groupOf = (name) => (GENTOU[name] ? GENTOU[name].group : null);
 
 // 一枚絵を描く。alpha が 1 より小さい時（溶け替え）は、控えに描いてから重ねる
+// ここの絵は、どれも 1280×720 の枠に合わせて組んである。広い画面では、左右いっぱいまで大きくする。
+// [どこまで大きくしてよいか, 上の帯（46）のすぐ下に見せる行]。大きくすると、せりふの窓に大事な所が隠れる絵や、
+// 字がはしまである絵は、控えめに。足りない左右は、折り返してぼかした絵でうめる
+const YOSE = { x_ji: [1, 46, { hayasa: 0.2 }], x_iwa: [1, 46, { hayasa: 0.2 }], x_ehon: [1, 46, { tsugi: "kami", kage: 0.1 }], x_umi_kaeri: [1.1, 58] };
+export function hirogeru(ctx, name, fn) {
+  ctx.save();
+  if (OX <= 0 || name === "x_nodo") { // x_nodo（beat.js）は、自分で広げる
+    fn();
+    ctx.restore();
+    return;
+  }
+  const [zmax, ue, soto] = YOSE[name] || (name.startsWith("x_sora") ? [1.1, 72] : [9, 60]);
+  const z = Math.min(zmax, (W + 2 * OX) / W);
+  ctx.translate(((1 - z) * W) / 2, 46 - ue * z);
+  ctx.scale(z, z);
+  fn();
+  ctx.restore();
+  fuchi(ctx, { ...soto, haba: OX - ((z - 1) * W) / 2 });
+}
 export function drawGentou(ctx, name, local, t, alpha, run) {
   const e = GENTOU[name];
   if (!e) return false;
   if (alpha >= 1) {
-    ctx.save();
-    e.draw(ctx, name, local, t, run);
-    ctx.restore();
+    hirogeru(ctx, name, () => e.draw(ctx, name, local, t, run));
     return true;
   }
-  const f = sheet("fade");
-  f.g.save();
+  const f = sheet("fade", W + 2 * OX);
+  f.g.setTransform(1, 0, 0, 1, OX, 0);
   f.g.fillStyle = "#05070d";
-  f.g.fillRect(0, 0, W, H);
-  e.draw(f.g, name, local, t, run);
-  f.g.restore();
+  nuru(f.g);
+  hirogeru(f.g, name, () => e.draw(f.g, name, local, t, run));
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.drawImage(f.el, 0, 0);
+  ctx.drawImage(f.el, -OX, 0);
   ctx.restore();
   return true;
 }

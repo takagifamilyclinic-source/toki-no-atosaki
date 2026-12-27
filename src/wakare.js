@@ -4,6 +4,7 @@ import { drawBg, wantBg } from "./art.js";
 import { drawCel, idleCel, walkCel } from "./motion.js";
 import { since } from "./isari.js";
 import { shiftAt } from "./relief.js";
+import { OX, sen } from "./haba.js";
 
 const PI2 = Math.PI * 2;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -91,8 +92,8 @@ export function drawWakare(ctx, cam, flags, t, width) {
   wantBg("bg_wakare_yoru");
   if (flags.x_kure) return;
   const k = jikan(flags, t);
-  const x0 = cam - 16;
-  const x1 = cam + 1296;
+  const x0 = cam - 16 - OX;
+  const x1 = cam + 1296 + OX;
   const pts = [];
   for (let x = x0; x <= x1; x += 8) pts.push([x, mizugiwa(x, t, k)]);
   // 水の来た所まで、砂がぬれて暗い
@@ -132,9 +133,9 @@ export function drawWakare(ctx, cam, flags, t, width) {
   ctx.save();
   ctx.globalAlpha = k.hiku < 0 ? 1 : fade;
   ctx.beginPath();
-  ctx.moveTo(-20, 452);
+  ctx.moveTo(-OX - 20, 452);
   for (const [x, y] of pts) ctx.lineTo(x - cam, y);
-  ctx.lineTo(1300, 452);
+  ctx.lineTo(1300 + OX, 452);
   ctx.closePath();
   ctx.clip();
   drawBg(ctx, "bg_wakare_michi", cam, width, t);
@@ -182,6 +183,7 @@ function yurete(ctx, x, footY, h, v, fn) {
   g.clearRect(0, 0, 260, 220);
   const ok = fn(g, 130, 200);
   const n = 4;
+  const at = sen(ctx);
   for (let y = 40; y < 212; y += n) {
     const up = (200 - y) / h; // 足もと0、頭1
     const u = cl((v - 0.15 - up * 0.95) / 0.9);
@@ -189,7 +191,8 @@ function yurete(ctx, x, footY, h, v, fn) {
     const yure = (1.5 + 20 * u * u) * Math.sin(y * 0.19 + v * 8.5) * cl(v / 0.35);
     ctx.save();
     ctx.globalAlpha *= 1 - ease(u);
-    ctx.drawImage(work, 0, y, 260, n, x - 130 + yure, footY - 200 + y - 10 * u, 260, n);
+    const y0 = footY - 200 + y - 10 * u;
+    ctx.drawImage(work, 0, y, 260, n, x - 130 + yure, at(y0), 260, at(y0 + n) - at(y0));
     ctx.restore();
   }
   return ok;

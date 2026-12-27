@@ -4,11 +4,13 @@
 import { ART, drawArt, drawBg, want, wantBg } from "./art.js";
 import { drawAmbient } from "./ambient.js";
 import { breath, drawCel, idleCel } from "./motion.js";
-import { akezora, drawGentou, HS, SORA, todai } from "./gentou.js";
+import { akezora, drawGentou, hirogeru, HS, SORA, todai } from "./gentou.js";
+import { OX, kari, nuru } from "./haba.js";
 import { FUTA } from "./data/rpg.js";
 import { W, H } from "./data/world.js";
 import { TITLE_MAIN, TITLE_SUB } from "./ui.js";
 import { TINTS, wash } from "./render.js";
+import { setU } from "./relief.js";
 
 const SONG = "owari";
 const TEMPO = [
@@ -364,7 +366,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
   r.draw = (ctx, t) => {
     ctx.save();
     if (r.T < 0) {
-      todai(ctx, t, 1);
+      hirogeru(ctx, "x_todai", () => todai(ctx, t, 1));
       const f = held > 1.4 ? cl((facing(t) - 0.9) / 0.085) : 0;
       if (rising(t)) veil(ctx, 0.9 * f * f);
     } else if (r.T < T0.pal + 0.85) drawEras(ctx, t);
@@ -375,7 +377,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
     if (r.skip > 0 && r.T < T0.title + 3.5) button(ctx, cl(r.skip / 0.4));
     if (out > 0) {
       ctx.fillStyle = `rgba(3,5,12,${cl(out / 0.7)})`;
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
     }
   };
   const rising = (t) => facing(t + 0.05) >= facing(t);
@@ -403,24 +405,28 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
   }
   function cutAt(ctx, i, t) {
     const c = CUTS[i];
+    const soto = OX;
+    const ox = Math.max(0, Math.ceil((W / 2 + OX) / 1.2 - W / 2)); // 1.2倍に寄るので、枠の外は、これだけ映る
     const a = at[i] - 0.85;
     const b = (i + 1 < at.length ? at[i + 1] : T0.pal) + 0.85;
     const u = cl((r.T - a) / (b - a));
     // 長い港は、終わりの家族の前で、ゆっくり止まる
     const go = !c.line ? u : u < 0.8 ? u / 0.9 : 1 - (1 - u) ** 2 / 0.36;
-    const cam = c.cam[0] + (c.cam[1] - c.cam[0]) * go;
+    const [c0, c1] = c.cam.map((v) => cl(v, ox, c.w - W - ox)); // 絵の外が見えない所まで
+    const cam = c0 + (c1 - c0) * go;
     const z = c.z;
     const dy = 604 - (c.line ? 632 : c.foot) * z;
     ctx.save();
     ctx.translate(W / 2, dy);
     ctx.scale(z, z);
     ctx.translate(-W / 2, 0);
-    const ok = drawBg(ctx, "bg_" + c.bg, cam, c.w, t);
+    setU(null);
+    const ok = kari(ox, () => drawBg(ctx, "bg_" + c.bg, cam, c.w, t));
     if (!ok) {
       ctx.fillStyle = "#141a2c";
-      ctx.fillRect(0, -100, W, H + 200);
+      nuru(ctx, -100, H + 200);
     }
-    if (ok) drawAmbient(ctx, c.bg, cam, t, false, c.w);
+    if (ok) kari(ox, () => drawAmbient(ctx, c.bg, cam, t, false, c.w));
     if (ok && c.tint) wash(ctx, TINTS[c.tint], t);
     if (c.nabe) {
       drawArt(ctx, "obj_nabe", c.nabe - cam, c.foot + 2, 128);
@@ -461,7 +467,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
       }
       drawArt(ctx, art, sx, y, h, !!o.flip, breath(t, x * 0.1, 0.018));
     }
-    if (ok) drawAmbient(ctx, c.bg, cam, t, true, c.w);
+    if (ok) kari(ox, () => drawAmbient(ctx, c.bg, cam, t, true, c.w));
     if (c.tint) {
       ctx.fillStyle = TINTS[c.tint].over;
       ctx.fillRect(-W, -200, W * 3, H * 2);
@@ -472,13 +478,13 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
     g.addColorStop(0, "rgba(6,8,18,0)");
     g.addColorStop(1, "rgba(6,8,18,0.62)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 560, W, 120);
+    nuru(ctx, 560, 120);
     for (const [, x, name, o = {}] of list) {
       const sx = ((o.lx || x) - cam - W / 2) * z + W / 2;
       const y = o.up
         ? ((o.y || c.foot) - (o.h || 132)) * z + dy - 14
         : ((o.y || c.foot) + 28) * z + dy;
-      const k = cl((sx - 30) / 130) * cl((W - 30 - sx) / 130);
+      const k = cl((sx + soto - 30) / 130) * cl((W + soto - 30 - sx) / 130);
       if (k > 0 && name) label(ctx, name, sx, y, 25, k);
     }
     // 時代の名。同じ時代の、2つめからの幕では、場所だけ替わる
@@ -494,7 +500,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
     g2.addColorStop(0, `rgba(6,8,18,${0.42 * Math.max(v, e)})`);
     g2.addColorStop(1, "rgba(6,8,18,0)");
     ctx.fillStyle = g2;
-    ctx.fillRect(0, 46, W, 184);
+    nuru(ctx, 46, 184);
     ctx.textAlign = "left";
     label(ctx, first.era, 84, 126, 50, e, "left", "#fff6dc");
     label(ctx, c.place, 88, 170, 28, v, "left", "#ffe6ae");
@@ -502,6 +508,9 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
 
   // ---- 仲間と、夜明けの色 ----
   function dawnSky(ctx, n, k, t) {
+    hirogeru(ctx, "x_sora" + n, () => dawnNaka(ctx, n, k, t));
+  }
+  function dawnNaka(ctx, n, k, t) {
     const { hz } = akezora(ctx, n, k, t);
     const g = ctx.createLinearGradient(0, 488, 0, 700);
     g.addColorStop(0, rgb(mix([10, 12, 26], hz, 0.2)));
@@ -517,7 +526,6 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
         Math.sin(x * 0.031 - t * 0.6) * 2;
       ctx.fillRect(x, Math.round(y / 2) * 2, 8, 2);
     }
-    return hz;
   }
   function drawPal(ctx, t) {
     const T = r.T;
@@ -538,7 +546,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
     g.addColorStop(0, `rgba(24,40,92,${0.5 * a * ease(u / 1.5)})`);
     g.addColorStop(1, "rgba(24,40,92,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 46, 760, 440);
+    ctx.fillRect(-OX, 46, 760 + OX, 440);
     ctx.textAlign = "left";
     text(
       ctx,
@@ -673,7 +681,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
 
   // ---- 灯台の夜と、題 ----
   function drawEnd(ctx, t) {
-    todai(ctx, t, 1);
+    hirogeru(ctx, "x_todai", () => todai(ctx, t, 1));
     const T = r.T;
     ctx.textAlign = "left";
     const off = 1 - ease((T - T0.you + 0.9) / 0.8);
@@ -682,7 +690,7 @@ export function createRoll(s, { ready = () => true, pos = () => null } = {}) {
       g.addColorStop(0, `rgba(4,6,18,${0.42 * off})`);
       g.addColorStop(1, "rgba(4,6,18,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(0, 46, 800, 628);
+      ctx.fillRect(-OX, 46, 800 + OX, 628);
       STAFF.forEach(([bar, a, b], i) => {
         const k = off * ease((T - barAt(bar)) / 0.9);
         text(ctx, a, 96, 132 + i * 92, "24px serif", "#e8c56a", k);
@@ -753,13 +761,13 @@ function button(ctx, k) {
 }
 function bars(ctx) {
   ctx.fillStyle = "#05070d";
-  ctx.fillRect(0, 0, W, 46);
-  ctx.fillRect(0, H - 46, W, 46);
+  nuru(ctx, 0, 46);
+  nuru(ctx, H - 46, 46);
 }
 function veil(ctx, a) {
   if (a <= 0) return;
   ctx.fillStyle = `rgba(255,246,214,${a})`;
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
 }
 function text(ctx, str, x, y, font, col, a, blur = 9) {
   if (a <= 0 || !str) return;
@@ -789,13 +797,13 @@ function label(ctx, str, x, y, size, a, align = "center", col = "#ffffff") {
 // 灯のすじ（ななめ）が、右から左へ通りすぎる。通ったあとは、次の幕
 function wipe(ctx, p, next) {
   const v = cl(p);
-  const x = W + 420 - (W + 840) * (0.5 - 0.5 * Math.cos(v * Math.PI));
+  const x = W + OX + 420 - (W + 2 * OX + 840) * (0.5 - 0.5 * Math.cos(v * Math.PI));
   const lean = 150;
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x + lean, 0);
-  ctx.lineTo(W + 600, 0);
-  ctx.lineTo(W + 600, H);
+  ctx.lineTo(W + OX + 600, 0);
+  ctx.lineTo(W + OX + 600, H);
   ctx.lineTo(x - lean, H);
   ctx.closePath();
   ctx.clip();

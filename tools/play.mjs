@@ -4,6 +4,7 @@
 // 仕事に slow:KB毎秒 を入れると、遅い電波のまねをする
 // 仕事に save:"記録.json"（tools/tooshi.mjs が書いた物）を入れると、その続きから始める。8章と終章は、開いているものとして動かす
 // 仕事 = [{name, scene, x, y?, flags:["z_asa"…], team?, party?, lv?, items?, cpu?, do:[[手, 引数…]…]}]
+// 仕事に w・h・sm を入れると、画面の大きさと、左右の切り欠きの幅を変えられる（書かなければ 844×390・47）
 //   手: ["wait",ミリ秒] ["tap",x,y]（1280×720 の座標） ["talk",回数]（せりふを送る） ["walk",dx]（右左へ歩く。dx は歩く長さ）
 //       ["fight",秒,"link"など]（戦いを自動で進める。れんけい・わざ・たたかうの順に選ぶ。鳴った音の名を出す）
 //       ["kiku"]→["fight",秒,"link"]→["kiita"]（合体技の音が、始まりから何ミリ秒で鳴ったか）
@@ -24,7 +25,7 @@ const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpe
 const b = await hiraku(["--autoplay-policy=no-user-gesture-required"]);
 let bad = 0;
 async function one(job) {
-  const cx = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: wide ? 1.516 : 2, isMobile: true, hasTouch: true });
+  const cx = await b.newContext({ viewport: { width: job.w || 844, height: job.h || 390 }, deviceScaleFactor: wide ? 1.516 : 2, isMobile: true, hasTouch: true });
   const pg = await cx.newPage();
   pg.on("pageerror", (e) => { bad++; console.log(job.name, "例外", e.message, (e.stack || "").split("\n")[1] || ""); });
   pg.on("console", (m) => { if (m.type() === "error") { bad++; console.log(job.name, "エラー", m.text().slice(0, 200)); } });
@@ -40,6 +41,8 @@ async function one(job) {
       pipe = Math.max(Date.now(), pipe) + (fs.statSync(f).size / 1024 / job.slow) * 1000;
       await new Promise((done) => setTimeout(done, pipe - Date.now()));
     }
+    // 左右の切り欠きのまね（sm＝その幅。書かなければ、iPhone の横持ちと同じ 47）
+    if (p === "/index.html") return r.fulfill({ contentType: TYPE[".html"], body: fs.readFileSync(f, "utf8").replace(/env\(safe-area-inset-(left|right), 0px\)/g, `${job.sm ?? 47}px`) });
     if (/data\/ch[89]\.js$/.test(p)) return r.fulfill({ contentType: TYPE[".js"], body: fs.readFileSync(f, "utf8").replace(/CH([89])_OPEN = false/, "CH$1_OPEN = true") });
     ok ? r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
   });
@@ -74,7 +77,8 @@ async function one(job) {
   await pg.waitForTimeout(job.load || 2600);
   if (job.cpu > 1 && !IPHONE) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: job.cpu });
   const box = await pg.evaluate(() => { const r = document.getElementById("game").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-  const P = (x, y) => [box.x + (x * box.w) / 1280, box.y + (y * box.h) / 720];
+  const haba = await pg.evaluate(() => (window.__toki && window.__toki.haba ? window.__toki.haba() : { OX: 0, HL: 0 })); // 枠の外へ広げた幅
+  const P = (x, y) => [box.x + ((x + haba.OX) * box.w) / (1280 + 2 * haba.OX), box.y + (y * box.h) / 720];
   const tap = (x, y) => pg.touchscreen.tap(...P(x, y));
   const el = job.full ? null : { x: box.x, y: box.y, width: box.w, height: box.h };
   let n = 0;
@@ -87,7 +91,7 @@ async function one(job) {
   for (const [k, a, c, d] of job.do || [["wait", 900], ["shot", ""]]) {
     if (k === "wait") await pg.waitForTimeout(a);
     else if (k === "tap") await tap(a, c);
-    else if (k === "act") await tap(1186, 404);
+    else if (k === "act") await tap(1186 + haba.HL, 404);
     else if (k === "talk") for (let i = 0; i < a; i++) { await tap(640, 620); await pg.waitForTimeout(c || 330); }
     else if (k === "x") await pg.evaluate((x) => { window.__toki.state.x = x; }, a); // ["x",場所]（その場所へすぐ移る）
     else if (k === "koma") for (let i = 0; i < a; i++) { // ["koma",枚数,1枚ごとのせりふの数]

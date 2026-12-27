@@ -963,7 +963,7 @@ export const HERO_PROFILE = {
   },
   sayo: {
     job: "回復と支援の弓手",
-    line: ["笛で仲間を立て直し、矢で目をくらます。", "打たれると、もろい。"],
+    line: ["笛で立て直し、矢で目をくらます。", "打たれると、もろい。"],
     pips: [2, 1, 5, 5],
   },
   hayase: {
@@ -1152,7 +1152,7 @@ Object.assign(GEAR, {
 START_WEAPON.tsugumi = "suzu0";
 HERO_PROFILE.tsugumi = {
   job: "鈴の子",
-  line: ["敵を止め、遅らせ、弱らせる。", "自分ではほとんど傷を与えない。体力も低い。"],
+  line: ["敵を止め、遅らせ、弱らせる。", "傷はほとんど与えない。体力も低い。"],
   pips: [1, 1, 3, 5],
 };
 Object.assign(GEAR_LORE, {
@@ -1191,7 +1191,7 @@ Object.assign(GEAR, {
 START_WEAPON.homura = "yari0";
 HERO_PROFILE.homura = {
   job: "火司の子",
-  line: ["光の技は強く、待ち時間がほとんど無い。", "使った回数だけ、最後の相手が育つ。使わなくても戦える。"],
+  line: ["光の技は強く、すぐ次が打てる。", "使った数だけ、最後の相手が育つ。"],
   pips: [3, 2, 4, 3],
 };
 Object.assign(GEAR_LORE, {

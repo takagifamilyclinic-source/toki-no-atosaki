@@ -2,6 +2,7 @@
 // 出来事の ["sea"] で開き、着いた港を dest に入れて閉じる。そのあと ["seago"] が港の出来事を起こす。
 import { drawAmbient } from "./ambient.js";
 import { W, H } from "./data/world.js";
+import { nuru, kumo } from "./haba.js";
 import { SEA_PORTS as PORTS2, SEA_AT } from "./data/ch2.js";
 import { CH3_SEA_PORTS } from "./data/ch3.js";
 import { CH4_SEA_PORTS, CH4_SEA_AT } from "./data/ch4.js";
@@ -73,11 +74,12 @@ export function createSea(s) {
   m.draw = (ctx, t, quiet = false) => {
     const im = ART.bg_sea_map;
     if (im && im.complete && im.naturalWidth) {
-      ctx.drawImage(im, 0, 0, W, H);
+      ctx.drawImage(im, 0, 4, im.width, im.height - 8, 0, 0, W, H); // 上下のはしの3行は黒いので、使わない
       drawAmbient(ctx, "sea_map", 0, t);
+      kumo(ctx, t, im, undefined, 4);
     } else {
       ctx.fillStyle = "#2f6f9c";
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
     }
     // 題
     ctx.fillStyle = "rgba(12,17,28,0.72)";

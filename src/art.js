@@ -2,6 +2,7 @@
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 import { DEPTHS } from "./data/depths.js";
 import { flat, relief } from "./relief.js";
+import { OX } from "./haba.js";
 
 export const HAVE = [
   "pc_nagi",
@@ -397,14 +398,15 @@ export function drawBg(ctx, name, cam, sceneW = 1280, t = 0) {
   const im = ART[real];
   if (!im) return false;
   const w = (im.width * 900) / im.height;
+  const V = 1280 + 2 * OX; // 見えている幅
   // 絵が場面より短いときは、絵をゆっくり流して、端から端まで1枚でもたせる（くり返さない）
-  const span = Math.max(1, sceneW - 1280);
-  const k = w >= sceneW ? 1 : Math.max(0, w - 1280) / span;
-  const x = -Math.max(0, Math.min(w - 1280, cam * k));
+  const span = Math.max(1, sceneW - V);
+  const k = w >= sceneW ? 1 : Math.max(0, w - V) / span;
+  const x = -Math.max(0, Math.min(w - V, (cam - OX) * k)); // 画面の左のはしから、絵の左のはしまで
   const d = depthOf(real.slice(3));
   const cv = d && relief(im, d.dp, d.bk, w, -x, t, Math.min(1, (performance.now() - d.at) / 1000));
-  if (cv) ctx.drawImage(cv, 0, 0, 1280, 800);
-  else ctx.drawImage(im, x, -100, w, 900);
+  if (cv) ctx.drawImage(cv, -OX, 0, V, 800);
+  else ctx.drawImage(im, x - OX, -100, w, 900);
   return true;
 }
 
@@ -413,7 +415,7 @@ export function drawFull(ctx, name, t = 0) {
   const im = ART[name];
   if (!im) return false;
   const k =
-    Math.max(1280 / im.width, 720 / im.height) *
+    Math.max((1280 + 2 * OX) / im.width, 720 / im.height) *
     (1.04 + 0.02 * Math.sin(t * 0.25));
   const w = im.width * k;
   const h = im.height * k;

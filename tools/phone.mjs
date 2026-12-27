@@ -44,7 +44,8 @@ await pg.goto("https://ev.test/index.html");
 await pg.waitForTimeout(2500);
 if (+slow > 1 && !IPHONE) await (await cx.newCDPSession(pg)).send("Emulation.setCPUThrottlingRate", { rate: +slow });
 const box = await pg.evaluate(() => { const r = document.getElementById("game").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-const P = (x, y) => [box.x + (x * box.w) / 1280, box.y + (y * box.h) / 720];
+const { OX } = await pg.evaluate(() => (window.__toki && window.__toki.haba ? window.__toki.haba() : { OX: 0 })); // 枠の外へ広げた幅
+const P = (x, y) => [box.x + ((x + OX) * box.w) / (1280 + 2 * OX), box.y + (y * box.h) / 720];
 const tap = async (x, y) => pg.touchscreen.tap(...P(x, y));
 let n = 0;
 const shot = async (name) => pg.screenshot({ path: path.join(out, `P${String(n++).padStart(2, "0")}_${name}.png`) });

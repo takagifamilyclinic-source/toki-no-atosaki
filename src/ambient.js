@@ -3,6 +3,7 @@
 // 置き場所は絵の名前ごとに下の表で決める。x は場面の中の位置、y は画面の高さ。
 
 import { hidden, shiftAt } from "./relief.js";
+import { OX } from "./haba.js";
 
 const W = 1280;
 const TAU = Math.PI * 2;
@@ -472,7 +473,7 @@ function drawGlint(ctx, e, cam, t, idx) {
     const u = (tt % cyc) / cyc;
     const gen = e.fixed ? 0 : Math.floor(tt / cyc) % 97;
     const X = e.x0 + rnd(s, 3 + gen) * (e.x1 - e.x0);
-    if (X - cam < -120 || X - cam > W + 120) continue;
+    if (X - cam < -OX - 120 || X - cam > W + OX + 120) continue;
     const ky = rnd(s, 5 + gen);
     const y = e.y0 + ky * (e.y1 - e.y0);
     const x = X - cam + shiftAt(X, y + 100);
@@ -491,7 +492,7 @@ function drawGlint(ctx, e, cam, t, idx) {
 
 function drawBirds(ctx, e, cam, t, idx, sceneW) {
   const n = Math.ceil(e.n * q);
-  const span = sceneW * 0.5 + W + 240;
+  const span = sceneW * 0.5 + W + 2 * OX + 240;
   ctx.strokeStyle = e.col;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -501,8 +502,8 @@ function drawBirds(ctx, e, cam, t, idx, sceneW) {
     const g = idx * 31 + Math.floor(i / 3);
     const dir = rnd(g, 1) < 0.5 ? -1 : 1;
     const sp = 16 + rnd(g, 2) * 22;
-    const x = wrap(rnd(g, 3) * span + (i % 3) * 34 + dir * sp * t, span) - 120 - cam * 0.5;
-    if (x < -20 || x > W + 20) continue;
+    const x = wrap(rnd(g, 3) * span + (i % 3) * 34 + dir * sp * t, span) - 120 - OX - cam * 0.5;
+    if (x < -OX - 20 || x > W + OX + 20) continue;
     const y = e.y0 + rnd(g, 4) * (e.y1 - e.y0) + (i % 3) * 9 + Math.sin(t * 0.5 + s) * 6;
     const size = 4 + rnd(s, 5) * 3;
     // はばたきと、すべるような間を混ぜる
@@ -518,7 +519,7 @@ function drawBirds(ctx, e, cam, t, idx, sceneW) {
 function drawDrift(ctx, e, cam, t, idx) {
   const n = Math.ceil(e.n * q);
   const area = e.x0 !== undefined;
-  const xs = area ? e.x1 - e.x0 : W + 80;
+  const xs = area ? e.x1 - e.x0 : W + 2 * OX + 80;
   const y0 = e.y0 ?? 0;
   const ys = (e.y1 ?? 700) - y0;
   ctx.fillStyle = `rgb(${e.col})`;
@@ -530,8 +531,8 @@ function drawDrift(ctx, e, cam, t, idx) {
       rnd(s, 3) * xs + e.vx * k * t + sway - (area ? 0 : cam * 1.15),
       xs,
     );
-    x = area ? e.x0 + x - cam : x - 40;
-    if (x < -10 || x > W + 10) continue;
+    x = area ? e.x0 + x - cam : x - 40 - OX;
+    if (x < -OX - 10 || x > W + OX + 10) continue;
     const y = y0 + wrap(rnd(s, 4) * ys + e.vy * k * t, ys);
     let a = e.a;
     if (e.blink)
@@ -557,7 +558,7 @@ function drawEmber(ctx, e, cam, t, idx) {
     const u = ((t + rnd(s, 2) * cyc) % cyc) / cyc;
     const x =
       e.x + (rnd(s, 3) - 0.5) * e.sp + Math.sin(u * 7 + s) * 10 + u * 24 - cam + dx;
-    if (x < -10 || x > W + 10) continue;
+    if (x < -OX - 10 || x > W + OX + 10) continue;
     const y = e.y - u * e.h * (0.6 + rnd(s, 4) * 0.4);
     ctx.globalAlpha = (1 - u) * 0.9;
     ctx.fillStyle = e.col[u < 0.4 ? 0 : 1];
@@ -568,7 +569,7 @@ function drawEmber(ctx, e, cam, t, idx) {
 
 function drawGlow(ctx, e, cam, t, idx) {
   const x = e.x - cam + shiftAt(e.x, e.y + 100);
-  if (x < -e.r || x > W + e.r) return;
+  if (x < -OX - e.r || x > W + OX + e.r) return;
   // 火のゆらぎ：速さのちがう波を重ねる
   const f =
     0.78 + 0.12 * Math.sin(t * 9.1 + idx) + 0.1 * Math.sin(t * 14.3 + idx * 2);
@@ -582,7 +583,7 @@ function drawGlow(ctx, e, cam, t, idx) {
 
 function drawRays(ctx, e, cam, t, idx) {
   const x = e.x - cam + shiftAt(e.x, e.y + 100);
-  if (x < -e.len || x > W + e.len) return;
+  if (x < -OX - e.len || x > W + OX + e.len) return;
   const im = raySprite();
   ctx.globalCompositeOperation = "lighter";
   for (let i = 0; i < e.n; i++) {
@@ -600,7 +601,7 @@ function drawRays(ctx, e, cam, t, idx) {
 
 function drawDrip(ctx, e, cam, t, idx) {
   const x = e.x - cam + shiftAt(e.x, e.y1 + 100);
-  if (x < -40 || x > W + 40) return;
+  if (x < -OX - 40 || x > W + OX + 40) return;
   const u = (t + rnd(idx, 1) * e.per) % e.per;
   const fall = Math.sqrt((2 * (e.y1 - e.y0)) / 1500); // 落ちきるまでの秒
   if (u < fall) {
@@ -619,7 +620,7 @@ function drawDrip(ctx, e, cam, t, idx) {
 
 function drawSmoke(ctx, e, cam, t, idx) {
   const x0 = e.x - cam + shiftAt(e.x, e.y + 100);
-  if (x0 < -160 || x0 > W + 60) return;
+  if (x0 < -OX - 160 || x0 > W + OX + 60) return;
   const im = glowSprite(e.col);
   const n = Math.ceil(e.n * q);
   for (let i = 0; i < n; i++) {
@@ -633,7 +634,7 @@ function drawSmoke(ctx, e, cam, t, idx) {
 }
 function drawYura(ctx, e, cam, t) {
   const x = e.x - cam + shiftAt(e.x, e.y + 100);
-  if (x < -100 || x > W + 100) return;
+  if (x < -OX - 100 || x > W + OX + 100) return;
   for (let i = 0; i < 4; i++) {
     const u = (t * 0.62 + i / 4) % 1;
     const n = 12;
@@ -651,7 +652,7 @@ function drawYura(ctx, e, cam, t) {
 function drawSweep(ctx, e, cam, t) {
   const x = e.x - cam + shiftAt(e.x, e.y + 100);
   const f = Math.abs(Math.sin(t * 0.62)) ** 14;
-  if (f < 0.02 || x < -e.r || x > W + e.r) return;
+  if (f < 0.02 || x < -OX - e.r || x > W + OX + e.r) return;
   ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = e.a * f;
   ctx.drawImage(glowSprite(e.col), x - e.r, e.y - e.r, e.r * 2, e.r * 2);

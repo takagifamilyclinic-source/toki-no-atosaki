@@ -26,14 +26,17 @@ import { drawArt, drawWhite, coming } from "./art.js";
 import { drawCel, blowCel, breath } from "./motion.js";
 import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.js";
 import { W, H } from "./data/world.js";
+import { OX, HL, nuru } from "./haba.js";
+import { kaku } from "./ji.js";
 import { newIsari, stepIsari, drawIsari, drawLamp, drawTide, drawFather, wade, hear } from "./isari.js";
 
 const heroPos = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
 let form = [];
 const foePos = (j) => form[j] || { x: 800 + j * 150, y: 452 + (j % 2) * 34 };
 const PANEL_Y = 548;
-const CMD = { x: 16, y: PANEL_Y, w: 424, h: 164 };
-const STAT = { x: 450, y: PANEL_Y, w: 814, h: 164 };
+// 下の窓。広い画面では、左右へ HL ずつ広げる
+const CMD = { get x() { return 16 - HL; }, y: PANEL_Y, w: 424, h: 164 };
+const STAT = { get x() { return 450 - HL; }, y: PANEL_Y, get w() { return 814 + 2 * HL; }, h: 164 };
 
 // わざ・道具の名前 → 演出の種類
 const FX = {
@@ -222,12 +225,12 @@ export function createSession(s, battleId, canLeave = false) {
     list.push({ back: true, label: "もどる" });
     // どうぐは数が多いので3列。ほかは1列。下の窓のすぐ上に、下から積む
     const cols = page === "item" && list.length > 6 ? 3 : 1;
-    const cw = cols === 3 ? 410 : 640;
+    const cw = cols === 3 ? 410 + Math.floor((2 * HL) / 3) : 700;
     const rows = Math.ceil(list.length / cols);
     const top = PANEL_Y - 10 - rows * 58;
     return list.map((it, i) => ({
       ...it,
-      x: 16 + (i % cols) * (cw + 9),
+      x: CMD.x + (i % cols) * (cw + 9),
       y: top + Math.floor(i / cols) * 58,
       w: cw,
       h: 52,
@@ -715,7 +718,7 @@ export function createSession(s, battleId, canLeave = false) {
       const on = k < 0.28 || (k > 0.36 && k < 0.62);
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = `rgba(214,232,255,${0.34 * Math.max(0, 1 - k * 2.4)})`;
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
       if (on) {
         const seed = k < 0.3 ? 1 : 2;
         for (const [w, c] of [[17, "rgba(140,190,255,0.5)"], [6, "rgba(255,255,255,0.95)"]]) {
@@ -732,7 +735,7 @@ export function createSession(s, battleId, canLeave = false) {
       // 硝子の波が割れて、かけらが飛び、きらめきながら落ちる
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = `rgba(224,244,255,${0.5 * Math.max(0, 1 - k * 4)})`;
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
       for (let i = 0; i < 34; i++) {
         const an = (i / 34) * Math.PI * 2 + (i % 5) * 0.21;
         const v = 150 + ((i * 67) % 210);
@@ -856,7 +859,7 @@ export function createSession(s, battleId, canLeave = false) {
       }
       if (trio) {
         ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.max(0, 1 - k * 3)})`;
-        ctx.fillRect(0, 0, W, H);
+        nuru(ctx);
       }
     } else if (f.kind === "motif") drawMotif(ctx, f, k);
     else if (f.kind === "linkhit") {
@@ -864,7 +867,7 @@ export function createSession(s, battleId, canLeave = false) {
       const gold = f.trio;
       ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.max(0, 1 - k * 5)})`;
-      ctx.fillRect(-20, -20, W + 40, H + 40);
+      nuru(ctx, -20, H + 40);
       ctx.globalCompositeOperation = "lighter";
       const tint = f.tint || [];
       const c1 = gold ? "255,214,120" : tint[0] || "150,220,255";
@@ -959,7 +962,7 @@ export function createSession(s, battleId, canLeave = false) {
     if (a <= 0) return;
     ctx.save();
     ctx.fillStyle = `rgba(4,8,20,${0.62 * a})`;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
     // 技に入る人の足もとから、光が立つ
     ctx.globalCompositeOperation = "lighter";
     st.ids.forEach((id, n) => {
@@ -984,15 +987,17 @@ export function createSession(s, battleId, canLeave = false) {
     const half = 108 * open * (t < st.band ? 1 : a);
     const y0 = mid - half;
     const y1 = mid + half;
+    // 帯は、画面の左右のはしまで（傾きは、枠の中と同じ）
+    const kata = (26 * (W + 2 * OX)) / W;
     ctx.beginPath();
-    ctx.moveTo(0, y0 + 26);
-    ctx.lineTo(W, y0 - 26);
-    ctx.lineTo(W, y1 - 26);
-    ctx.lineTo(0, y1 + 26);
+    ctx.moveTo(-OX, y0 + kata);
+    ctx.lineTo(W + OX, y0 - kata);
+    ctx.lineTo(W + OX, y1 - kata);
+    ctx.lineTo(-OX, y1 + kata);
     ctx.closePath();
     ctx.save();
     ctx.clip();
-    const g = ctx.createLinearGradient(0, 0, W, 0);
+    const g = ctx.createLinearGradient(-OX, 0, W + OX, 0);
     if (gold) {
       g.addColorStop(0, "#3a2408");
       g.addColorStop(0.45, "#b8821e");
@@ -1003,12 +1008,12 @@ export function createSession(s, battleId, canLeave = false) {
       g.addColorStop(1, "#0c1a36");
     }
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, 420);
+    nuru(ctx, 0, 420);
     // 流れる線
     ctx.strokeStyle = "rgba(255,255,255,0.28)";
     ctx.lineWidth = 3;
     for (let i = 0; i < 16; i++) {
-      const x = W + 300 - ((t * 2.6 + i * 137) % (W + 600));
+      const x = W + OX + 300 - ((t * 2.6 + i * 137) % (W + 2 * OX + 600));
       const y = mid - 120 + ((i * 53) % 240);
       const len = 140 + ((i * 71) % 180);
       ctx.beginPath();
@@ -1054,10 +1059,10 @@ export function createSession(s, battleId, canLeave = false) {
     ctx.strokeStyle = gold ? "#ffd978" : "#a8dcf2";
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(0, y0 + 26);
-    ctx.lineTo(W, y0 - 26);
-    ctx.moveTo(0, y1 + 26);
-    ctx.lineTo(W, y1 - 26);
+    ctx.moveTo(-OX, y0 + kata);
+    ctx.lineTo(W + OX, y0 - kata);
+    ctx.moveTo(-OX, y1 + kata);
+    ctx.lineTo(W + OX, y1 - kata);
     ctx.stroke();
     ctx.restore();
   }
@@ -1112,7 +1117,7 @@ export function createSession(s, battleId, canLeave = false) {
     bar(ctx, x, y, 526, 8, f.hp / f.maxHp, f.openT > 0 ? "#ffb04a" : "#e0603a");
     ctx.textAlign = "left";
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 18px sans-serif";
+    ctx.font = "bold 21px sans-serif";
     ctx.fillText(f.name, x, y - 8);
     const marks = [];
     if (f.glow) marks.push(["灯が明るい", "#ffd27a"]);
@@ -1122,8 +1127,8 @@ export function createSession(s, battleId, canLeave = false) {
     if (f.atkMul > 1.01) marks.push(["攻↑", "#ff8a6a"]);
     if (f.atkMul < 0.99) marks.push(["攻↓", "#8fd0ff"]);
     if (f.hurtMul > 1.01) marks.push(["守↓", "#8fd0ff"]);
-    ctx.font = "bold 16px sans-serif";
-    let mx = x + 78;
+    ctx.font = "bold 19px sans-serif";
+    let mx = x + 84;
     for (const [m, c] of marks) {
       ctx.fillStyle = c;
       ctx.fillText(m, mx, y - 9);
@@ -1142,10 +1147,10 @@ export function createSession(s, battleId, canLeave = false) {
     if (f.hp > 0 && (f.stopT > 0 || f.slowT > 0)) {
       ctx.fillStyle = f.stopT > 0 ? "rgba(120,150,220,0.92)" : "rgba(90,110,140,0.9)";
       ctx.beginPath();
-      ctx.roundRect(p.x - 36, p.y - artH - 40, 72, 30, 8);
+      ctx.roundRect(p.x - 36, p.y - artH - 42, 72, 32, 8);
       ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 18px sans-serif";
+      ctx.font = "bold 22px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(f.stopT > 0 ? "止め" : "遅れ", p.x, p.y - artH - 19);
     }
@@ -1208,9 +1213,11 @@ export function createSession(s, battleId, canLeave = false) {
     if (f.shellOn) drawShell(ctx, p.x + dx, p.y + 6, artH, t);
     bar(ctx, p.x - 50, p.y + 14, 100, 8, f.hp / f.maxHp, "#e0603a");
     ctx.fillStyle = "#fff";
-    ctx.font = "18px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(f.name, p.x, p.y + 44);
+    ctx.font = "bold 21px sans-serif";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(8,12,24,0.72)"; // 石だたみや砂の上でも読めるように、ふちを付ける
     // 相手の状態（溜め・盾・太鼓で上がった分・弱らせ）
     const marks = [];
     if (f.shellOn) marks.push(["殻", "#c4ecff"]);
@@ -1219,11 +1226,24 @@ export function createSession(s, battleId, canLeave = false) {
     if (f.atkMul > 1.01) marks.push(["攻↑", "#ffb04a"]);
     if (f.spdMul > 1.01) marks.push(["速↑", "#ffb04a"]);
     if (f.atkMul < 0.99) marks.push(["攻↓", "#8fd0ff"]);
-    ctx.font = "bold 16px sans-serif";
+    const fuda = (text, x, y, iro) => {
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = iro;
+      ctx.fillText(text, x, y);
+    };
+    // 印は名の下。手前に立つ相手は、下が窓に隠れるので、名の右にならべる
+    const yoko = marks.length > 0 && p.y + 66 > PANEL_Y;
+    const naHaba = ctx.measureText(f.name).width;
+    ctx.font = "bold 19px sans-serif";
+    const haba = marks.map((m) => ctx.measureText(m[0]).width + 9);
+    const zen = haba.reduce((v, w) => v + w, 0);
+    let mx = yoko ? p.x + (naHaba - zen) / 2 + 9 : p.x - (zen - 9) / 2;
     marks.forEach((m, i) => {
-      ctx.fillStyle = m[1];
-      ctx.fillText(m[0], p.x + (i - (marks.length - 1) / 2) * 52, p.y + 64);
+      fuda(m[0], mx + (haba[i] - 9) / 2, p.y + (yoko ? 41 : 62), m[1]);
+      mx += haba[i];
     });
+    ctx.font = "bold 21px sans-serif";
+    fuda(f.name, yoko ? p.x - zen / 2 : p.x, p.y + 42, "#fff");
     if (pick && pick.side === "foe") ring(ctx, p.x, p.y - 50, t);
     // 線・輪のわざ：この相手をねらうと何体に当たるか
     if (pick && pick.side === "foe" && pick.cmd.type === "tech") {
@@ -1240,12 +1260,12 @@ export function createSession(s, battleId, canLeave = false) {
 
   ses.draw = (ctx, t) => {
     ctx.fillStyle = "rgba(10,14,24,0.22)";
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
     ctx.save();
     // 連携のあいだは、まわりを少し暗くする
     if (stage && stage.type === "link" && stage.t > stage.band) {
       ctx.fillStyle = `rgba(4,8,20,${0.4 * Math.min(1, (stage.t - stage.band) / 160) * Math.max(0, Math.min(1, (stage.at + 250 - stage.t) / 250))})`;
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
     }
     if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
     b.foes.forEach((f, j) => (f.hp > 0 || isa) && drawFoe(ctx, f, j, t));
@@ -1288,10 +1308,10 @@ export function createSession(s, battleId, canLeave = false) {
       if (h.back && h.hp > 0) {
         ctx.fillStyle = "rgba(14,20,38,0.86)";
         ctx.beginPath();
-        ctx.roundRect(p.x - 62, p.y - 206, 124, 28, 8);
+        ctx.roundRect(p.x - 66, p.y - 209, 132, 32, 8);
         ctx.fill();
         ctx.fillStyle = "#bfe0ff";
-        ctx.font = "bold 17px sans-serif";
+        ctx.font = "bold 22px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("背を向けた", p.x, p.y - 186);
       }
@@ -1301,9 +1321,9 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.roundRect(p.x - 44, p.y - 214, 88, 30, 8);
         ctx.fill();
         ctx.fillStyle = "#fff";
-        ctx.font = "bold 18px sans-serif";
+        ctx.font = "bold 22px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("影縫い", p.x, p.y - 193);
+        ctx.fillText("影縫い", p.x, p.y - 191);
       }
       if (h.guard > 0) {
         ctx.strokeStyle = "#cfd8e3";
@@ -1313,9 +1333,13 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.stroke();
       }
       if (h.hold) {
-        ctx.fillStyle = "#cfd8e3";
-        ctx.font = "16px sans-serif";
+        ctx.font = "bold 21px sans-serif";
         ctx.textAlign = "center";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(8,12,24,0.72)";
+        ctx.strokeText("まつ", p.x, p.y - 128);
+        ctx.fillStyle = "#e6edf5";
         ctx.fillText("まつ", p.x, p.y - 128);
       }
       if (pick && pick.side === "hero") ring(ctx, p.x, p.y - 60, t);
@@ -1334,8 +1358,8 @@ export function createSession(s, battleId, canLeave = false) {
     const me = b.heroes.find((h) => h.id === b.active);
     const root = page === "root" ? buttons() : [];
     if (!root.length && page === "root") {
-      ctx.fillStyle = "#7f8db0";
-      ctx.font = "20px sans-serif";
+      ctx.fillStyle = "#93a1c4";
+      ctx.font = "23px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
         b.result ? "" : me ? "" : "ゲージをためている…",
@@ -1345,6 +1369,10 @@ export function createSession(s, battleId, canLeave = false) {
     }
     // 右：仲間
     win(ctx, STAT);
+    // 左から：名・レベル・体力・わざの力・ゲージ・潮位。広がった分は、ゲージと潮位に回す
+    const yoyu = STAT.w - 814;
+    const G = { x: STAT.x + 510, w: 106 + Math.round(yoyu * 0.55) };
+    const S = { x: G.x + G.w + 24, w: 152 + Math.round(yoyu * 0.45) };
     b.heroes.forEach((h, i) => {
       const y = STAT.y + 40 + i * 48;
       const on = h.id === b.active;
@@ -1354,72 +1382,68 @@ export function createSession(s, battleId, canLeave = false) {
       }
       ctx.textAlign = "left";
       ctx.fillStyle = h.hp <= 0 ? "#ff8f8f" : on ? "#8fd3ee" : "#fff";
-      ctx.font = "bold 24px sans-serif";
-      ctx.fillText(h.name, STAT.x + 22, y);
-      ctx.font = "15px sans-serif";
-      ctx.fillStyle = "#9fb4c8";
-      ctx.fillText("Lv" + h.lv, STAT.x + 112, y);
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(h.name, STAT.x + 18, y);
+      ctx.font = "20px sans-serif";
+      ctx.fillStyle = "#b4c6d8";
+      ctx.fillText("Lv" + h.lv, STAT.x + 106, y);
       if (h.atkDown > 0 || h.slowT > 0) {
         ctx.fillStyle = "#ff9a7a";
-        ctx.font = "bold 13px sans-serif";
-        ctx.fillText((h.atkDown > 0 ? "攻↓" : "") + (h.slowT > 0 ? "遅" : ""), STAT.x + 112, y - 17);
+        ctx.font = "bold 16px sans-serif";
+        ctx.fillText((h.atkDown > 0 ? "攻↓" : "") + (h.slowT > 0 ? "遅" : ""), STAT.x + 102, y - 17);
       }
-      ctx.font = "22px sans-serif";
+      ctx.font = "24px sans-serif";
       ctx.fillStyle =
         h.hp <= 0 ? "#ff8f8f" : h.hp < h.maxHp * 0.3 ? "#ffd27a" : "#fff";
       ctx.textAlign = "right";
       ctx.fillText(
         h.hp > 0 ? h.hp + " / " + h.maxHp : "たおれた",
-        STAT.x + 320,
+        STAT.x + 328,
         y,
+        136,
       );
       ctx.fillStyle = "#b9c8ff";
-      ctx.fillText(h.tp + " / " + h.maxTp, STAT.x + 450, y);
+      ctx.fillText(h.tp + " / " + h.maxTp, STAT.x + 492, y, 124);
       ctx.textAlign = "left";
-      ctx.font = "13px sans-serif";
-      ctx.fillStyle = "#9fb4c8";
-      ctx.fillText("体", STAT.x + 172, y - 20);
-      ctx.fillText("力", STAT.x + 352, y - 20);
-      bar(ctx, STAT.x + 172, y + 6, 148, 5, h.hp / h.maxHp, "#6fcf7f");
+      ctx.font = "19px sans-serif";
+      ctx.fillStyle = "#b4c6d8";
+      ctx.fillText("体", STAT.x + 168, y - 1);
+      ctx.fillText("力", STAT.x + 344, y - 1);
+      bar(ctx, STAT.x + 168, y + 6, 160, 6, h.hp / h.maxHp, "#6fcf7f");
       bar(
         ctx,
-        STAT.x + 352,
+        STAT.x + 344,
         y + 6,
-        98,
-        5,
+        148,
+        6,
         h.maxTp ? h.tp / h.maxTp : 0,
         "#8f9cf0",
       );
       bar(
         ctx,
-        STAT.x + 474,
-        y - 14,
-        170,
-        16,
+        G.x,
+        y - 16,
+        G.w,
+        18,
         h.gauge / 100,
         h.gauge >= 100 ? "#8fd3ee" : "#4d7fa8",
       );
     });
     ctx.textAlign = "left";
     ctx.fillStyle = "#e8c56a";
-    ctx.font = "18px sans-serif";
-    ctx.fillText("潮位", STAT.x + 668, STAT.y + 34);
-    ctx.font = "14px sans-serif";
-    ctx.fillText(
-      b.tide >= 100 ? "満ちた！" : "満タンで奥義",
-      STAT.x + 668,
-      STAT.y + 128,
-    );
+    ctx.font = "22px sans-serif";
+    ctx.fillText("潮位", S.x, STAT.y + 35);
+    kaku(ctx, b.tide >= 100 ? "満ちた！" : "満タンで奥義", S.x, STAT.y + 140, S.w, 21, 17);
     // 潮位は、たてに満ちる
-    const tx = STAT.x + 668;
-    const ty = STAT.y + 44;
+    const tx = S.x;
+    const ty = STAT.y + 47;
     ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(tx - 1, ty - 1, 124, 66);
+    ctx.fillRect(tx - 1, ty - 1, S.w + 2, 66);
     ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(tx, ty, 122, 64);
+    ctx.fillRect(tx, ty, S.w, 64);
     const th = (64 * Math.min(100, b.tide)) / 100;
     ctx.fillStyle = b.tide >= 100 ? "#e8c56a" : "#5d9fc4";
-    ctx.fillRect(tx, ty + 64 - th, 122, th);
+    ctx.fillRect(tx, ty + 64 - th, S.w, th);
 
     // 命令の札
     for (const k of buttons()) {
@@ -1451,19 +1475,18 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.fill();
         ctx.textAlign = "left";
         ctx.fillStyle = k.off ? "#5f6b85" : "#fff";
-        ctx.font = "23px sans-serif";
-        ctx.fillText(k.label, k.x + 14, k.y + (k.note ? 24 : 34));
+        ctx.font = "24px sans-serif";
+        ctx.fillText(k.label, k.x + 14, k.y + (k.note ? 24 : 35));
         if (k.right) {
           ctx.textAlign = "right";
           ctx.fillStyle = k.off ? "#5f6b85" : "#b9c8ff";
-          ctx.font = "18px sans-serif";
+          ctx.font = "22px sans-serif";
           ctx.fillText(k.right, k.x + k.w - 14, k.y + 24);
           ctx.textAlign = "left";
         }
         if (k.note) {
-          ctx.fillStyle = k.off ? "#c98a8a" : "#9fb4c8";
-          ctx.font = "14px sans-serif";
-          ctx.fillText(k.note, k.x + 14, k.y + 44, k.w - 28);
+          ctx.fillStyle = k.off ? "#d99a9a" : "#b4c6d8";
+          kaku(ctx, k.note, k.x + 14, k.y + 46, k.w - 28, 19, 16);
         }
       }
     }
@@ -1519,8 +1542,7 @@ export function createSession(s, battleId, canLeave = false) {
       win(ctx, { x: W / 2 - 320, y: 220, w: 640, h: (canLeave ? 190 : 120) + (hint ? 40 : 0) });
       if (hint) {
         ctx.fillStyle = "#ffe08a";
-        ctx.font = "20px sans-serif";
-        ctx.fillText(hint, W / 2, canLeave ? 426 : 352);
+        kaku(ctx, hint, W / 2, canLeave ? 428 : 354, 604, 23, 18);
       }
       if (canLeave) {
         ctx.fillStyle = "#2a3a5c";
@@ -1561,7 +1583,7 @@ export function createSession(s, battleId, canLeave = false) {
           size: 24,
         });
         if (ups.length)
-          lines.push({ text: ups.join("　"), color: "#cfd8e3", size: 19 });
+          lines.push({ text: ups.join("　"), color: "#cfd8e3", size: 21 });
         for (const name of r.learned)
           lines.push({
             text: "新しいわざ「" + name + "」を覚えた！",
@@ -1593,7 +1615,7 @@ export function createSession(s, battleId, canLeave = false) {
           ctx.fillText(ln.text, W / 2, y0 + 128 + i * 30);
         });
         ctx.fillStyle = "#9fb4c8";
-        ctx.font = "16px sans-serif";
+        ctx.font = "20px sans-serif";
         ctx.fillText("画面を押すと進む", W / 2, y0 + h - 14);
       }
     }

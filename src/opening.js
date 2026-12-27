@@ -2,6 +2,7 @@
 // assets/<名前>.mp4 が置いてあれば、絵の代わりにその動画を流す（置くだけで差し替わる）。
 import { ART } from "./art.js";
 import { GENTOU, beams, drawGentou, groupOf, tell } from "./gentou.js";
+import { OX, nuru } from "./haba.js";
 
 const W = 1280;
 const H = 720;
@@ -16,6 +17,7 @@ const CUTS = {
     swing: true,
     fx: "dawn",
     at: [0.6, 0.52],
+    ue: 0.92,
   },
   op_1: {
     a: [1.02, 0, 0.01],
@@ -30,6 +32,7 @@ const CUTS = {
     dur: 16,
     fx: "glass",
     at: [0.5, 0.29],
+    ue: 0.15,
   },
   op_3: {
     a: [1.05, 0.02, 0],
@@ -37,6 +40,7 @@ const CUTS = {
     dur: 18,
     fx: "lamp",
     at: [0.36, 0.52],
+    ue: 0.15,
   },
   op_4: {
     a: [1.18, 0.04, 0.05],
@@ -44,11 +48,12 @@ const CUTS = {
     dur: 16,
     fx: "morning",
     at: [0.42, 0.5],
+    ue: 0.08,
   },
 };
 
 // 絵本の頁。光の効果は付けず、ゆっくり寄るだけ
-const PAGE = (a, b) => ({ a, b, dur: 22 });
+const PAGE = (a, b, ue = 0.4) => ({ a, b, ue, dur: 22 });
 Object.assign(CUTS, {
   // 8章：灯をさげた5人が、灯台の地下へ下りてくる
   op_kage5: { a: [1.03, 0.012, 0], b: [1.13, 0.05, -0.04], dur: 20 },
@@ -58,9 +63,9 @@ Object.assign(CUTS, {
   bk_king: PAGE([1.04, 0, 0], [1.12, 0, -0.01]),
   bk_stop: PAGE([1.1, -0.03, 0], [1.03, 0.02, 0]),
   bk_nawa: PAGE([1.03, 0, 0], [1.12, 0.02, 0.02]),
-  bk_depart: PAGE([1.1, 0.03, 0], [1.03, -0.01, 0]),
+  bk_depart: PAGE([1.1, 0.03, 0], [1.03, -0.01, 0], 0.1),
   bk_lines: PAGE([1.03, 0, 0.01], [1.12, 0, -0.02]),
-  bk_tower: PAGE([1.04, 0.02, 0], [1.12, -0.02, 0]),
+  bk_tower: PAGE([1.04, 0.02, 0], [1.12, -0.02, 0], 0.15),
   bk_refuse: PAGE([1.1, 0, 0], [1.03, 0, 0]),
   bk_mound: PAGE([1.03, -0.01, 0], [1.1, 0.02, 0.01]),
 });
@@ -117,11 +122,15 @@ function place(ctx, name, local, alpha) {
   } else if (video.paused) video.play().catch(() => {});
   const sw = src ? src.videoWidth || src.width : W;
   const sh = src ? src.videoHeight || src.height : H;
-  const s = Math.max(W / sw, H / sh) * z;
+  // 広い画面では、幅に合わせて大きくする。上下に切れる分（amari）は、絵ごとに、上と下のどちらを残すか決める（ue：0＝上〜1＝下）
+  const V = W + 2 * OX;
+  const s0 = Math.max(V / sw, H / sh);
+  const s = s0 * z;
+  const amari = sh * s0 - H;
   const w = sw * s;
   const h = sh * s;
-  const x = (W - w) / 2 + ox * W;
-  const y = (H - h) / 2 + oy * H;
+  const x = (W - w) / 2 + ox * V;
+  const y = (H - h) / 2 + oy * H - ((cut.ue ?? 0.5) - 0.5) * amari;
   ctx.globalAlpha = alpha;
   if (src) ctx.drawImage(src, x, y, w, h);
   return {
@@ -198,13 +207,14 @@ function effects(ctx, p, local, t, alpha) {
       fx === "dawn" ? 0.2 + 0.05 * Math.sin(t * 0.6) : 0.08,
     );
     for (let i = 0; i < 5; i++) {
-      const hx = ((t * (9 + i * 4) + i * 330) % (W + 800)) - 400;
+      const hx = ((t * (9 + i * 4) + i * 330) % (W + 2 * OX + 800)) - 400 - OX;
       glow(ctx, hx, 400 + i * 34, 300, "rgba(230,236,250,A)", 0.07);
     }
   }
   // ただよう光の粒
   for (let i = 0; i < 22; i++) {
-    const px = (rnd(i + 70) * W + t * (6 + rnd(i + 71) * 10)) % W;
+    const V = W + 2 * OX;
+    const px = ((rnd(i + 70) * V + t * (6 + rnd(i + 71) * 10)) % V) - OX;
     const py = H - ((rnd(i + 72) * H + t * (8 + rnd(i + 73) * 14)) % H);
     const a = 0.22 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.3));
     ctx.fillStyle = `rgba(255,236,200,${a})`;
@@ -277,13 +287,13 @@ export function drawMovie(ctx, name, t, text = "", flags = {}, view = null) {
     }
     ctx.globalAlpha = 1 - k;
     ctx.fillStyle = "#0b0f1c";
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
     one(ctx, prev.name, t - prev.t0, t, 1 - k, t - prev.run0);
     return false;
   }
   const k = cur.go ? 1 : Math.min(1, (t - cur.t0) / FADE);
   ctx.fillStyle = "#0b0f1c";
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   if (prev && k < 1) one(ctx, prev.name, t - prev.t0, t, 1, t - prev.run0);
   one(ctx, cur.name, t - cur.t0, t, k, t - cur.run0);
   if (k >= 1 && prev) {
@@ -293,13 +303,13 @@ export function drawMovie(ctx, name, t, text = "", flags = {}, view = null) {
   }
   // 上下の帯と、字の下の影
   ctx.fillStyle = "#05070d";
-  ctx.fillRect(0, 0, W, 46);
-  ctx.fillRect(0, H - 46, W, 46);
+  nuru(ctx, 0, 46);
+  nuru(ctx, H - 46, 46);
   const g = ctx.createLinearGradient(0, 470, 0, H - 46);
   g.addColorStop(0, "rgba(5,7,13,0)");
   g.addColorStop(1, "rgba(5,7,13,0.78)");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 470, W, H - 46 - 470);
+  nuru(ctx, 470, H - 46 - 470);
   return true;
 }
 

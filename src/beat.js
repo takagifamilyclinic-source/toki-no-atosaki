@@ -4,6 +4,7 @@
 // 進み方は createBeat だけで決まる（絵を読まなくても、試験で動かせる）。
 import { ART, layLit, setShade, want } from "./art.js";
 import { W, H } from "./data/world.js";
+import { OX, nuru } from "./haba.js";
 
 const KIND = {
   ishi: {
@@ -221,16 +222,17 @@ function drawIshi(ctx, b, t) {
   const jolt = after > 0 ? Math.max(0, 1 - after / 260) : 0;
   ctx.save();
   ctx.fillStyle = "#070a14";
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   ctx.translate(Math.sin(after * 0.09) * 9 * jolt, Math.cos(after * 0.11) * 6 * jolt);
   if (im) {
     const k = im.width / 1600;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(im, 296 * k, 404 * k, 500 * k, 281 * k, -12, -8, W + 24, H + 16);
+    const u = 500 / (W + 24); // 画面の1が、絵のいくつか
+    ctx.drawImage(im, (296 - OX * u) * k, 404 * k, (500 + 2 * OX * u) * k, 281 * k, -12 - OX, -8, W + 24 + 2 * OX, H + 16);
     ctx.imageSmoothingEnabled = true;
   }
   ctx.fillStyle = "rgba(6,9,22,0.46)";
-  ctx.fillRect(-20, -20, W + 40, H + 40);
+  nuru(ctx, -20, H + 40);
   ctx.globalCompositeOperation = "lighter";
   // 火：ふだんは背が高い。たるむ時だけ、すっと低くなる
   const fire =
@@ -242,7 +244,7 @@ function drawIshi(ctx, b, t) {
   g.addColorStop(0.4, `rgba(230,70,50,${0.24 * fire})`);
   g.addColorStop(1, "rgba(180,30,30,0)");
   ctx.fillStyle = g;
-  ctx.fillRect(-20, -20, W + 40, H + 40);
+  nuru(ctx, -20, H + 40);
   ctx.globalCompositeOperation = "source-over";
   // 石の割れ目。打つと、奥まで走る
   const run = after > 0 ? Math.min(1, after / 130) : 0;
@@ -278,6 +280,7 @@ function drawIshi(ctx, b, t) {
         1300,
         590 + 30 * sag,
       );
+      if (OX) ctx.lineTo(1320 + OX, 590 + 30 * sag - (OX + 20) * (0.21 + 0.28 * sag)); // 広い画面では、同じ向きのまま、はしまで
     },
     1 - 0.25 * sag,
   );
@@ -316,7 +319,7 @@ function drawIshi(ctx, b, t) {
   }
   if (after > 0) {
     ctx.fillStyle = `rgba(255,244,226,${0.62 * Math.max(0, 1 - after / 150)})`;
-    ctx.fillRect(-20, -20, W + 40, H + 40);
+    nuru(ctx, -20, H + 40);
   }
   ctx.restore();
   button(ctx, b, t);
@@ -329,10 +332,10 @@ export function drawNodo(ctx, t, { pull = 0, dim = 0, cut = false, up = 0 } = {}
   const im = ART.op_nodo;
   ctx.save();
   ctx.fillStyle = "#05030a";
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   if (im) {
     const k =
-      Math.max(W / im.width, H / im.height) *
+      Math.max((W + 2 * OX) / im.width, H / im.height) *
       (1.05 + 0.012 * Math.sin(t * 0.7));
     ctx.drawImage(
       im,
@@ -353,7 +356,7 @@ export function drawNodo(ctx, t, { pull = 0, dim = 0, cut = false, up = 0 } = {}
   }
   if (dim) {
     ctx.fillStyle = `rgba(0,0,0,${dim})`;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
   }
   // 糸の根
   const buzz = Math.sin(t * 60) * 1.2;
@@ -404,6 +407,7 @@ export function drawNodo(ctx, t, { pull = 0, dim = 0, cut = false, up = 0 } = {}
       -30,
       700 - 150 * pull,
     );
+    if (OX) ctx.lineTo(-30 - OX, 700 - 150 * pull - (OX * (46 + 24 * pull)) / 220);
     ctx.stroke();
   }
   ctx.restore();
@@ -432,7 +436,7 @@ function drawNe(ctx, b, t) {
   }
   if (b.phase === "hit") {
     ctx.fillStyle = `rgba(255,255,255,${Math.min(0.95, b.t / 200)})`;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
   }
   ctx.restore();
   button(ctx, b, t);

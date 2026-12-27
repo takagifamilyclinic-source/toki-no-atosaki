@@ -1,5 +1,7 @@
 import { newState, ERA_NAME } from "./state.js";
 import { saveTo, loadFrom, hasSave, keepEve, loadEve, markClear, clearInfo } from "./save.js";
+import { saigo, hizuke, nokoru, nokosu as maeNokosu } from "./hikae.js";
+import { akeruHikae } from "./hikaeui.js";
 import { SCENES } from "./data/scenes.js";
 import { PLACES, SEA_ROAM, W, H } from "./data/world.js";
 import { EVENTS } from "./data/script.js";
@@ -46,13 +48,21 @@ import { zenkaiOf } from "./data/zenkai.js";
 import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
 import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
+import { OX, HL, setHaba, nuru } from "./haba.js";
 import { KOKORO_OPEN } from "./data/kokoro.js";
 import { CH8_OPEN } from "./data/ch8.js";
 import { CH9_OPEN } from "./data/ch9.js";
 
-// 音を消す・鳴らすボタン（タイトルは右上、遊んでいるあいだは「もちもの」の右）
-const SND_TITLE = { x: W - 108, y: 24, w: 84, h: 54 };
+// 音を消す・鳴らすボタン（タイトルは左上、遊んでいるあいだは「もちもの」の右）
+const SND_TITLE = { x: 24, y: 24, w: 84, h: 54 };
 const SND_PLAY = { x: 184, y: 76, w: 84, h: 50 };
+// 広い画面では、左右のはしのボタンを、切り欠きにかからない所まで外へ寄せる（muki＝-1 左／1 右）
+function yose(muki, fn) {
+  ctx.save();
+  ctx.translate(muki * HL, 0);
+  fn();
+  ctx.restore();
+}
 const inBtn = (b, px, py) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
 function drawSndBtn(c, b) {
   c.fillStyle = "rgba(16,22,34,0.75)";
@@ -91,7 +101,7 @@ function getStorage() {
     return st;
   } catch {
     const m = {};
-    return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+    return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
   }
 }
 const storage = getStorage();
@@ -136,6 +146,8 @@ const kioku = createKioku(storage); // 過ぎたせりふ
 let yomi = null; // 読み返しか「前回まで」を開いているあいだ
 let yomiAto = null; // いちばんあとに覚えたせりふ
 let ask = null; // 題の画面の確かめ。"fresh"＝はじめから／"eve"＝前の日から
+let hikaeMado = null; // 記録の控えの画面を開いているあいだ
+let hikaeToki = saigo(storage); // さいごに控えをとった時
 let holdId = null; // 早歩きに使っている指
 let screen = "title";
 let target = null; // {x,y}
@@ -203,13 +215,21 @@ function roamView() {
   });
 }
 
+// 切り欠き（カメラの出っぱり）を避けるための、左右の余白。広いほう
+function kirikaki() {
+  const c = getComputedStyle(document.documentElement);
+  return Math.max(0, parseFloat(c.getPropertyValue("--hidari")) || 0, parseFloat(c.getPropertyValue("--migi")) || 0);
+}
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
-  canvas.style.width = Math.floor(W * scale) + "px";
-  canvas.style.height = Math.floor(H * scale) + "px";
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+  const q = setHaba(window.innerWidth, window.innerHeight, kirikaki());
+  // 描く紙の点を、画面の点と1対1にする（2倍より細かくはしない）
+  const ten = window.devicePixelRatio || 1;
+  dpr = Math.min(2, q.scale * ten);
+  canvas.width = Math.round((W + 2 * OX) * dpr);
+  canvas.height = Math.round(H * dpr);
+  const k = (q.scale * ten) / dpr / ten;
+  canvas.style.width = canvas.width * k + "px";
+  canvas.style.height = canvas.height * k + "px";
   snap.width = canvas.width;
   snap.height = canvas.height;
 }
@@ -220,7 +240,7 @@ resize();
 function toLogical(ev) {
   const r = canvas.getBoundingClientRect();
   return {
-    x: ((ev.clientX - r.left) * W) / r.width,
+    x: ((ev.clientX - r.left) * (W + 2 * OX)) / r.width - OX,
     y: ((ev.clientY - r.top) * H) / r.height,
   };
 }
@@ -363,6 +383,9 @@ function startSwitch(era) {
 
 // how＝"fresh" はじめから／"eve" 前の日から／無ければ、つづきから
 function begin(how) {
+  if (how) maeNokosu(storage); // 上書きされる記録を、1つ前として残す
+  // 記録を消さないように、端末に頼んでおく（聞いてくれるかどうかは、端末しだい）
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   s = how === "fresh" ? newState() : (how === "eve" && loadEve(storage)) || loadFrom(storage);
   // 心残り（寄り道）が開いている版かどうか。版が変われば付け直す
   if (KOKORO_OPEN) s.flags.kokoro = true;
@@ -413,9 +436,14 @@ function onDown(ev) {
 function down(px, py, id) {
   unlock();
   if (screen === "title") {
-    if (inBtn(SND_TITLE, px, py)) {
+    if (inBtn(SND_TITLE, px + HL, py)) {
       toggleMute();
       sfx("ok");
+      return;
+    }
+    if (!ask && inBtn(ui.HIKAE_BTN, px - HL, py)) {
+      sfx("open");
+      hikaeMado = akeruHikae(storage, { oto: sfx, tojita: () => { hikaeMado = null; hikaeToki = saigo(storage); } });
       return;
     }
     sfx("ok");
@@ -465,7 +493,7 @@ function down(px, py, id) {
     return;
   }
   if (menuOpen) {
-    const era = ui.hitMenu(px, py);
+    const era = ui.hitMenu(px - HL, py);
     if (era) {
       const c = canSwitch(s, era);
       if (c.ok) startSwitch(era);
@@ -479,20 +507,21 @@ function down(px, py, id) {
     }
     return;
   }
-  if (inBtn(SND_PLAY, px, py)) {
+  const pl = px + HL; // 左のはしへ寄せたボタンの当たり
+  if (inBtn(SND_PLAY, pl, py)) {
     toggleMute();
     sfx("ok");
     return;
   }
-  if (hitYomiBtn(px, py)) return void akeYomi();
-  if (hitBeadBtn(s, px, py)) {
+  if (hitYomiBtn(pl, py)) return void akeYomi();
+  if (hitBeadBtn(s, pl, py)) {
     sfx("open");
     bag = createBeads(s);
     target = null;
     pending = null;
     return;
   }
-  if (hitTeamBtn(s, px, py)) {
+  if (hitTeamBtn(s, pl, py)) {
     sfx("open");
     bag = createTeam(s);
     target = null;
@@ -500,20 +529,20 @@ function down(px, py, id) {
     return;
   }
   const mb = mapBtn();
-  if (mb && px >= mb.x && px <= mb.x + mb.w && py >= mb.y && py <= mb.y + mb.h) {
+  if (mb && inBtn(mb, pl, py)) {
     target = null;
     pending = null;
     exitTo({ to: "map" });
     return;
   }
-  if (hitBagBtn(px, py)) {
+  if (hitBagBtn(pl, py)) {
     sfx("open");
     bag = createBag(s);
     target = null;
     pending = null;
     return;
   }
-  if (s.flags.watch && ui.hitWatch(px, py)) {
+  if (s.flags.watch && ui.hitWatch(px - HL, py)) {
     sfx("open");
     menuOpen = true;
     target = null;
@@ -521,7 +550,7 @@ function down(px, py, id) {
     return;
   }
   const act = nearAct();
-  if (act && Math.hypot(px - ACT.x, py - ACT.y) <= ACT.r + 6) {
+  if (act && Math.hypot(px - HL - ACT.x, py - ACT.y) <= ACT.r + 6) {
     sfx("ok");
     doAct(act);
     return;
@@ -1015,7 +1044,7 @@ function watchScene() {
   if (!old || fade || runner.pic || old.key === key) return;
   if (old.sc && sc) {
     // 話の途中で替わることがあるので、窓の入らない絵を描き直して控える
-    sctx.setTransform(dpr, 0, 0, dpr, 0, -Math.round(up * dpr));
+    sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, -Math.round(up * dpr));
     setLead(old.lead);
     drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy);
     setLead(lead);
@@ -1037,14 +1066,14 @@ function drawNami() {
   if (!nami) return;
   const k = nami.t / nami.dur;
   const e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
-  const x0 = -190 + e * (W + 330);
+  const x0 = -190 - OX + e * (W + 2 * OX + 330);
   const saki = [];
   for (let y = -20; y <= H + 20; y += 20) saki.push([x0 + (H - y) * 0.13 + Math.sin(y / 74 + nami.t * 9) * 22 + Math.sin(y / 31 - nami.t * 13) * 7, y]);
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(W + 400, -20);
+  ctx.moveTo(W + OX + 400, -20);
   for (const [x, y] of saki) ctx.lineTo(x, y);
-  ctx.lineTo(W + 400, H + 20);
+  ctx.lineTo(W + OX + 400, H + 20);
   ctx.closePath();
   ctx.clip();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1124,10 +1153,11 @@ function drawWorld(era) {
 }
 
 function draw() {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, OX * dpr, 0); // 原点は、まんなかの枠（1280×720）の左上
   if (screen === "title") {
-    ui.drawTitle(ctx, time, savedExists, VERSION, ask, (c) => drawTitleArt(c, time, cleared), eveThere);
-    drawSndBtn(ctx, SND_TITLE);
+    ui.drawTitle(ctx, time, savedExists, VERSION, ask, (c) => drawTitleArt(c, time, cleared), eveThere, ask === "fresh" && nokoru(storage));
+    yose(-1, () => drawSndBtn(ctx, SND_TITLE));
+    if (!ask) yose(1, () => ui.drawHikaeBtn(ctx, hikaeToki, hizuke(hikaeToki.t)));
     return;
   }
   if (roll) {
@@ -1160,7 +1190,7 @@ function draw() {
   if (flash) {
     const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
     ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - Math.max(0, k))})`;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
   }
   if (fade) {
     ctx.save();
@@ -1169,20 +1199,22 @@ function draw() {
     ctx.drawImage(snap, 0, 0);
     ctx.restore();
     ctx.fillStyle = `rgba(140,210,240,${0.35 * Math.sin((fade.t / fade.dur) * Math.PI)})`;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
   }
   const here = s.mode === "scene" ? SCENES[s.sceneId] : null;
   const eraName = era === s.era ? eraNameOf(here, ERA_NAME[era]) : ERA_NAME[era];
-  if (!movie) ui.drawLabel(ctx, `${eraName}　${title}`, VERSION);
-  if (s.flags.watch && !runner.busy && !yomi) ui.drawWatch(ctx, s, time, eraName);
-  if (menuOpen) ui.drawMenu(ctx, s);
+  if (!movie) yose(-1, () => ui.drawLabel(ctx, `${eraName}　${title}`, VERSION));
+  if (s.flags.watch && !runner.busy && !yomi) yose(1, () => ui.drawWatch(ctx, s, time, eraName));
+  if (menuOpen) yose(1, () => ui.drawMenu(ctx, s));
   if (!runner.busy && !menuOpen && !yomi) {
-    drawBagBtn(ctx);
-    drawTeamBtn(ctx, s);
-    drawBeadBtn(ctx, s);
-    drawMapBtn(ctx);
-    drawSndBtn(ctx, SND_PLAY);
-    drawYomiBtn(ctx, YOMI_BTN);
+    yose(-1, () => {
+      drawBagBtn(ctx);
+      drawTeamBtn(ctx, s);
+      drawBeadBtn(ctx, s);
+      drawMapBtn(ctx);
+      drawSndBtn(ctx, SND_PLAY);
+      drawYomiBtn(ctx, YOMI_BTN);
+    });
   }
   if (battle) battle.draw(ctx, time);
   drawNami();
@@ -1211,6 +1243,8 @@ function draw() {
 function drawPadUi() {
   const a = yomi ? null : nearAct();
   if (a) {
+    ctx.save();
+    ctx.translate(HL, 0);
     ctx.fillStyle = "rgba(16,22,34,0.72)";
     ctx.beginPath();
     ctx.arc(ACT.x, ACT.y, ACT.r, 0, Math.PI * 2);
@@ -1222,6 +1256,7 @@ function drawPadUi() {
     ctx.font = "28px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(a.label, ACT.x, ACT.y + 10);
+    ctx.restore();
   }
   if (padTouch && screen === "play") {
     const d = padNow();
@@ -1290,7 +1325,7 @@ function focusRects() {
     return [];
   }
   if (bag) return bag.rects ? bag.rects() : [];
-  if (menuOpen) return ui.menuRects();
+  if (menuOpen) return ui.menuRects().map((b) => ({ ...b, x: b.x + HL }));
   return [];
 }
 
@@ -1326,7 +1361,7 @@ function pollPad() {
   const r = readPad(gp, gpPrev);
   gpPrev = r;
   gpDir = r.dir;
-  if (!gp) return;
+  if (!gp || hikaeMado) return;
   if (r.a || r.b || r.start || r.bag || r.team || r.bead || r.tap.x || r.tap.y) gpUsed = true;
   if (yomi) {
     if (r.held.y && !yomi.mae) yomi.scroll(-r.held.y * 14);
@@ -1462,4 +1497,5 @@ window.__toki = {
       ? visibleExits(SCENES[s.sceneId], s.flags).map((e) => e.to)
       : [],
   cam: () => (s.mode === "scene" ? sceneCam(SCENES[s.sceneId], s.x) : 0),
+  haba: () => ({ OX, HL, dpr }),
 };

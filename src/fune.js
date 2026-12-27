@@ -4,6 +4,7 @@
 //   oku ＝陸に置く船。背景と同じ大きさで作ってある絵（tools/fune.py）を、box の所へ。soko＝地面にふれる線（左・右の端）
 import { ART, setShade, layLit } from "./art.js";
 import { shiftAt } from "./relief.js";
+import { OX, sen } from "./haba.js";
 
 const W = 1280, UP = 100;
 const KISSUI = 468 / 520; // 絵の上から、ここまでが水の上
@@ -72,7 +73,7 @@ function uku(ctx, o, q, cam, t, name, im) {
   const d = shiftAt(q.X, q.Y + 4) - cam, X = q.X + d, Y = q.Y - UP;
   const w = (q.h * im.width) / im.height, m = q.flip ? -1 : 1;
   const l = X + (m > 0 ? TOMO : -SAKI) * w, r = X + (m > 0 ? SAKI : -TOMO) * w;
-  if (r + 90 < 0 || l - 90 > W) return;
+  if (r + 90 < -OX || l - 90 > W + OX) return;
   // 水ぎわの線：船の腹の丸みで、まんなかが手前（下）へふくらむ
   const line = (x) => {
     const u = Math.max(-1, Math.min(1, ((x - l) / (r - l)) * 2 - 1));
@@ -82,7 +83,7 @@ function uku(ctx, o, q, cam, t, name, im) {
   ctx.save();
   if (q.kaku) for (const k of q.kaku) {
     ctx.beginPath();
-    ctx.rect(-10, -200, W + 20, 1200);
+    ctx.rect(-OX - 10, -200, W + 2 * OX + 20, 1200);
     path(ctx, k, cam);
     ctx.clip("evenodd");
   }
@@ -100,9 +101,10 @@ function uku(ctx, o, q, cam, t, name, im) {
     ctx.save();
     ctx.translate(X, 0);
     ctx.scale(m, 1);
+    const at = sen(ctx);
     for (let y = 0; y < c.height; y += n) {
       const k = Math.sin(t * 1.9 + y * 0.31) * (0.8 + y * 0.035) + Math.sin(t * 1.1 - y * 0.12) * (y * 0.02);
-      ctx.drawImage(c, 0, y, c.width, n, -c.width / 2 + k, Y + 4 + y, c.width, n);
+      ctx.drawImage(c, 0, y, c.width, n, -c.width / 2 + k, at(Y + 4 + y), c.width, at(Y + 4 + y + n) - at(Y + 4 + y));
     }
     ctx.restore();
     ctx.restore();

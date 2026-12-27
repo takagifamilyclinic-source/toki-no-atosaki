@@ -1,5 +1,6 @@
 // 読み返し（過ぎたせりふをさかのぼる）と、「前回まで」（つづきから始めた時に、ここまでの話を短く見せる）
 import { W, H } from "./data/world.js";
+import { nuru } from "./haba.js";
 import { wrapText } from "./wrap.js";
 import { zenkaiOf } from "./data/zenkai.js";
 
@@ -120,7 +121,7 @@ export function createYomi(kioku, flags, mae = false) {
     rects: () => (mae ? [] : z ? [KIRI, TOJI] : [TOJI]),
     draw(c, time) {
       c.fillStyle = mae ? `rgba(8,12,20,${0.86 * Math.min(1, t / 0.4)})` : "#0b101b";
-      c.fillRect(0, 0, W, H);
+      nuru(c);
       if (men === "mae") maeDraw(c, time);
       else logDraw(c);
       if (mae) return;

@@ -3,6 +3,7 @@
 // 竿・灯・父の白い糸・戻ってくる海は、ここで描く。
 import { ART, want, drawArt } from "./art.js";
 import { W, H } from "./data/world.js";
+import { OX, nuru } from "./haba.js";
 
 const N = 8;
 export const ISA_ART = Array.from({ length: N }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat();
@@ -94,7 +95,7 @@ export function drawIsari(ctx, st, hit = 0) {
   // 灯が明るい時は、まわりが沈む
   if (st.glow > 0.02) {
     ctx.fillStyle = `rgba(2,3,10,${0.42 * st.glow})`;
-    ctx.fillRect(-20, -20, W + 40, H + 40);
+    nuru(ctx, -20, H + 40);
   }
   const ok = pair(ctx, "a", k, 1, p.x, p.y);
   ctx.globalCompositeOperation = "lighter";
@@ -121,7 +122,7 @@ export function drawIsari(ctx, st, hit = 0) {
     ctx.fillRect(470 + i * 14, 430, 14, 130);
   }
   ctx.globalAlpha = 1;
-  ctx.fillRect(666, 430, W - 666, 130);
+  ctx.fillRect(666, 430, W + OX - 666, 130);
   thread(ctx, st, p);
   // 竿
   const r = { x: p.x + ROOT.x * BOX.w, y: p.y + ROOT.y * BOX.h };
@@ -217,16 +218,16 @@ export function drawTide(ctx, st, front) {
   ctx.save();
   if (!front) {
     // 沖（右）から左へ、ぬれて光る
-    const edge = 1280 - 1380 * wet;
+    const edge = 1280 + OX - (1380 + 2 * OX) * wet;
     const g = ctx.createLinearGradient(edge - 90, 0, edge + 190, 0);
     g.addColorStop(0, "rgba(18,40,74,0)");
     g.addColorStop(1, `rgba(18,40,74,${0.62 + 0.22 * deep})`);
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(W, 424);
-    for (let x = W; x >= -20; x -= 40) ctx.lineTo(x, 424 + Math.sin(x * 0.021 + t * 1.1) * 4);
-    ctx.lineTo(-20, 560);
-    ctx.lineTo(W, 560);
+    ctx.moveTo(W + OX, 424);
+    for (let x = W + OX; x >= -OX - 20; x -= 40) ctx.lineTo(x, 424 + Math.sin(x * 0.021 + t * 1.1) * 4);
+    ctx.lineTo(-OX - 20, 560);
+    ctx.lineTo(W + OX, 560);
     ctx.fill();
   }
   // さざ波の光
@@ -238,7 +239,7 @@ export function drawTide(ctx, st, front) {
     ctx.strokeStyle = `rgba(150,200,255,${a})`;
     ctx.lineWidth = 1.4 + i * 0.16;
     for (let j = 0; j < 7; j++) {
-      const x = ((j * 211 + i * 97 + t * (16 + i * 5)) % 1500) - 110;
+      const x = ((j * 211 + i * 97 + t * (16 + i * 5)) % (1500 + 2 * OX)) - 110 - OX;
       const len = 60 + ((i * 53 + j * 37) % 90);
       ctx.beginPath();
       ctx.moveTo(x, y);

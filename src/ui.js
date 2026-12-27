@@ -2,6 +2,8 @@ import { ERAS, ERA_NAME } from "./state.js";
 import { canSwitch, WHY_TEXT } from "./era.js";
 import { W, H } from "./data/world.js";
 import { wrapText } from "./wrap.js";
+import { nuru } from "./haba.js";
+import { kaku } from "./ji.js";
 
 export const WATCH = { x: 1196, y: 76, r: 50 };
 const MENU = { x: 880, y: 150, w: 370, row: 78 };
@@ -65,9 +67,8 @@ export function drawWatch(ctx, s, t, name = ERA_NAME[s.era]) {
   }
   ctx.stroke();
   ctx.fillStyle = "#fff";
-  ctx.font = "18px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(name, WATCH.x, WATCH.y - 14);
+  kaku(ctx, name, WATCH.x, WATCH.y - 13, 78, 23, 18);
 }
 
 export function drawMenu(ctx, s) {
@@ -84,9 +85,8 @@ export function drawMenu(ctx, s) {
     ctx.textAlign = "left";
     ctx.fillStyle = c.ok ? "#fff" : "#c8d0d9";
     ctx.fillText(known ? ERA_NAME[era] : "？？？", MENU.x + 22, y + 34);
-    ctx.font = "18px sans-serif";
     ctx.fillStyle = c.ok ? "#8fd3ee" : "#c8d0d9";
-    ctx.fillText(c.ok ? "▶ 押して渡る" : WHY_TEXT[c.why], MENU.x + 22, y + 60);
+    kaku(ctx, c.ok ? "▶ 押して渡る" : WHY_TEXT[c.why], MENU.x + 22, y + 60, MENU.w - 40, 21, 15);
     ctx.font = "26px sans-serif";
   }
 }
@@ -241,7 +241,7 @@ export function hitChoice(view, px, py) {
 
 export function drawChoice(ctx, view) {
   ctx.fillStyle = "rgba(8,12,22,0.55)";
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
   ctx.font = "bold 36px sans-serif";
@@ -309,8 +309,26 @@ export const TITLE_BTN = {
   eve: { x: W / 2 - 180, y: 600, w: 360, h: 62, label: "前の日から" }, // 支度の前へ戻る（控えがある時だけ）
 };
 // 確かめの文。はい＝上の札、やめる＝下の札
+// 題の画面の右下。広い画面では HL だけ外へ寄せて描く（main.js）
+export const HIKAE_BTN = { x: W - 24 - 212, y: 598, w: 212, h: 74 };
+export function drawHikaeBtn(ctx, s, hi) {
+  const b = HIKAE_BTN;
+  ctx.fillStyle = "rgba(16,22,34,0.8)";
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, 14);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.font = "25px sans-serif";
+  ctx.fillText("記録の控え", b.x + b.w / 2, b.y + 32);
+  ctx.fillStyle = s.furui ? "#e8c56a" : "#b4c6d8"; // まだ・7日より前なら、金
+  ctx.font = "20px sans-serif";
+  ctx.fillText(s.t ? hi : "まだありません", b.x + b.w / 2, b.y + 60);
+}
+
 const ASK = {
   fresh: { q: "いまの記録は消えます。はじめからにしますか？", yes: "はい、はじめから" },
+  nokoru: { q: "はじめからにしますか？", so: "いまの記録は、1つ前の記録として残ります。", yes: "はい、はじめから" },
   eve: { q: "いまの記録を、大潮の前の日へ戻します。いいですか？", yes: "はい、前の日から" },
 };
 
@@ -319,24 +337,25 @@ export function hitBtn(b, px, py) {
 }
 
 // ask＝確かめている札の名（fresh・eve）。無ければ null
-export function drawTitle(ctx, t, canContinue, version, ask, art, hasEve = false) {
+export function drawTitle(ctx, t, canContinue, version, ask, art, hasEve = false, nokoru = false) {
+  if (ask === "fresh" && nokoru) ask = "nokoru"; // 「はじめから」でも、いまの記録が残る時
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#22324e");
   g.addColorStop(0.6, "#c9774a");
   g.addColorStop(1, "#f0b060");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   const has = art && art(ctx);
   if (!has) {
     ctx.fillStyle = "rgba(20,24,40,0.6)";
-    ctx.fillRect(0, 560, W, 160);
+    nuru(ctx, 560, 160);
   } else {
     const sh = ctx.createLinearGradient(0, 0, 0, H);
     sh.addColorStop(0, "rgba(10,14,28,0.55)");
     sh.addColorStop(0.45, "rgba(10,14,28,0)");
     sh.addColorStop(1, "rgba(10,14,28,0.5)");
     ctx.fillStyle = sh;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
   }
   ctx.textAlign = "center";
   ctx.shadowColor = "rgba(0,0,0,0.7)";
@@ -381,7 +400,11 @@ export function drawTitle(ctx, t, canContinue, version, ask, art, hasEve = false
     ctx.fillStyle = "#fff";
     ctx.shadowColor = "rgba(0,0,0,0.85)";
     ctx.shadowBlur = 8;
-    ctx.fillText(ASK[ask].q, W / 2, 366);
+    ctx.fillText(ASK[ask].q, W / 2, ASK[ask].so ? 340 : 366);
+    if (ASK[ask].so) {
+      ctx.font = "22px sans-serif";
+      ctx.fillText(ASK[ask].so, W / 2, 376);
+    }
     ctx.shadowBlur = 0;
   }
   ctx.font = "14px sans-serif";

@@ -1,6 +1,8 @@
 // 背景の1枚絵に奥行きを付けて描く（WebGL）。奥行きの絵 dp_<名前>.webp は tools/depth.py が作る。
 // 歩くと、近い物は速く、遠い物はゆっくり動く。人の立つ高さは今までと同じ速さなので、足もとはずれない。
 // WebGL が使えない端末では null を返し、呼んだ側が今までどおり絵をそのまま描く。
+import { OX } from "./haba.js";
+
 export const RW = 1280, RH = 800, TOP = 100; // 絵（高さ900）の上から100〜900を描く
 const FAR = 0.115, NEAR = 0.08; // いちばん遠い所・近い所が、足もととくらべてどれだけ遅く・速く動くか
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
@@ -136,11 +138,16 @@ function groundOf(dp) {
 }
 
 const relOf = (d, g) => (d < g ? ((d - g) / g) * FAR : ((d - g) / (1 - g)) * NEAR);
-export function viewOf(w, x, t) {
-  const span = w - RW;
+// x＝画面の左のはしが絵のどこか、u＝主人公が場面のどのあたりにいるか（0＝左のはし〜1＝右のはし）。
+// 広い画面では、場面のほとんどが一度に見えて画面が流れない。それでも歩けば奥の景色が動くように、柱は u で決める
+let U = null;
+export const setU = (u) => void (U = u);
+export function viewOf(w, x, t, u = null) {
+  const span = w - RW - 2 * OX;
+  const v = u ?? (span > 40 ? Math.max(0, Math.min(1, x / span)) : 0.5);
   return {
     // ずれ0の柱。場面の端では端へ寄せて、絵の外が見えにくいようにする
-    piv: RW * (0.25 + 0.5 * (span > 40 ? Math.max(0, Math.min(1, x / span)) : 0.5)),
+    piv: RW * 0.25 + v * (w - RW * 0.5) - x,
     e: Math.sin(t * 0.45) * 45, // 立ち止まっていても、ゆっくり見る向きがゆれる
   };
 }
@@ -156,6 +163,7 @@ export function shiftAt(X, Y) {
 // 絵の (X, Y) にある遠い物が、画面の sx で手前の物に隠れているか
 export function hidden(X, Y, sx) {
   if (!now) return false;
+  sx += OX; // 画面の左のはしから数える
   const { dp, w, x, v, k } = now, m = groundOf(dp), j = Math.max(0, Math.min(89, Math.round(Y / 10)));
   const r = (q) => relOf(m.map[j * MW + Math.max(0, Math.min(MW - 1, Math.round((q / w) * MW)))] / 255, m.g) * k;
   const f = r(x + sx);
@@ -175,14 +183,15 @@ export function relief(im, dp, bk, w, x, t = 0, k = 1) {
   }
   if (gov.level === 2) return null;
   const z = gov.level ? 4 / 3 : 1;
-  if (cv.width !== RW / z) {
-    cv.width = RW / z;
+  const haba = Math.ceil((RW + 2 * OX) / z);
+  if (cv.width !== haba || cv.height !== RH / z) {
+    cv.width = haba;
     cv.height = RH / z;
     key = "";
   }
-  const v = viewOf(w, x, t);
+  const v = viewOf(w, x, t, U);
   now = { dp, w, x, v, k };
-  const id = [im.src, x.toFixed(2), v.e.toFixed(2), k.toFixed(3)].join();
+  const id = [im.src, x.toFixed(2), v.piv.toFixed(2), v.e.toFixed(2), k.toFixed(3)].join();
   if (id === key) return cv; // 同じ景色を続けて2回描く時（戦い）は、描き直さない
   key = id;
   use(0, im);

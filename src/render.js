@@ -8,7 +8,8 @@ import { drawWakare, wakarePeople, isWakare } from "./wakare.js";
 import { drawButai, drawKiri, drawTomoshi, butaiPeople, ageta } from "./butai.js";
 import { drawArt, drawBg, setShade, ART, coming, bgComing, want } from "./art.js";
 import { ugokiAt } from "./ugoki.js";
-import { shiftAt } from "./relief.js";
+import { shiftAt, setU } from "./relief.js";
+import { OX, HL, SUNA, nuru, kumo } from "./haba.js";
 import { drawAmbient } from "./ambient.js";
 import { isFune, placeOf, inFront, drawFune, drawKobune } from "./fune.js";
 
@@ -203,7 +204,7 @@ function sky(ctx, p, era) {
   g.addColorStop(0, p.sky1);
   g.addColorStop(0.75, p.sky2);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  nuru(ctx);
   if (era === "dusk") {
     ctx.fillStyle = "#ffd08a";
     ctx.beginPath();
@@ -241,10 +242,11 @@ export function drawMap(ctx, s, era, t, actors, roamers = []) {
   if (im) {
     ctx.drawImage(im, 0, 0, W, H);
     if (era === "now" || era === "past") drawAmbient(ctx, "map_" + era, 0, t);
+    kumo(ctx, t, im, era === "dusk" ? SUNA : undefined);
   } else {
     // 絵がまだ読めていないあいだの仮の形
     ctx.fillStyle = era === "dusk" ? "#6b4a5a" : p.sea;
-    ctx.fillRect(0, 0, W, H);
+    nuru(ctx);
     for (const key of ["WEST", "EAST"]) {
       ctx.fillStyle = p.land;
       poly(ctx, SHAPES[key]);
@@ -352,11 +354,11 @@ function prop(ctx, pr, p, cam, era, t) {
   switch (pr.t) {
     case "sea":
       ctx.fillStyle = p.sea;
-      ctx.fillRect(0, 400, W, 160);
+      nuru(ctx, 400, 160);
       break;
     case "drysea":
       ctx.fillStyle = p.sea;
-      ctx.fillRect(0, 420, W, 140);
+      nuru(ctx, 420, 140);
       break;
     case "house":
     case "hut": {
@@ -520,7 +522,7 @@ function prop(ctx, pr, p, cam, era, t) {
       g.addColorStop(0.35, "rgba(6,26,38,0.62)");
       g.addColorStop(1, "rgba(3,14,24,0.95)");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 60, 0, W - x + 80, H);
+      ctx.fillRect(x - 60, 0, W + OX - x + 80, H);
       ctx.strokeStyle = "rgba(190,230,235,0.5)";
       ctx.lineWidth = 3;
       for (let k = 0; k < 3; k++) {
@@ -535,9 +537,9 @@ function prop(ctx, pr, p, cam, era, t) {
     case "room":
     case "cellar":
       ctx.fillStyle = pr.t === "room" ? "#e9dcc3" : "#3b3a40";
-      ctx.fillRect(0, 0, W, H);
+      nuru(ctx);
       ctx.fillStyle = pr.t === "room" ? "#d2c19e" : "#2c2b31";
-      ctx.fillRect(0, 0, W, 120);
+      nuru(ctx, 0, 120);
       break;
     case "table":
       ctx.fillStyle = "#8a6a45";
@@ -622,7 +624,7 @@ function hidamari(ctx, q, cam) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const [x, y, rx, ry, a] of q.tamari || []) {
-    if (x - cam < -rx || x - cam > W + rx) continue;
+    if (x - cam < -OX - rx || x - cam > W + OX + rx) continue;
     ctx.save();
     ctx.translate(x - cam, y);
     ctx.scale(rx, ry);
@@ -652,9 +654,13 @@ export function setLead(v) {
   lead = v;
 }
 
+// 枠の左のはしが、場面のどこか。広げた所（左右に OX）からも、場面の外が見えない所で止める
 export function sceneCam(scene, x) {
-  return Math.max(0, Math.min(scene.width - W, x - W / 2 + lead));
+  if (scene.width < W + 2 * OX) return (scene.width - W) / 2;
+  return Math.max(OX, Math.min(scene.width - W - OX, x - W / 2 + lead));
 }
+// 場面のどのあたりを見ているか（0＝左のはし〜1＝右のはし）。奥行きの動きを決める（relief.js）
+export const sceneU = (scene, x) => (scene.width - W > 40 ? Math.max(0, Math.min(1, (x - W / 2 + lead) / (scene.width - W))) : 0.5);
 
 // 同じ場所の絵を、時刻の色で見せる（bgAlt の tint）。mul＝上から下への色（掛け合わせ）／add＝水平線の明るみ／over＝人の上に薄くかける色
 export const TINTS = {
@@ -674,7 +680,7 @@ export function wash(ctx, tn, t) {
   tn.mul.forEach((c, i) => g.addColorStop([0, 0.42, 0.66, 1][i], c));
   ctx.globalCompositeOperation = "multiply";
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H + 100);
+  nuru(ctx, 0, H + 100);
   const [y, r, rgb, a] = tn.add;
   const k = tn.pulse ? a * (0.72 + 0.28 * Math.sin(t * 0.9)) : a; // 音の消えた海は、底がゆっくり明るむ
   const b = ctx.createLinearGradient(0, y - r, 0, y + r);
@@ -683,7 +689,7 @@ export function wash(ctx, tn, t) {
   b.addColorStop(1, `rgba(${rgb},0)`);
   ctx.globalCompositeOperation = "lighter";
   ctx.fillStyle = b;
-  ctx.fillRect(0, y - r, W, r * 2);
+  nuru(ctx, y - r, r * 2);
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -723,7 +729,7 @@ function waitBg(ctx, t) {
   dark.last = t;
   if (t - dark.since > 12) return false;
   ctx.fillStyle = "#05070d";
-  ctx.fillRect(0, -200, W, H + 400);
+  nuru(ctx, -200, H + 400);
   const a = Math.min(1, (t - dark.since - 1.2) / 0.6);
   if (a > 0) {
     ctx.fillStyle = `rgba(200,212,232,${a * (0.5 + 0.2 * Math.sin(t * 3))})`;
@@ -738,7 +744,7 @@ function liftDark(ctx, t) {
   const a = 1 - (t - dark.last) / 0.4;
   if (a <= 0 || a > 1) return void (dark.since = null);
   ctx.fillStyle = `rgba(5,7,13,${a})`;
-  ctx.fillRect(0, -200, W, H + 400);
+  nuru(ctx, -200, H + 400);
 }
 const nearLight = (at, x) => at.reduce((m, [a, b, soft, k]) => Math.max(m, k * Math.max(0, 1 - Math.max(0, a - x, x - b) / soft)), 0);
 
@@ -749,6 +755,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   const indoor = !scene.outdoor;
   const alt = (scene.bgAlt || []).find((v) => test(v.when, s.flags));
   const bgName = alt ? alt.name : scene.id;
+  setU(sceneU(scene, playerX));
   const painted = drawBg(ctx, "bg_" + bgName, cam, scene.width, t);
   if (!painted && bgComing("bg_" + bgName) && waitBg(ctx, t)) return;
   const foggy = scene.fog && test(scene.fog, s.flags);
@@ -791,9 +798,9 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       ? p.sea
       : p.ground;
   if (!painted) {
-    ctx.fillRect(0, 520, W, 200);
+    nuru(ctx, 520, 200);
     ctx.fillStyle = "rgba(0,0,0,0.08)";
-    ctx.fillRect(0, 520, W, 14);
+    nuru(ctx, 520, 14);
   }
   for (const pr of props)
     if ((pr.par ?? 1) >= 1 && pr.t !== "room" && pr.t !== "cellar")
@@ -806,8 +813,8 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.beginPath();
     const w = Math.max(92, ctx.measureText(e.label).width + 26); // 長い行き先でも、文字が札からはみ出さないように
-    const lx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x)); // 場面の端では、札を内へ寄せる
-    if (x < -w / 2 || x > W + w / 2) continue;
+    const lx = Math.max(w / 2 + 8 - HL, Math.min(W + HL - w / 2 - 8, x)); // 場面の端では、札を内へ寄せる
+    if (x < -OX - w / 2 || x > W + OX + w / 2) continue;
     const ly = e.ly || (e.x < 500 ? (scene.footY || 568) - 172 : 470); // 札の高さ。左の端では人の頭より上、右の端では丸いボタンより下
     ctx.roundRect(lx - w / 2, ly, w, 36, 10);
     ctx.fill();
@@ -936,7 +943,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       if (clipY) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, 0, 1280, clipY);
+        ctx.rect(-OX, 0, W + 2 * OX, clipY);
         ctx.clip();
       }
       const onna = o.id === "kane_chiisai" && here.find((v) => tsunaTe(scene, v, playerX, t));
@@ -959,7 +966,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
   // 人にも、同じ時刻の色を薄くかける
   if (tint) {
     ctx.fillStyle = tint.over;
-    ctx.fillRect(0, 0, W, H + 100);
+    nuru(ctx, 0, H + 100);
   }
   if (foggy) fog(ctx, t, kiriIro, 0.36);
   if (foggy) drawKiri(ctx, cam, scene, s.flags, t, true);
@@ -983,7 +990,7 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     const tw = ctx.measureText(name).width + 24;
     let y = top - 44;
     // 右の丸いボタン（main.js の ACT）と、画面の端をよける
-    const naka = () => Math.max(tw / 2 + 8, Math.min(x, y > 302 && y < 470 ? 1118 - tw / 2 : W - tw / 2 - 8));
+    const naka = () => Math.max(tw / 2 + 8 - HL, Math.min(x, y > 302 && y < 470 ? 1118 + HL - tw / 2 : W + HL - tw / 2 - 8));
     while (put.some((q) => Math.abs(q.y - y) < 36 && Math.abs(q.x - naka()) < (q.w + tw) / 2 + 4)) y -= 38;
     const nx = naka();
     put.push({ x: nx, y, w: tw });
@@ -1081,7 +1088,7 @@ function drawHibi(ctx, x, foot, h, k, t) {
 }
 // 夜と夕方の境い目。しゃぼん玉のような薄い膜（丸みは背景 port_x の絵と同じ。半径584）
 function film(ctx, x, t, k) {
-  if (x > W + 60 || x < -700) return;
+  if (x > W + OX + 60 || x < -OX - 700) return;
   const cx = x + 580;
   const cy = 370;
   const R = 582;
@@ -1162,10 +1169,10 @@ function fog(ctx, t, iro = "hiru", k = 1) {
   g.addColorStop(0.62, `rgba(${moya},${0.78 * koi * k})`);
   g.addColorStop(1, `rgba(${moya},${0.42 * koi * k})`);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1280, 820);
+  nuru(ctx, 0, 820);
   for (let i = 0; i < 5; i++) {
     const w = 760 + i * 90;
-    const x = ((t * (9 + i * 4) + i * 420) % (1280 + w)) - w;
+    const x = ((t * (9 + i * 4) + i * 420) % (W + 2 * OX + w)) - w - OX;
     const y = 150 + i * 104;
     // 横に長い楕円のもや（円のぼかしを縦に3割へつぶす）
     ctx.save();
