@@ -384,7 +384,7 @@ export function yoi(ctx, list) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, o);
       gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
     }
-    q.b.cel = { x: c.x, y: c.y, w: c.cw, h: c.ch, L: c.L, T: c.T, k: ten1 };
+    q.b.cel = { x: c.x, y: c.y, w: c.cw, h: c.ch, L: c.L, T: c.T, k: ten1, hito: r.hito };
   }
   return true;
 }
@@ -440,9 +440,9 @@ export function oku(ctx, b, x, footY, flip = false) {
   const c = b && b.cel;
   if (!c) return false;
   const w = c.w / c.k, h = c.h / c.k;
-  // 画面の点の境目に合わせて置く（ずれると、ぼける）
-  const m = ctx.getTransform();
-  if (!m.b && !m.c && Math.abs(m.a - c.k) < 1e-3) {
+  // 人は、画面の点の境目に合わせて置く（ずれると、動かない時の絵よりぼけて、話しはじめに気づかれる）
+  const m = c.hito && ctx.getTransform();
+  if (m && !m.b && !m.c && Math.abs(m.a - c.k) < 1e-3) {
     const X = (x + (flip ? c.L : -c.L)) * m.a + m.e, Y = (footY - c.T) * m.d + m.f;
     x += (Math.round(X) - X) / m.a;
     footY += (Math.round(Y) - Y) / m.d;
