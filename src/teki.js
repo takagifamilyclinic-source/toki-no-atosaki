@@ -69,7 +69,7 @@ export function sugata(k) {
 }
 
 // 描く前に、いる敵ぜんぶの体をまとめて作っておく。作れなければ false（1枚の絵のまま描く）
-export function sorou(ctx, tk, foes, flash) {
+export function sorou(ctx, tk, foes, flash, bai = 1) {
   const list = [];
   for (const k of tk) {
     const f = foes[k.j];
@@ -77,7 +77,7 @@ export function sorou(ctx, tk, foes, flash) {
     const s = sugata(k), C = k.b.g.C, fl = flash["foe" + k.j] || 0;
     list.push({ b: k.b, h: takasa(f), alpha: s.alpha, kie: s.kie, shiro: Math.min(0.8, Math.max(0, fl) / 160), tasu: C > 0.03 ? [1, 0.3, 0.1, 0.1 * C + 0.03 * C * Math.sin(k.b.g.t * 9)] : null, fuchi: f.kind === "beast" ? [1, 0.96, 0.8] : [0.75, 1, 0.95] });
   }
-  return yoi(ctx, list);
+  return yoi(ctx, list, bai);
 }
 // 1体を置く（弓の弦・灯の光も）。x, y＝足もと
 export function okuTeki(ctx, k, x, y) {

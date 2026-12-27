@@ -23,6 +23,7 @@ import {
   nokori,
 } from "./battle.js";
 import { BATTLES } from "./battle.js";
+import { drawMaku, drawTodome, newHaku } from "./hakuryoku.js";
 import { MONEY, TECHS } from "./data/rpg.js";
 import { person, CHARA, inWater } from "./render.js";
 import { SCENES } from "./data/scenes.js";
@@ -83,6 +84,8 @@ FX[TRIO_NAME] = "trio";
 for (const k of Object.keys(TRIOS)) FX[TRIOS[k].name] = "trio";
 FX["届け先"] = "trio";
 FX["二枚潮"] = "wave";
+const YA_MS = 150; // 矢が飛んでいる時間。当たる瞬間に着くように、先に放つ
+const OOWAZA = { smash2: 1, quake: 1, bolt: 1, boom: 1, trio: 1 }; // 当たった時に、画面が少しだけ寄るわざ
 for (const n of ["凪待ち", "夕映え", "鐘割り"]) FX[n] = "wave";
 const ISA_SE = { glow: ["akari", { rate: 0.8 }], open: ["nawa"], close: ["door", { rate: 0.6 }], lure: ["swirl", { rate: 0.7 }], water: ["wave", { rate: 0.8 }] };
 // 子どもは小さく描く
@@ -136,6 +139,7 @@ export function createSession(s, battleId, canLeave = false) {
   let stage = null;
   let held = null; // 技が当たるまで画面に出しておく、打つ前の様子
   let teki = newTeki(b.foes); // 敵の体（骨で動く）
+  const haku = newHaku(); // 合体技の決めと、とどめの時だけ、画面を寄せて、少しゆっくりにする
   let swung = false; // 打つ音を、踏みこみに合わせて先に鳴らした
   let told = false; // わざの名の音も、もう鳴らした
   let turnOf = null; // いま番が来ている人（番が来た音を1度だけ鳴らす）
@@ -330,7 +334,7 @@ export function createSession(s, battleId, canLeave = false) {
         }
         else if (kind === "slash2" || kind === "smash" || kind === "smash2")
           spawn(kind, p.x, p.y - 50);
-        else if (!kind) spawn(PLAIN[actor] || "slash", p.x, p.y - 50, { from });
+        else if (!kind) PLAIN[actor] === "arrow" && stage || spawn(PLAIN[actor] || "slash", p.x, p.y - 50, { from }); // 矢は、もう放してある
         else spawn("spark", p.x, p.y - 50);
         if (kind === "smash2") shake = 260;
       }
@@ -430,8 +434,10 @@ export function createSession(s, battleId, canLeave = false) {
     if (ai < 0 || !hits.length) return false;
     if (!melee) {
       // 弓・鐘・大きなわざ：その場で構えてから放つ
-      stage = { type: "act", i: ai, t: 0, at: 300, dur: 640 };
+      const ya = !kind && PLAIN[actor] === "arrow", at = ya ? 340 : 300;
+      stage = { type: "act", i: ai, t: 0, at, hanasu: ya ? at - YA_MS : at, dur: 640, kind, mato: hits.filter((e) => e.kind === "hit").map((e) => e.index) };
       lock = stage.dur;
+      if (ya) for (const j of stage.mato) spawn("arrow", foePos(j).x, foePos(j).y - 50, { from: heroPos(ai), t: -stage.hanasu });
       swing(kind, hits, !!named);
       if (named) banner = { text: named.text, t: 1100 };
       return true;
@@ -439,7 +445,7 @@ export function createSession(s, battleId, canLeave = false) {
     // いちばん手前の相手の、すぐ前まで
     const near = hits.reduce((a, e) => (foePos(e.index).x < foePos(a.index).x ? e : a));
     const p = foePos(near.index);
-    stage = { type: "dash", i: ai, tx: p.x - reachOf(near.index), ty: p.y, t: 0, at: 300, dur: 760 };
+    stage = { type: "dash", i: ai, tx: p.x - reachOf(near.index), ty: p.y, t: 0, at: 300, dur: 760, kind, mato: hits.filter((e) => e.kind === "hit").map((e) => e.index) };
     lock = stage.dur;
     swing(kind, hits, !!named);
     if (named) banner = { text: named.text, t: 1100 };
@@ -451,7 +457,7 @@ export function createSession(s, battleId, canLeave = false) {
     const acts = b.acts.filter((j) => b.foes[j].te !== "tame" && b.foes[j].te !== "nige");
     if (!acts.length || isa) return false;
     const { at, dur } = hazu(acts.map((j) => b.foes[j]));
-    stage = { type: "foe", acts, te: Object.fromEntries(acts.map((j) => [j, teOf(b.foes[j])])), t: 0, at, dur };
+    stage = { type: "foe", acts, te: Object.fromEntries(acts.map((j) => [j, teOf(b.foes[j])])), t: 0, at, dur, nushi: acts.find((j) => b.foes[j].big && ["big", "all"].includes(b.foes[j].te)) };
     held = mae;
     lock = dur;
     const named = b.events.find((e) => e.kind === "name");
@@ -532,7 +538,7 @@ export function createSession(s, battleId, canLeave = false) {
     if (stage && stage.type === "link") {
       const run = stage.runs.find((r) => r.id === h.id);
       if (run) c = runCel(run, stage);
-    } else if (stage && stage.i === i) c = blowCel(stage.t, stage.at);
+    } else if (stage && stage.i === i) c = blowCel(stage.t, stage.hanasu ?? stage.at);
     if (c >= 0 && drawCel(ctx, "at_" + h.id, c, x, y, high)) return;
     if (drawCel(ctx, "st_" + h.id, h.hp > 0 ? Math.floor(t * 6 + i * 3) % 8 : 0, x, y, high, back)) return;
     if (coming("st_" + h.id)) return;
@@ -553,10 +559,37 @@ export function createSession(s, battleId, canLeave = false) {
     b.result = v.result;
   }
 
+  // 当たった時に、画面を寄せるか。合体技・とどめ・主の大技・大きなわざだけ。mae＝打つ前の様子
+  // 最後の相手（isa）には、とどめの光を出さない
+  function semeru(st, mae) {
+    const mannaka = (L) => ({ x: L.reduce((n, j) => n + foePos(j).x, 0) / L.length, y: L.reduce((n, j) => n + foePos(j).y - takasa(b.foes[j]) * 0.5, 0) / L.length });
+    if (st.type === "foe") {
+      if (st.nushi === undefined) return;
+      const p = mannaka([st.nushi]);
+      return haku.utsu("uke", p.x, p.y);
+    }
+    const taore = mae ? b.foes.map((f, j) => j).filter((j) => mae.foes[j].hp > 0 && b.foes[j].hp <= 0) : [];
+    if (b.result === "win" && !isa && taore.length) {
+      const nushi = taore.filter((j) => b.foes[j].big), L = nushi.length ? nushi : taore, p = mannaka(L);
+      haku.utsu(nushi.length ? "nushi" : st.trio ? "sannin" : "todome", p.x, p.y);
+      if (st.type !== "link") spawn("todome", p.x, p.y, { dur: nushi.length ? 560 : 420, big: !!nushi.length, ashi: Math.max(...L.map((j) => foePos(j).y)) - p.y });
+      if (nushi.length) {
+        shake = Math.max(shake, 520);
+        sfx("linkhit", { rate: 0.8, vol: 0.7 });
+        duck(0.3, 1.5);
+      }
+    } else if (st.type === "link") haku.utsu(st.trio ? "sannin" : "futari", st.cx, st.cy);
+    else if (OOWAZA[st.kind] && st.mato && st.mato.length) {
+      const p = mannaka(st.mato);
+      haku.utsu("waza", p.x, p.y);
+    }
+  }
+
   function strike() {
-    const st = stage;
+    const st = stage, mae = held;
     held = null;
     drain();
+    semeru(st, mae);
     if (st.type !== "link") lock = Math.max(lock, st.dur - st.at);
     else {
       spawn("linkhit", st.cx, st.cy, { dur: 1000, trio: st.trio, tint: st.ids.map((id) => TINT[id]) });
@@ -578,18 +611,24 @@ export function createSession(s, battleId, canLeave = false) {
     pick = null;
   }
 
-  ses.update = (dtMs) => {
+  // honto＝本当の時間。体・技・数字は dtMs（とどめなどの時は、ゆっくり）で、待ち時間とゆれは honto で進める（戦いが延びないように）
+  ses.update = (honto) => {
+    const dtMs = haku.susumu(honto);
+    if (stage && stage.type === "foe" && stage.nushi !== undefined && stage.t < stage.at) haku.kamaeru(stage.t / stage.at, foePos(stage.nushi).x, foePos(stage.nushi).y - takasa(b.foes[stage.nushi]) * 0.5);
     if (isa) stepIsari(isa, dtMs, b);
     else susumuTeki(teki, held ? held.foes : b.foes, stage && stage.type === "foe" ? stage : null, (j) => nokori(b, b.foes[j]), dtMs);
     for (const p of pops) p.t += dtMs;
     pops = pops.filter((p) => p.t < 900);
-    for (const f of fx) f.t += dtMs;
+    for (const f of fx) {
+      f.t += dtMs;
+      f.h = (f.h || 0) + honto; // 白く光る所は、ゆっくりにしない（長く白むと、見えなくなる）
+    }
     fx = fx.filter((f) => f.t < f.dur);
     for (const k of Object.keys(flash))
-      if ((flash[k] -= dtMs) <= 0) delete flash[k];
-    if (shake > 0) shake -= dtMs;
+      if ((flash[k] -= honto) <= 0) delete flash[k];
+    if (shake > 0) shake -= honto;
     for (const i of Object.keys(uke)) if ((uke[i].t += dtMs) >= 380) delete uke[i];
-    if (banner && (banner.t -= dtMs) <= 0) banner = null;
+    if (banner && (banner.t -= honto) <= 0) banner = null;
     if (stage) {
       const was = stage.t;
       stage.t += stage.fast ? dtMs * 4 : dtMs;
@@ -621,14 +660,14 @@ export function createSession(s, battleId, canLeave = false) {
     }
     if (b.result) {
       if (!endT && b.result === "lose") sfx("lose");
-      endT += dtMs;
+      endT += honto;
       // 知らせは、最後の相手が消えてから
       if (b.result === "win" && !report && endT > 700 && (isa || endT > 2000 || teki.every((k) => k.owari < 0 || kietaka(k))))
         report = { exp: b.reward.exp, gold: b.reward.gold, rows: settle(b, s) };
       return;
     }
     if (lock > 0) {
-      lock -= dtMs;
+      lock = Math.max(lock - honto, stage ? 1 : 0); // 打った人がもどりきるまでは、次へ行かない
       return;
     }
     const mae = !isa && b.foes.some((f) => f.hp > 0 && nokori(b, f) <= dtMs + 1) ? lookNow() : null;
@@ -665,6 +704,7 @@ export function createSession(s, battleId, canLeave = false) {
         stage = null;
         held = null;
         teki = newTeki(b.foes);
+        haku.yameru();
         uke = {};
         banner = null;
         pick = null;
@@ -741,8 +781,9 @@ export function createSession(s, battleId, canLeave = false) {
   }
 
   function drawFx(ctx, f) {
-    if (drawTekiFx(ctx, f)) return;
+    if (drawTekiFx(ctx, f) || f.t < 0) return; // 0より前は、まだ出番ではない
     const k = f.t / f.dur; // 0→1
+    if (f.kind === "todome") return void drawTodome(ctx, f.x, f.y, k, f.big, f.ashi);
     const fade = 1 - k;
     ctx.save();
     ctx.globalAlpha = Math.max(0, fade);
@@ -762,7 +803,7 @@ export function createSession(s, battleId, canLeave = false) {
     } else if (f.kind === "arrow") {
       const sx = f.from ? f.from.x + 30 : f.x - 400;
       const sy = f.from ? f.from.y - 70 : f.y;
-      const q = Math.min(1, k * 2.5);
+      const q = Math.min(1, f.t / YA_MS);
       const hx = sx + (f.x - sx) * q;
       const hy = sy + (f.y - sy) * q - Math.sin(q * Math.PI) * 40;
       ctx.strokeStyle = "#fff2c0";
@@ -944,13 +985,13 @@ export function createSession(s, battleId, canLeave = false) {
       // 合体技が当たった所：白い光、交わる2本の太刀筋、広がる輪、光の筋
       const gold = f.trio;
       ctx.globalAlpha = 1;
-      ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.max(0, 1 - k * 5)})`;
+      ctx.fillStyle = `rgba(255,255,255,${0.72 * Math.max(0, 1 - (f.h || 0) / 150)})`;
       nuru(ctx, -20, H + 40);
       ctx.globalCompositeOperation = "lighter";
       const tint = f.tint || [];
       const c1 = gold ? "255,214,120" : tint[0] || "150,220,255";
       const c2 = tint[1] || c1;
-      const grow = Math.min(1, k * 5);
+      const grow = Math.min(1, k * 5 + (f.h || 0) / 130);
       for (let i = 0; i < 2; i++) {
         const dir = i ? -1 : 1;
         const len = 330 * grow;
@@ -1368,6 +1409,7 @@ export function createSession(s, battleId, canLeave = false) {
     }
   }
 
+  ses.yoru = (ctx) => haku.yoru(ctx); // 背景も、いっしょに寄せる（main.js）
   ses.draw = (ctx, t) => {
     ctx.fillStyle = "rgba(10,14,24,0.22)";
     nuru(ctx);
@@ -1378,7 +1420,8 @@ export function createSession(s, battleId, canLeave = false) {
       nuru(ctx);
     }
     if (shake > 0) ctx.translate(Math.sin(t * 80) * 7, Math.cos(t * 67) * 5);
-    if (!isa) sorou(ctx, teki, b.foes, flash); // この画面の敵を、まとめて作っておく
+    haku.yoru(ctx);
+    if (!isa) sorou(ctx, teki, b.foes, flash, haku.bai()); // この画面の敵を、まとめて作っておく
     b.foes.forEach((f, j) => (f.hp > 0 || isa ? drawFoe(ctx, f, j, t) : drawOwari(ctx, f, j)));
     if (!isa) b.foes.forEach((f, j) => f.hp > 0 && !coming("foe_" + eOf(f)) && drawNafuda(ctx, f, j, t));
     if (isa) {
@@ -1463,6 +1506,7 @@ export function createSession(s, battleId, canLeave = false) {
     for (const f of fx) drawFx(ctx, f);
     if (isa && !b.result) drawBossBar(ctx, b.foes[0]);
     ctx.restore();
+    drawMaku(ctx, haku, nuru);
     if (stage && stage.type === "link") drawLink(ctx, stage);
 
     // 下の窓。左：命令
@@ -1639,6 +1683,8 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fillText(q.text, W / 2, 102);
       ctx.globalAlpha = 1;
     }
+    ctx.save();
+    haku.yoru(ctx);
     for (const p of pops) {
       ctx.globalAlpha = 1 - p.t / 900;
       ctx.strokeStyle = "rgba(0,0,0,0.7)";
@@ -1648,6 +1694,7 @@ export function createSession(s, battleId, canLeave = false) {
       ctx.fillStyle = p.color;
       ctx.fillText(p.text, p.x, p.y - p.t * 0.05);
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
     if (b.result === "lose") {
       const hint = BATTLES[battleId] && BATTLES[battleId].hint;

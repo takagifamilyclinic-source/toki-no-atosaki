@@ -1322,6 +1322,7 @@ function draw() {
   if (battle) {
     // 戦いのあいだは下に窓が出るので、場面を上へずらして地面を見せる
     ctx.save();
+    battle.yoru(ctx);
     ctx.translate(0, -fightUp(s.mode === "scene" ? SCENES[s.sceneId] : null));
     drawWorld(era);
     ctx.restore();

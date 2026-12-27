@@ -381,11 +381,12 @@ export function junbi(name, high, made = 0) {
 
 // 1コマの初めに、その画面に出る敵と人をまとめて描いておく。list＝[{ b: 体（人は cel0＝何コマ目か）, h: 画面での高さ, shiro, tasu:[r,g,b,強さ], kie:0〜1, fuchi, alpha, sh その場の光（書かなければ、いまの光） }]
 // 描けたら true。あとは oku で1体ずつ置く
-export function yoi(ctx, list) {
+// bai＝いま画面が寄っている分（戦いのとどめなど）。寄っていない時の細かさで作って、広げて置く（寄るたびに絵を渡し直すと、引っかかる）
+export function yoi(ctx, list, bai = 1) {
   for (const q of list) if (q.b) q.b.cel = null;
   if (!list.length || !start()) return false;
   maiNo += 1;
-  const m = ctx.getTransform(), ten1 = Math.hypot(m.a, m.b) || 1;
+  const m = ctx.getTransform(), ten1 = (Math.hypot(m.a, m.b) || 1) / bai;
   const SH = shadeNow();
   // 置き場所を、棚に並べるように決める
   let x = 0, y = 0, row = 0, W = 0;
