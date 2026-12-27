@@ -35,7 +35,8 @@ import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
-import { loadArt, wantAll, wantBg } from "./art.js";
+import { loadArt, wantAll, wantBg, yondeoku } from "./art.js";
+import { kaoSaki } from "./kao.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
@@ -300,6 +301,7 @@ function afterArrive(keepTrail = false) {
   if (s.mode === "scene") for (const e of visibleExits(SCENES[s.sceneId], s.flags)) wantBg(bgOf(SCENES[e.to])); // となりの背景も
   if (s.mode === "scene") {
     const ev = enterEvent(SCENES[s.sceneId], s.flags);
+    yondeoku(kaoSaki([ev, ...visibleObjs(SCENES[s.sceneId], s.flags).map((o) => o.event)].map((e) => EVENTS[e]))); // ここで話す人の顔も
     if (ev) runner.start(EVENTS[ev]);
   }
 }

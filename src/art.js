@@ -3,10 +3,19 @@
 import { DEPTHS } from "./data/depths.js";
 import { flat, relief } from "./relief.js";
 import { OX } from "./haba.js";
+import { HITO } from "./data/kao.js";
 
 export const HAVE = [
   "kao_nagi",
   "kao_sayo",
+  "kao_hayase",
+  "kao_ganji",
+  "kao_migiwa",
+  "kao_tsugumi",
+  "kao_hakari",
+  "kao_homura",
+  "kao_father",
+  "kao_mother",
   "pc_nagi",
   "st_nagi",
   "at_nagi",
@@ -354,8 +363,10 @@ export const LATER = [
   "obj_kai",
   "obj_kai2",
   ...Array.from({ length: 8 }, (_, i) => ["isa_" + i + "a", "isa_" + i + "b"]).flat(),
+  ...Object.keys(HITO).map((n) => "kao_" + n).filter((n) => !HAVE.includes(n)), // 町の人の顔（場面に着いた時に、そこにいる人の分を読む）
 ];
 export const wantAll = () => queue(LATER);
+export const yondeoku = queue; // もうすぐ使う絵を、先に読む
 const LATE = new Set(LATER);
 const HAS_ART = new Set([...HAVE, ...LATER]);
 

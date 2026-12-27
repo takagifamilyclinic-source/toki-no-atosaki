@@ -190,7 +190,7 @@ export function drawSay(ctx, view, t) {
     ctx.beginPath();
     ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 8);
     ctx.fill();
-    drawKao(ctx, kao, view, x + 6, y + h - 7, t);
+    drawKao(ctx, kao, view, x + 6, y, y + h - 7, t);
   }
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";

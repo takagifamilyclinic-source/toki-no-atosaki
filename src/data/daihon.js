@@ -1,5 +1,6 @@
 // 台本を、読める文のまま書くための小さな読み手（終章で使う）。
 //   名前「せりふ」       せりふ
+//   名前（悲）「せりふ」 表情つき（会話の顔。src/data/kao_na.js）
 //   ・地の文             地の文（名札なし）
 //   @flag x_a            命令。@goto 場面 x ／ @snd 名 ／ @bgm 名（@bgm だけなら場面の曲へもどす、null は無音）
 //   ?a & !b  :  ;        分かれ道（:＝でなければ、;＝おわり）。条件は & か | のどちらか一方でつなぐ
@@ -53,9 +54,9 @@ export function T(text, parts = {}) {
       top.at.push([name, ...a.map(val)]);
     } else if (l[0] === "・") top.at.push(["say", "", l.slice(1)]);
     else {
-      const m = /^([^「」]+)「(.*)」$/.exec(l);
+      const m = /^([^「」（）]+)(?:（([^（）]+)）)?「(.*)」$/.exec(l);
       if (!m) bad("形がちがう", l);
-      top.at.push(["say", m[1], m[2]]);
+      top.at.push(m[2] ? ["say", m[1], m[3], m[2]] : ["say", m[1], m[3]]);
     }
   }
   if (stack.length !== 1) bad("閉じていない所がある", JSON.stringify(stack[stack.length - 1].fork || stack[stack.length - 1].pick).slice(0, 80));

@@ -149,7 +149,7 @@ export function createRunner(s, opts = {}) {
       const c = queue.shift();
       switch (c[0]) {
         case "say":
-          r.view = { kind: "say", who: c[1], text: c[2], age: 0, shown: 0, len: [...c[2]].length, full: !typing, same: lastWho === c[1] };
+          r.view = { kind: "say", who: c[1], text: c[2], age: 0, shown: 0, len: [...c[2]].length, full: !typing, same: lastWho === c[1], iro: c[3] }; // iro＝会話の顔の表情（src/kao.js）
           lastWho = c[1];
           return;
         case "choice":

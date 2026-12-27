@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { EVENTS } from "../src/data/script.js";
-import { HITO, KAO } from "../src/data/kao.js";
-import { KAO_IRO, NA } from "../src/data/kao_iro.js";
+import { BU, HITO, KAO } from "../src/data/kao.js";
+import { NA } from "../src/data/kao_na.js";
 import { hanasu, mabataki } from "../src/kao.js";
 import { sayMado } from "../src/ui.js";
 import { wrapText } from "../src/wrap.js";
@@ -16,22 +16,23 @@ const walk = (v) => {
 };
 Object.values(EVENTS).forEach(walk);
 
-test("顔の表：台本に無いせりふ・無い表情を書いていない", () => {
-  const aru = new Set(says.map((c) => c[1] + "｜" + c[2]));
-  for (const [who, L] of Object.entries(KAO_IRO)) {
-    assert.ok(HITO[NA[who]], who);
-    for (const [text, iro] of Object.entries(L)) {
-      assert.ok(aru.has(who + "｜" + text), `台本に無い：${who}「${text}」`);
-      assert.ok(KAO[iro], `無い表情：${iro}`);
-    }
+const kaoNashi = new Set(["", "てびき", "弓師", "物売りのせがれ", "砦の子ら", "舟大工の弟子", "鯱党の杭抜き", "鯱党の見張り", // 絵の無い人
+  "昔のホムラ", "若いガンジ", "若いミサゴ"]); // 一枚絵の字幕と、戸の中・上からの声だけの人
+
+test("台本の表情：書けるのは決めた1字だけ。顔の無い人には書いていない", () => {
+  for (const id of Object.values(NA)) assert.ok(HITO[id], id);
+  for (const [, who, text, iro] of says) {
+    assert.ok(NA[who] || kaoNashi.has(who), `顔の決まっていない人：${who}`);
+    if (iro === undefined) continue;
+    const [k, sugata] = iro.split(":");
+    assert.ok(NA[who] && (k in KAO || k === "無"), `${who}「${text}」${iro}`);
+    if (sugata !== undefined) assert.ok(HITO[sugata], iro);
   }
 });
 
 test("顔の部品：どの人にも、どの表情の部品もそろっている", () => {
-  for (const [id, q] of Object.entries(HITO)) {
-    assert.ok(fs.existsSync(`assets/kao_${id}.webp`), id);
-    for (const n of ["dai", "me_tojiru", "me_han", ...Object.values(KAO).flat()]) assert.ok(n in q.bu, `${id} ${n}`);
-  }
+  for (const n of ["dai", "me_tojiru", "me_han", ...Object.values(KAO).flat()]) assert.ok(BU.includes(n), n);
+  for (const id of Object.keys(HITO)) assert.ok(fs.existsSync(`assets/kao_${id}.webp`), id);
 });
 
 test("会話の窓：顔が有っても、左右の余白の無い画面で、文字が3行に収まる", () => {
