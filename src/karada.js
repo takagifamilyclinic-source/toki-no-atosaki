@@ -25,6 +25,7 @@ void main(){
 let gl = null, cv = null, loc = null, off = false, posBuf = null, nIdx = 0;
 const tex = new Map();
 const LIM = 2048;
+let maiNo = 0; // 何コマ目か（そのコマで使っている絵は、捨てない）
 
 function start() {
   if (gl || off) return !off;
@@ -82,7 +83,7 @@ function start() {
   return !off;
 }
 
-// 名 → 骨の表・絵・寸法。w・h＝1コマの大きさ、H＝背の高さ、fy＝足もとの y。敵は assets/foe_<名>、人は絵の名そのまま（仲間は、コマの並んだ1枚の紙）
+// 名 → 骨の表・絵・寸法。w・h＝1コマの大きさ、H＝背の高さ、fy＝足もとの y、y0＝使わない上の段（仲間の歩きのコマ）。敵は assets/foe_<名>、人は絵の名そのまま（仲間は、コマの並んだ1枚の紙）
 const MOTO = new Map();
 export function motoOf(name) {
   let m = MOTO.get(name);
@@ -92,7 +93,8 @@ export function motoOf(name) {
   const c = teki ? null : SHEETS[name], w = c ? c.cw : im.width, h = c ? c.ch : im.height;
   const r = teki || honeHito(name, w, h);
   if (!r) return null;
-  m = { r, im, w, h, H: c ? c.h : h, fy: c ? c.ch - c.foot : h, cols: c ? c.cols : 1 };
+  m = { r, im, w, h, H: c ? c.h : h, fy: c ? c.ch - c.foot : h, cols: c ? c.cols : 1, y0: c ? c.ch : 0 };
+  m.th = im.height - m.y0;
   MOTO.set(name, m);
   return m;
 }
@@ -227,28 +229,61 @@ export function karada(name, tane = 0) {
 
 // 前に出る腕や武器を、絵から切り分ける。切った跡は、まわりの色をのばしてうめる（ume の囲みの中だけ）。nuku＝体から消す所が、切る囲みとちがう時
 // コマの並んだ紙（仲間）では、どのコマも同じ囲みで切る
+// 仲間の紙は大きいので、少しずつ進められるようにしてある（kizamu を1回呼ぶごとに、1つ進む）
 const KIRU = new Map();
+const KIRI = new Map(); // 切りかけの物
+function kizamu(name, m) {
+  let g = KIRI.get(name);
+  if (!g) {
+    if (KIRI.size > 1) KIRI.delete(KIRI.keys().next().value); // とちゅうで要らなくなった物は、ためない
+    KIRI.set(name, (g = kiriwakeru(m)));
+  }
+  const q = g.next();
+  if (!q.done) return;
+  KIRI.delete(name);
+  KIRU.set(name, q.value);
+}
 function kiriwake(name, m) {
+  while (!KIRU.has(name)) kizamu(name, m);
+  return KIRU.get(name);
+}
+function* kiriwakeru(m) {
   const { im, r } = m;
-  if (KIRU.has(name)) return KIRU.get(name);
-  const kami = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; return c; };
-  const michi = (g, p) => {
+  const kami = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = m.th; return c; };
+  const michi = (g, p, sen) => { // sen＝閉じない線
     g.beginPath();
-    for (let Y = 0; Y + m.h <= im.height; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) { p.forEach(([x, y], i) => (i ? g.lineTo(X + x, Y + y) : g.moveTo(X + x, Y + y))); g.closePath(); }
+    for (let Y = 0; Y + m.h <= m.th; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) { p.forEach(([x, y], i) => (i ? g.lineTo(X + x, Y + y) : g.moveTo(X + x, Y + y))); if (!sen) g.closePath(); }
+  };
+  const nobasu = function* (g, c, p, dd = 36) { // 囲みの中の空いた所へ、まわりの色をのばす
+    const s = kami();
+    s.getContext("2d").drawImage(c, 0, 0);
+    g.save();
+    michi(g, p);
+    g.clip();
+    g.globalCompositeOperation = "destination-over";
+    for (let d = 2; d <= dd; d += 2) {
+      for (let a = 0; a < 8; a++) g.drawImage(s, Math.round(Math.cos((a * Math.PI) / 4) * d), Math.round(Math.sin((a * Math.PI) / 4) * d));
+      if (d % 6 === 0) yield;
+    }
+    g.restore();
   };
   const moto = kami(), g = moto.getContext("2d"), mai = [moto];
-  g.drawImage(im, 0, 0);
+  g.drawImage(im, 0, -m.y0);
   for (const k of r.kiru) {
     const c = kami(), q = c.getContext("2d");
     michi(q, k.p);
+    q.save();
     q.clip();
-    q.drawImage(im, 0, 0);
+    q.drawImage(im, 0, -m.y0);
+    q.restore();
+    if (k.ura) yield* nobasu(q, c, k.ura, k.d); // 頭に隠れていた所
     mai.push(c);
     g.save();
     g.globalCompositeOperation = "destination-out";
     michi(g, k.nuku || k.p);
     g.fill();
     g.restore();
+    yield;
   }
   for (const p of r.kesu || []) {
     g.save();
@@ -257,21 +292,27 @@ function kiriwake(name, m) {
     g.fill();
     g.restore();
   }
-  for (const k of r.kiru) {
-    if (!k.ume) continue;
-    const s = kami();
-    s.getContext("2d").drawImage(moto, 0, 0);
+  for (const k of r.kiru) if (k.ume) yield* nobasu(g, moto, k.ume, k.d);
+  for (const k of r.nuri || []) { // 手が隠していた布を、塗り足す
     g.save();
-    michi(g, k.ume);
-    g.clip();
     g.globalCompositeOperation = "destination-over";
-    for (let d = 2; d <= (k.d || 36); d += 2) for (let a = 0; a < 8; a++) g.drawImage(s, Math.round(Math.cos((a * Math.PI) / 4) * d), Math.round(Math.sin((a * Math.PI) / 4) * d));
+    michi(g, k.p);
+    g.fillStyle = k.iro;
+    g.fill();
+    g.restore();
+    if (!k.sen) continue;
+    g.save();
+    michi(g, k.sen, true);
+    g.strokeStyle = "#1c1018";
+    g.lineWidth = k.w || 3;
+    g.lineJoin = g.lineCap = "round";
+    g.stroke();
     g.restore();
   }
   // 奥の腕を大きく開く時の絵：手前の腕を裏返して、奥の肩に付ける（utsusu）
   for (const u of r.utsusu || []) {
     const c = kami(), q = c.getContext("2d"), k = u.k || 0.94;
-    for (let Y = 0; Y + m.h <= im.height; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) {
+    for (let Y = 0; Y + m.h <= m.th; Y += m.h) for (let X = 0; X + m.w <= im.width; X += m.w) {
       q.save();
       q.beginPath();
       q.rect(X, Y, m.w, m.h);
@@ -285,8 +326,8 @@ function kiriwake(name, m) {
     q.fillStyle = "rgba(20,12,40,0.13)"; // 体の向こうなので、少し暗く
     q.fillRect(0, 0, c.width, c.height);
     mai.push(c);
+    yield;
   }
-  KIRU.set(name, mai);
   return mai;
 }
 const kasane = (r) => (r.kiru ? r.kiru.length : 0);
@@ -297,26 +338,45 @@ const junOf = (r) => (r.jun ||= [...(r.utsusu || []).map((_, i) => r.kiru.length
 function texOf(name, so, high) {
   const key = name + "/" + so;
   const m = motoOf(name), { r, im, H } = m;
-  const w = im.width, h = im.height;
-  const k = Math.min(1, ((r.hito ? 1.45 : 1) * high) / H); // 人は、少し細かめに渡す（動かない時の絵と、はっきりさをそろえる）
+  const w = im.width, h = m.th;
+  const k = kizami(r, high, H);
   let t = tex.get(key);
-  if (t && Math.abs(t.k / k - 1) < 0.12) { tex.delete(key); tex.set(key, t); return t; }
-  if (t) gl.deleteTexture(t.t);
-  else if (tex.size > 24) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b.t); tex.delete(a); }
+  if (t && Math.abs(t.k / k - 1) < 0.12) { t.mai = maiNo; tex.delete(key); tex.set(key, t); return t; }
+  if (t) { gl.deleteTexture(t.t); tex.delete(key); }
+  // 多くなったら、いちばん長く使っていない物から捨てる（点の数で数える。仲間の紙は大きい）
+  let ten = w * k * h * k;
+  for (const v of tex.values()) ten += v.ten;
+  for (const [a, b] of tex) { if (tex.size <= 40 && ten <= 20e6) break; if (b.mai === maiNo) continue; gl.deleteTexture(b.t); tex.delete(a); ten -= b.ten; }
   const c = document.createElement("canvas");
   c.width = Math.max(2, Math.round(w * k));
   c.height = Math.max(2, Math.round(h * k));
   const g = c.getContext("2d");
   g.imageSmoothingQuality = "high";
-  g.drawImage(kasane(r) ? kiriwake(name, m)[so] : im, 0, 0, w, h, 0, 0, c.width, c.height);
-  t = { t: gl.createTexture(), k };
+  g.drawImage(kasane(r) ? kiriwake(name, m)[so] : im, 0, kasane(r) ? 0 : m.y0, w, h, 0, 0, c.width, c.height);
+  t = { t: gl.createTexture(), k, ten: c.width * c.height, mai: maiNo };
   gl.bindTexture(gl.TEXTURE_2D, t.t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
   for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE);
   for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR);
   tex.set(key, t);
+  if (r.hito && junOf(r).every((n) => tex.has(name + "/" + n))) KIRU.delete(name); // 渡し終えた紙は、手もとに残さない
   return t;
+}
+export const kamiSu = () => ({ mai: tex.size, ten: [...tex.values()].reduce((a, v) => a + v.ten, 0) }); // 点検用：いま渡してある絵の数と、点の数
+const kizami = (r, high, H) => Math.min(1, ((r.hito ? 1.45 : 1) * high) / H); // 人は、少し細かめに渡す（動かない時の絵と、はっきりさをそろえる）
+// 話しだす前に、その人の絵を少しずつ用意する（切り分けて、渡す）。made＝この時刻まで。もう全部できていれば true
+export function junbi(name, high, made = 0) {
+  const m = start() && motoOf(name);
+  if (!m) return true;
+  const k = kizami(m.r, high, m.H);
+  do {
+    const so = junOf(m.r).find((n) => { const t = tex.get(name + "/" + n); if (t) t.mai = maiNo; return !t || Math.abs(t.k / k - 1) >= 0.12; }); // 用意した物は、使っている物として扱う（捨てない）
+    if (so === undefined) return true;
+    if (kasane(m.r) && !KIRU.has(name)) kizamu(name, m);
+    else texOf(name, so, high);
+  } while (performance.now() < made);
+  return false;
 }
 
 // 1コマの初めに、その画面に出る敵と人をまとめて描いておく。list＝[{ b: 体（人は cel0＝何コマ目か）, h: 画面での高さ, shiro, tasu:[r,g,b,強さ], kie:0〜1, fuchi, alpha, sh その場の光（書かなければ、いまの光） }]
@@ -324,6 +384,7 @@ function texOf(name, so, high) {
 export function yoi(ctx, list) {
   for (const q of list) if (q.b) q.b.cel = null;
   if (!list.length || !start()) return false;
+  maiNo += 1;
   const m = ctx.getTransform(), ten1 = Math.hypot(m.a, m.b) || 1;
   const SH = shadeNow();
   // 置き場所を、棚に並べるように決める
@@ -355,7 +416,7 @@ export function yoi(ctx, list) {
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
   for (const c of cells) {
     const { q, m, r, im, s } = c, g = q.b.g, k = kataOf(q.b.name, m), n = q.b.cel0 || 0;
-    gl.uniform4f(loc.c, m.w / im.width, m.h / im.height, ((n % m.cols) * m.w) / im.width, (Math.floor(n / m.cols) * m.h) / im.height);
+    gl.uniform4f(loc.c, m.w / im.width, m.h / m.th, ((n % m.cols) * m.w) / im.width, (Math.floor(n / m.cols) * m.h - m.y0) / m.th);
     gl.viewport(c.x, cv.height - c.y - c.ch, c.cw, c.ch);
     // 足もと（まんなか）を原点に、絵の単位 → 枠の中
     const e = s * ten1, M = r.migi ? -1 : 1;

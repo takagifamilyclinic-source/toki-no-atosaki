@@ -1,7 +1,7 @@
 // 戦いの外にいる敵の体（町・野・海を歩く敵、場面に立つ主）。1コマの初めに soroeru でまとめて作り、奥から順に置く。
 // 骨の無い絵や、使えない端末では何もしない（呼んだ側が、1枚の絵のまま描く）
 import { HONE } from "./data/hone.js";
-import { karada, yoi, oku, tomosu, tsuru } from "./karada.js";
+import { junbi, karada, oku, tomosu, tsuru, yoi } from "./karada.js";
 import { susumeru, yuru } from "./shigusa.js";
 import { shadeNow, KAGE_IRO } from "./art.js";
 
@@ -11,10 +11,11 @@ const KURO = { rgb: KAGE_IRO.split(",").map((v) => v / 255), near: 0 };
 
 // list＝[{ key, art:"foe_…", h, q しぐさ, sh その場の光, naga 長い影も要るか }]、hoka＝いっしょに作っておく人の体（hito.js）。返すのは 名→体
 export function soroeru(ctx, list, t, hoka = []) {
-  const on = new Map(), mai = [...hoka];
+  const on = new Map(), mai = [...hoka], q = ctx.getTransform(), ten1 = Math.hypot(q.a, q.b) || 1, made = performance.now() + 4;
   for (const o of list) {
     const foe = (o.art || "").slice(4);
     if (!HONE[foe] || !o.art.startsWith("foe_")) continue;
+    if (!junbi(foe, o.h * ten1, made)) continue; // 絵が届いたばかりの時は、少しずつ用意する（できるまでは、1枚の絵のまま）
     const key = o.key + "/" + foe;
     let e = mochi.get(key);
     if (!e) {

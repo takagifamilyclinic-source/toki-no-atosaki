@@ -2,24 +2,40 @@
 // drawCel・drawArt（仲間と町の人の絵を置く所）から呼ばれる。1つ前のコマで描いた人を、次のコマの初めに敵とまとめて作っておく（hitoMai）。
 // WebGL が使えない端末では、跳ねる・かたむく・のびちぢみだけを、1枚の絵のまま描く。
 import { setHito, shadeNow } from "./art.js";
-import { motoOf, oku } from "./karada.js";
+import { junbi, motoOf, oku } from "./karada.js";
 import { honeAru } from "./data/hone_hito.js";
-import { koma, kotsu, miburiOf, newHone } from "./miburi.js";
+import { NA } from "./data/kao_na.js";
+import { hitoNa, ima1, koma, kotsu, miburiOf, newHone } from "./miburi.js";
 
 const E = new Map(); // 絵の名・影か・高さ → { b 体, h, sh 光, puff, k さいごに描いたコマ, mae まとめて作ったコマ }
 let nama = false; // もとの描き方で描いているあいだ
+const MAE = new Set(); // この話で、これから話す人の名
+const MACHI = new Map(); // 絵の名 → 画面での高さ（点）。話しだす前に、体の絵を少しずつ用意しておく
+const YOUI_MS = 4; // そのために、1コマに使ってよい時間
+// 話が始まる時に呼ぶ（話しだした瞬間に、大きい絵をまとめて渡して、画面が引っかからないように）
+export function yoyaku(cmds) {
+  MAE.clear();
+  MACHI.clear();
+  const f = (c) => { if (!Array.isArray(c)) return; if (c[0] === "say" && typeof c[2] === "string") { const s = (c[3] || "").split(":")[1] || NA[c[1]]; if (s) MAE.add(s); } else for (const v of c) f(v); };
+  f(cmds);
+}
+
+const bai = (ctx) => { const q = ctx.getTransform(); return Math.hypot(q.a, q.b); };
+export const mazu = (ctx, name, h) => void MACHI.set(name, h * bai(ctx)); // 手のあいた時に、体の絵を用意しておく
 
 // put(x, footY)＝もとの描き方
-function hito(ctx, name, i, x, footY, h, flip, puff, put) {
+export function hito(ctx, name, i, x, footY, h, flip, puff, put) {
   if (nama || !honeAru(name)) return false;
-  const v = miburiOf(name);
+  const v = miburiOf(name), sh = shadeNow(), kage = !!(sh && sh.kage);
+  // 仲間の紙は大きいので、歩いているうちから用意しておく。町の人は、話が始まってから
+  if (!v && !kage && h > 90 && (name.startsWith("pc_") || MAE.has(hitoNa(name)))) MACHI.set(name, h * bai(ctx));
   const m = v && motoOf(name);
   if (!m || (m.cols > 1 && i < 8)) return false; // 仲間の0〜7コマ目は歩き。身ぶりは、立っている時だけ
-  const sh = shadeNow(), kage = !!(sh && sh.kage), key = `${name}|${kage ? 1 : 0}|${Math.round(h)}`;
+  const kore = ima1(), key = `${name}|${kore}|${kage ? 1 : 0}|${Math.round(h)}`;
   let e = E.get(key);
-  if (!e) E.set(key, (e = { b: { name, g: newHone(m.r), s: 1, cel: null, cel0: i }, mae: -1 }));
+  if (!e) E.set(key, (e = { b: { name, g: newHone(m.r), s: 1, cel: null, cel0: i }, kore, mae: -1 }));
   const dekita = e.mae === koma();
-  Object.assign(e, { h, sh, puff, k: koma() });
+  Object.assign(e, { h, ten: h * bai(ctx), sh, puff, k: koma() });
   e.b.cel0 = i;
   if (!dekita) return false; // はじめの1コマは、もとの絵のまま
   const z = e.b.g.zen, Y = footY + (kage ? 0 : z.dy); // 影は地面に付けたまま
@@ -38,10 +54,16 @@ setHito(hito);
 
 // 場面を描く初めに呼ぶ。返した並びを、敵といっしょに karada.js の yoi へ渡す
 export function hitoMai() {
-  const L = [];
+  const L = [], made = performance.now() + YOUI_MS;
+  for (const [n, h] of MACHI) {
+    if (!junbi(n, h, made)) break;
+    MACHI.delete(n);
+    MAE.delete(hitoNa(n));
+  }
   for (const [key, e] of E) {
-    const v = koma() - e.k <= 1 && miburiOf(e.b.name), m = v && motoOf(e.b.name);
+    const v = koma() - e.k <= 1 && miburiOf(e.b.name, e.kore), m = v && motoOf(e.b.name);
     if (!m) { E.delete(key); continue; }
+    if (!junbi(e.b.name, e.ten, made + 3)) continue; // 用意が間に合わない時は、できるまで、もとの絵のまま待つ
     kotsu(e.b.g, m.r, v, m.H, e.h, e.puff);
     e.mae = koma();
     L.push({ b: e.b, h: e.h, sh: e.sh });

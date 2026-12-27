@@ -1,6 +1,6 @@
 // 本物のゲームの会話を、1コマずつ進めて動画用の絵にする（人に見せる短い動画のため。音は入らない）
 // 使い方: node tools/kaiwa.mjs 出力フォルダ '{"scene":"hama","x":600,"ev":"sayo","sec":30,"flags":[],"matsu":700}'
-//   gyou:true＝動画ではなく、1行につき1枚（字が出きった所）を撮る。mae＝撮る前に進めるコマ数（一枚絵が出そろうまで待つ時に増やす）
+//   gyou:true＝動画ではなく、1行につき1枚（字が出きった所）を撮る。mae＝撮る前に進めるコマ数（一枚絵が出そろうまで待つ時に増やす）。made＝はじめの何行まで
 //   ev＝出来事の名（run に命令の列でもよい）。matsu＝字が出きってから次へ送るまでのミリ秒。tobu＝はじめに飛ばす行の数。w・h＝画面の大きさ
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
@@ -68,12 +68,14 @@ await pg.evaluate(async (q) => {
   const el = document.getElementById("game");
   let full = 0, mae = null;
   if (q.gyou) {
-    for (let i = 0; i < 4000 && T.busy; i++) {
+    let m = 0;
+    for (let i = 0; i < 4000 && T.busy && m < (q.made || 1e9); i++) {
       const v = T.view;
       if (!v || v.kind !== "say") { K.susumu(1000 / 60); if (v && v.kind === "choice") T.choose(0); continue; }
       v.full = true; v.age = Math.max(v.age, 400);
       for (let k = 0; k < (q.mae || 14); k++) K.susumu(1000 / 60);
       await window.dasu(el.toDataURL("image/jpeg", 0.92));
+      m++;
       T.tap();
     }
     return;

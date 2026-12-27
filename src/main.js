@@ -6,7 +6,7 @@ import { SCENES } from "./data/scenes.js";
 import { PLACES, SEA_ROAM, W, H } from "./data/world.js";
 import { EVENTS } from "./data/script.js";
 import { placeAt, nearestWalkable, findPath, afloat } from "./overworld.js";
-import { spawn, alive, stepScene, stepMap } from "./roam.js";
+import { spawn, alive, stepScene, stepMap, hanareru } from "./roam.js";
 import { BATTLES } from "./battle.js";
 import { canSwitch, switchEra, WHY_TEXT, MAP_ERAS } from "./era.js";
 import { createRunner } from "./events.js";
@@ -36,8 +36,10 @@ import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
 import { loadArt, want, wantAll, wantBg, yondeoku } from "./art.js";
-import { kaoSaki } from "./kao.js";
-import { mukau, susumuMiburi } from "./miburi.js";
+import { KAO_W, kaoSaki } from "./kao.js";
+import { yoyaku } from "./hito.js";
+import { dare, dokoni, hanasuHito, minna, mukau, susumuMiburi } from "./miburi.js";
+import * as tachiba from "./tachiba.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
@@ -136,6 +138,9 @@ const GUARD = {
   clear: () => markClear(storage, s),
   begin: (cmds) => {
     kaoSaki([cmds]).forEach(want); // この話に出てくる顔
+    yoyaku(cmds);
+    const sc = s.mode === "scene" && SCENES[s.sceneId], moto = sc && visibleObjs(sc, s.flags).find((o) => o.event && EVENTS[o.event] === (cmds.moto || cmds));
+    Object.assign(tatsu, { hito: hanasuHito(cmds), moto: moto ? moto.x : null });
     preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0), songOf));
   },
 };
@@ -770,7 +775,10 @@ function update(dt) {
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   yoru = Math.abs(rise - up) > 7;
   runner.tick(dt * 1000);
-  susumuMiburi(runner.view && runner.view.kind === "say" ? runner.view : null, time, runner.busy && !battle, !yoru);
+  tatsuKoma(dt);
+  tekiKoma(dt);
+  const iu = runner.view && runner.view.kind === "say" ? runner.view : null;
+  susumuMiburi(iu, time, runner.busy && !battle, !yoru && !(iu && Math.abs(tachiba.nokori(dare(iu))) > 10), sentouX());
   if (runner.view && runner.view.kind === "say" && runner.view !== yomiAto) {
     yomiAto = runner.view;
     kioku.add(yomiAto.who, yomiAto.text, bashoNa());
@@ -855,11 +863,13 @@ function update(dt) {
       leftFight = false;
     }
     const key = s.mode + "/" + s.sceneId + "/" + s.era;
-    afterArrive(key === busyKey);
+    // 場面が替わった話でも、跡があれば、その場面で歩いた跡（前の場面の跡は wasureru が消している）。仲間の並びを、急に戻さない
+    afterArrive(key === busyKey || (s.mode === "scene" && trail.length > 0));
   }
   if (runner.busy && !wasBusy) busyKey = s.mode + "/" + s.sceneId + "/" + s.era;
   wasBusy = runner.busy;
   for (const n of ugokiKatazuke(time, s.mode === "scene" ? s.sceneId : null, runner.busy)) Array.isArray(n) ? sfx(...n) : sfx(n);
+  if (s.mode === "scene" && !battle) tsunagu(SCENES[s.sceneId]); // 台本の動きが終わって列にもどる人も、いまいる所から歩く
   nomiOto();
   uchiOto();
   if (runner.walk) {
@@ -1001,37 +1011,157 @@ function stepWalk(dt) {
   nokosu();
 }
 
+// 並んで歩く人の、歩いた跡の上の居場所（先頭が最初）。i＝何番目か
+const aida = (sc) => (s.mode === "map" ? 10 : Math.round(20 * ((sc && sc.big) || 1))); // 人を大きく描く部屋では、間も広く
+function retsu(sc) {
+  const gap = aida(sc), away = sc ? hiddenIds(sc, s.flags) : [];
+  // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
+  const walk = (sc && castOf(sc, s.flags)) || s.team;
+  const tsuna = sc && tsunaHito(sc, s.flags, runner.busy); // 鐘の綱を引いている人は、別に描く（kane.js）
+  return [...walk, ...(sc ? tsureOf(sc, s.flags, walk) : [])]
+    .filter((id) => !away.includes(id))
+    .map((id, i) => {
+      const p = i === 0 ? s : (trail.length > i * gap ? trail[i * gap] : null) || { x: s.x - i * (s.mode === "map" ? 14 : 60 * ((sc && sc.big) || 1)), y: s.y };
+      return { id, i, x: p.x, y: p.y };
+    })
+    .filter((v) => v.id !== tsuna);
+}
+
+// ---- 話のあいだの立ち位置（計算は tachiba.js）----
+// at どの場面か、n 決めてから何コマか、t 場面が替わってからの秒、sugu 場面が替わったばかり（歩かずに、はじめからそこに立つ）、hito この話で話す人、moto 調べている物・話しかけた人の居場所
+// mada 話し手がまだ歩いている（立ち止まったら、もう一度見る）
+const tatsu = { at: "", x: 0, n: 0, t: 9, view: null, hajime: true, hito: [], moto: null, mada: false, mae: null, owari: true };
+const sentou = () => (s.mode === "scene" ? tachiba.zure((retsu(SCENES[s.sceneId]).find((v) => v.i === 0) || {}).id) : 0);
+const sentouX = () => s.x + sentou(); // 先頭の人が、いま立っている所
+function tatsuKoma(dt) {
+  const sc = s.mode === "scene" && !battle ? SCENES[s.sceneId] : null, ugo = sc && ugokiAt(s.sceneId, time);
+  const betsu = (v) => ugo && ugo.has("@" + v.id); // 台本の動き（ugoki.js）で、別に描いている人
+  tsunagu(sc);
+  tatsuUgoku(dt);
+  tatsu.mae = sc && (runner.busy || ugo) ? { at: s.sceneId, x: s.x, X: new Map(retsu(sc).map((v) => [v.id, betsu(v) ? (dokoni(v.id) || {}).x : v.x + tachiba.zure(v.id)])) } : null;
+}
+// 話の中で顔ぶれや並びが変わったら、前のコマに見えていた所から、歩いて新しい所へ行く（仲間に加わった人が、ぱっと列に移らないように）
+function tsunagu(sc) {
+  const M = tatsu.mae;
+  if (!M || !sc || M.at !== s.sceneId || Math.abs(M.x - s.x) > 30) return;
+  const ugo = ugokiAt(s.sceneId, time);
+  for (const v of retsu(sc)) {
+    if (!v.i || (ugo && ugo.has("@" + v.id))) continue; // 先頭の人は、遊ぶ人が動かす
+    const x = M.X.has(v.id) ? M.X.get(v.id) : (dokoni(v.id) || {}).x, d = x === undefined ? 0 : x - v.x - tachiba.zure(v.id);
+    if (Math.abs(d) <= 30 || Math.abs(d) >= 640) continue;
+    tachiba.zurasu(v.id, d);
+    Object.assign(tatsu, { n: 0, hajime: true }); // 並びが変わったので、立つ所も決めなおす
+  }
+}
+function tatsuUgoku(dt) {
+  const sc = s.mode === "scene" ? SCENES[s.sceneId] : null, at = s.mode + "/" + s.sceneId;
+  tatsu.t += dt;
+  if (at !== tatsu.at || (Math.abs(s.x - tatsu.x) > 60 && !runner.walk && runner.busy)) {
+    tachiba.wasure();
+    Object.assign(tatsu, { at, n: 0, t: wasBusy ? 0 : 9, view: null, hajime: true });
+  }
+  tatsu.x = s.x;
+  if (!runner.busy) {
+    if (tachiba.yoketeiru()) {
+      if (!tatsu.owari) tachinaoru(sc);
+      else tachiba.susumu(dt); // まだ歩いている途中だった人は、着くまで歩く
+      if (tachiba.tsuita()) tachiba.wasure();
+    }
+    return void Object.assign(tatsu, { n: 0, view: null, hajime: true, x: s.x, owari: true });
+  }
+  tatsu.owari = false;
+  if (!sc || battle || !tatsu.hito.length) return;
+  const view = runner.view && runner.view.kind === "say" && runner.view.who ? runner.view : null;
+  if (runner.walk) {
+    // 話の中で歩くあいだは、跡の上にもどる。着いたら、立ち位置を決めなおす
+    tachiba.modosu();
+    Object.assign(tatsu, { n: 0, view: null, hajime: true });
+  } else {
+    if (view && view !== tatsu.view) Object.assign(tatsu, { n: 0, view, mada: false });
+    if (++tatsu.n === 2 && (view || tatsu.hajime)) tatsuBasho(sc, view); // 1コマ描いて、場面の人の居場所が分かってから。語りの文から始まる話でも、すぐに動きだす
+    else if (view && tatsu.mada && !aruite(view)) tatsuBasho(sc, view);
+  }
+  tachiba.susumu(dt);
+}
+// 話のあいだ、並んだ人の近くにいる敵は、すっと消しておく（人に重ねない。話が終わったとたんに触れない）。終わったら、少し離れた所にもどす
+function tekiKoma(dt) {
+  if (s.mode !== "scene" || !roamers.length) return;
+  const sc = SCENES[s.sceneId], hanasu = runner.busy && !battle && tatsu.hito.length > 0;
+  const X = hanasu ? retsu(sc).flatMap((v) => [v.x + tachiba.zure(v.id), v.x + tachiba.mezasu(v.id)]) : [];
+  for (const r of roamers) {
+    const a = r.a ?? 1;
+    if (X.some((x) => Math.abs(x - r.x) < 130 * (sc.big || 1))) r.a = Math.max(0, a - dt / 0.25);
+    else if (a < 1) {
+      if (!hanasu) {
+        if (a <= 0) hanareru(r, s.x, 260);
+        safeT = Math.max(safeT, 1.2);
+      }
+      r.a = Math.min(1, a + dt / 0.5);
+    }
+  }
+}
+const aruite = (view) => { const id = dare(view), p = id && dokoni(id, view.who); return !!p && p.aruku; }; // 話し手は、いま歩いているか
+function tatsuBasho(sc, view) {
+  tatsu.mada = !!view && aruite(view);
+  const ugo = ugokiAt(s.sceneId, time), R = retsu(sc).filter((v) => !ugo || !ugo.has("@" + v.id));
+  if (!R.length) return;
+  const wide = sc.big || 1, cam = sceneCam(sc, s.x), y = tachi(sc);
+  // 話す人の居場所。並んで歩いている人・歩いている最中の人・ずっと奥や手前にいる人は、よける相手にしない
+  const chikai = (p) => !R.some((v) => p.key === "pc_" + v.id) && Math.abs(p.y - y) < 100 * wide;
+  const basho = (h) => {
+    const p = dokoni(h.id, h.who);
+    return p && !p.aruku && chikai(p) ? p.x : null;
+  };
+  const id = view && dare(view), ima = id ? basho({ id, who: view.who }) : null;
+  const L = R.map((v) => v.x + (tatsu.hajime ? 0 : tachiba.mezasu(v.id)));
+  // 2行目からは、話し手がだれかの後ろに隠れる時だけ、動く
+  if (!tatsu.hajime && (ima === null || L.every((x) => Math.abs(x - ima) > 54 * wide))) return;
+  const hito = [...new Set(tatsu.hito.map(basho).filter((x) => x !== null))];
+  const to = tachiba.tatsuTokoro(L, hito, ima, {
+    lo: Math.max(clampToBand(sc, -1e6, y, s.flags).x, cam - OX + 34),
+    hi: Math.min(clampToBand(sc, 1e6, y, s.flags).x, cam + W + OX - 34),
+    kao: cam + ui.sayMado().x + 6 + KAO_W + 34, // 窓の大きな顔に、かからない所
+    wide,
+    moto: tatsu.moto,
+    hoka: minna().filter((p) => chikai(p) && !hito.includes(p.x)).map((p) => p.x),
+  });
+  R.forEach((v, k) => tachiba.kimeru(v.id, to[k] - v.x, tatsu.t < 0.5 || !!runner.pic));
+  tatsu.hajime = false;
+}
+// 話が終わったら、いま立っている所を、歩いた跡の上の居場所にする（もとの所へ、急に戻らないように）
+function tachinaoru(sc) {
+  const R = retsu(sc).map((v) => ({ i: v.i, id: v.id, x: v.x + (v.i ? tachiba.mezasu(v.id) : tachiba.zure(v.id)), y: v.y, ato: v.i ? -tachiba.nokori(v.id) : 0 })), gap = aida(sc), z = sentou();
+  tachiba.wasure();
+  for (const v of R) if (Math.abs(v.ato) > 2) tachiba.zurasu(v.id, v.ato);
+  let a = { i: 0, x: s.x + z, y: s.y };
+  const T = [{ x: a.x, y: a.y }];
+  for (const b of R) {
+    const n = (b.i - a.i) * gap;
+    for (let k = 1; k <= n; k++) T.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+    if (n) a = b;
+  }
+  trail = T;
+  lead -= z; // 画面は動かさない
+  setLead(lead);
+  s.x += z;
+  if (Math.abs(z) > 60) safeT = Math.max(safeT, 1.2);
+}
+
 function actors() {
   const list = [];
   if (battle) return list; // 戦闘中は battleui が描く
   if (isAfloat()) return [{ x: s.x, y: s.y, boat: true, dir: face, moving }];
   const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
-  const wide = (sc && sc.big) || 1; // 人を大きく描く部屋では、間も広く
-  const gap = s.mode === "map" ? 10 : Math.round(20 * wide);
-  const away = sc ? hiddenIds(sc, s.flags) : [];
   // 手前（画面の下）に立って話し始めると、体がせりふの窓に隠れる。話のあいだだけ、少し奥に立っているように描く
   const lift = sc ? Math.max(0, Math.min(1, up / talkUp(sc))) : 0;
   const rise = (y) => y - lift * Math.max(0, y - (sc ? tachi(sc) : 636));
-  // 終章には、歩く顔ぶれの決まっている場面と、その場に立っている仲間がいる
-  const walk = (sc && castOf(sc, s.flags)) || s.team;
-  const tsuna = sc && tsunaHito(sc, s.flags, runner.busy); // 鐘の綱を引いている人は、別に描く（kane.js）
-  [...walk, ...(sc ? tsureOf(sc, s.flags, walk) : [])].filter((id) => !away.includes(id)).forEach((id, i) => {
-    if (id === tsuna) return;
-    const p =
-      i === 0
-        ? s
-        : (trail.length > i * gap ? trail[i * gap] : null) || {
-            x: s.x - i * (s.mode === "map" ? 14 : 60 * wide),
-            y: s.y,
-          };
-    const dir = sc ? mukau(id, p.x, face, moving) : face; // 話のあいだは、話している人のほうを向く
+  for (const { id, i, x: x0, y: y0 } of retsu(sc)) {
+    const x = x0 + (sc ? tachiba.zure(id) : 0), y = rise(y0), ato = sc ? tachiba.nokori(id) : 0; // 話のあいだは、横へも少しよける
+    const dir = !sc ? face : Math.abs(ato) > 30 ? Math.sign(ato) : mukau(id, x, face, moving); // 話している人のほうを向く
     if (i === 0) face = dir;
-    const y = rise(p.y);
-    // 話のあいだは、並んだ人の間を少しあける（身ぶりで前へ出ても、重ならないように）
-    const x = lift && i ? clampToBand(sc, p.x + lift * 16 * i * (p.x <= s.x ? -1 : 1), y, s.flags).x : p.x;
-    list.push({ x, y, color: CHARA[id] || "#888", moving: moving || (yoru && Math.hypot(x - p.x, y - p.y) > 4), id, dir });
-  });
-  if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: y ?? Math.max(604, sc.band[0] + 4), color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
+    list.push({ x, y, color: CHARA[id] || "#888", moving: moving || Math.abs(ato) > 2 || (yoru && y0 - y > 4), id, dir });
+  }
+  if (sc) for (const [id, x, dir, y] of standOf(sc, s.flags)) list.push({ x, y: rise(y ?? Math.max(604, sc.band[0] + 4)), color: CHARA[id] || "#888", moving: false, id, dir: dir || 1 });
   return list.reverse();
 }
 
@@ -1059,7 +1189,7 @@ function watchScene() {
     // 話の途中で替わることがあるので、窓の入らない絵を描き直して控える
     sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, -Math.round(up * dpr));
     setLead(old.lead);
-    drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy);
+    drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy, old.x + (old.sc === sc ? sentou() : 0));
     setLead(lead);
     orikaesu(sctx, snap);
   } else {
@@ -1124,7 +1254,7 @@ function drawMelt() {
 
 // 話のあいだは、せりふの窓に人が隠れないよう、場面を上へずらして見せる。手前に立つ場面ほど、大きくずらす
 const AMARI = 80; // 背景の絵の、下の余り
-const tachi = (sc) => Math.max(Math.min(636, (sc.footY || 568) + 30), sc.band[0] + 10); // 話のあいだ、手前の人が立つ所
+const tachi = (sc) => Math.max(Math.min(636, (sc.footY || 568) + 16), sc.band[0] + 10); // 話のあいだ、手前の人が立つ所
 const talkUp = (sc) => Math.max(AMARI, Math.min(132, tachi(sc) + 8 - 512)); // 足もとが、せりふの窓（上のはし 512）に隠れないように
 let up = 0;
 let yoru = false; // 話しはじめと終わりに、立つ所へ寄っているあいだ
@@ -1163,7 +1293,7 @@ function drawWorld(era) {
     return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
-  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy);
+  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy, sentouX());
   return sc.title;
 }
 
@@ -1513,4 +1643,5 @@ window.__toki = {
       : [],
   cam: () => (s.mode === "scene" ? sceneCam(SCENES[s.sceneId], s.x) : 0),
   haba: () => ({ OX, HL, dpr }),
+  lead0: () => setLead((lead = 0)), // 点検で場面を入れ替える時に、画面のずらしを持ちこさない
 };

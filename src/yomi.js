@@ -42,7 +42,7 @@ export function createKioku(storage) {
 
 // ---- ボタン ----
 export const YOMI_BTN = { x: 278, y: 76, w: 112, h: 50 }; // 歩いている時
-export const YOMI_SAY = { x: 1080, y: 468, w: 130, h: 38 }; // せりふの窓の右上
+export const YOMI_SAY = { x: 1080, y: 491, w: 130, h: 38 }; // せりふの窓の右上。名札と同じ高さで、窓のふちにのせる（右に立つ人の足にかからない）
 const near = (b, px, py, m = 0) => px >= b.x - m && px <= b.x + b.w + m && py >= b.y - m && py <= b.y + b.h + m;
 export const hitYomiBtn = (px, py) => near(YOMI_BTN, px, py);
 export const hitYomiSay = (px, py) => near(YOMI_SAY, px, py, 6);

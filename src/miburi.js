@@ -3,6 +3,7 @@
 //  y＝跳ぶ高さ x＝後ろへ下がる（−は前へ出る） lean＝体ぜんたいのかたむき mune＝腰から上のまがり kubi＝頭の向き
 //  kx＝頭の横ずれ kata＝肩が落ちる ude＝腕が体から離れる sy＝のびちぢみ kami＝束ねた髪（ほかの動きに、遅れてついてくる）
 import { NA } from "./data/kao_na.js";
+import { honeAru, yowaOf } from "./data/hone_hito.js";
 import { yuru } from "./shigusa.js";
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2;
@@ -90,25 +91,71 @@ const ugoiteiru = (m) => { if (m.v.y > 0.0006) return true; for (const k in BANE
 
 // ---- いまの会話 ----
 let koma_ = 0; // 何コマ目か
-let ima = null; // いまのせりふ { view, id, t0, iro, q, bun0 文が始まった時 }
+let ima = null; // いまのせりふ { view, id 人の名, mk M の見出し, iro, t0, bun0 文が始まった時 }
 let hanashi = false; // 話のあいだか
 let owari = 0; // 話が終わった時
 let toki = 0;
-const M = new Map(); // 人の名 → { m 体, iro, q, t0 }
+const M = new Map(); // 人の名/（昔の自分は m） → { m 体, iro, q, t0, who, key 場面の中のどの1人か }
 let junban = []; // 話した人（新しい順）
 export const koma = () => koma_;
 
 // せりふの人の名（顔の名と同じ。絵の名の、頭の部分）。姿の見えない声は null
-function dare(view) {
+export function dare(view) {
   const [iro, sugata] = (view.iro || "").split(":");
   return iro === "無" || !view.who ? null : sugata || NA[view.who] || null;
 }
 // 絵の名 → 人の名（pc_nagi・walk_nagi・npc_father_ito・mu_ishigashira_w1）
-export const hitoNa = (art) => { const m = /^(?:pc|walk|npc|mu)_([a-z]+[0-9]?)/.exec(art); return m ? m[1] : null; };
+export const hitoNa = (art) => { const m = /^(?:pc|walk|npc|mu|hero)_([a-z]+[0-9]?)/.exec(art); return m ? m[1] : null; };
 
-// 毎コマ呼ぶ。view＝いま出ているせりふ（無ければ null）、busy＝話のあいだか、tatsu＝立つ所に着いたか（着くまでは、身ぶりを始めない）
-export function susumuMiburi(view, t, busy, tatsu = true) {
+// ---- だれが、どこにいるか（render.js が、人を描く前に知らせる）----
+const ITA = new Map(); // 人の名 → Map(どの1人か → { x・y 場面の中の居場所, k 何コマ目に描いたか, aruku 歩いているか })
+let kore = null; // いま描いている1人。同じ姿の人が何人もいる時に、話している1人だけを動かすために使う
+let saki = 0; // 先頭の仲間の居場所
+export function koreha(art, key, x, aruku = false, y = 568) {
+  kore = key;
+  const id = hitoNa(art);
+  if (!id) return;
+  let m = ITA.get(id);
+  if (!m) ITA.set(id, (m = new Map()));
+  m.set(key, { x, y, k: koma_, aruku });
+}
+export const korede = () => { kore = null; };
+export const ima1 = () => kore;
+const iruHito = (id) => [...(ITA.get(id) || [])].filter(([, p]) => koma_ - p.k <= 2);
+const MUKASHI = /^(昔の|若い|小さい)/;
+// 話しているのは、同じ姿の人のうちのだれか。昔の自分と並んでいる時は、呼び名で分ける。あとは、主人公にいちばん近い人
+function erabu(id, who) {
+  let L = iruHito(id);
+  const nakama = L.filter(([k]) => k.startsWith("pc_"));
+  if (nakama.length && nakama.length < L.length) L = MUKASHI.test(who) ? L.filter(([k]) => !k.startsWith("pc_")) : nakama;
+  L.sort((a, b) => Math.abs(a[1].x - saki) - Math.abs(b[1].x - saki));
+  return L.length ? L[0][0] : null;
+}
+
+// その人は、いまどこにいるか { key どの1人か, x, y, aruku }。見えていなければ null
+export function dokoni(id, who) {
+  const key = erabu(id, who);
+  return key ? { key, ...ITA.get(id).get(key) } : null;
+}
+// 画面にいる、歩いていない人みんな（並んで歩いている仲間も入る）
+export const minna = () => [...ITA.keys()].flatMap((id) => iruHito(id).map(([key, p]) => ({ key, ...p }))).filter((p) => !p.aruku);
+// この話の中で話す人 [{ id, who }]（姿の見えない声は、のぞく）
+export function hanasuHito(cmds) {
+  const m = new Map();
+  const f = (c) => {
+    if (!Array.isArray(c)) return;
+    const id = c[0] === "say" && typeof c[2] === "string" && dare({ who: c[1], iro: c[3] });
+    if (id) m.set(id + "/" + c[1], { id, who: c[1] });
+    else c.forEach(f);
+  };
+  f(cmds);
+  return [...m.values()];
+}
+
+// 毎コマ呼ぶ。view＝いま出ているせりふ（無ければ null）、busy＝話のあいだか、tatsu＝立つ所に着いたか（着くまでは、身ぶりを始めない）、x＝先頭の仲間の居場所
+export function susumuMiburi(view, t, busy, tatsu = true, x = 0) {
   koma_ += 1;
+  saki = x;
   const dt = Math.max(0, Math.min(0.05, t - toki));
   toki = t;
   if (busy !== hanashi) {
@@ -118,56 +165,69 @@ export function susumuMiburi(view, t, busy, tatsu = true) {
   }
   if (!busy) view = null;
   if (view && (!ima || ima.view !== view)) {
-    const id = dare(view), mae = id && M.get(id);
-    ima = { view, id, t0: t, bun0: t, n: 0 };
+    const id = dare(view), mk = id && id + (MUKASHI.test(view.who) ? "/m" : "/"), mae = mk && M.get(mk), iro = MI[(view.iro || "").split(":")[0]] ? (view.iro || "").split(":")[0] : "";
+    const tsuzuki = view.same && ima && ima.mk === mk && ima.iro === iro && iro; // 同じ人が、同じ気持ちで続けて話す時は、小さく
+    ima = { view, id, mk, iro, t0: t, bun0: t, n: 0 };
     if (id) {
-      const iro = MI[(view.iro || "").split(":")[0]] ? (view.iro || "").split(":")[0] : "";
-      const q = yomu(view.text);
-      if (view.same && mae && mae.iro === iro && iro) q.k *= 0.5; // 同じ人が、同じ気持ちで続けて話す時は、小さく
-      M.set(id, { m: mae ? mae.m : newMi(), iro, q, t0: t });
+      const q = yomu(view.text), key = mae && iruHito(id).some(([k]) => k === mae.key) ? mae.key : erabu(id, view.who);
+      if (tsuzuki) q.k *= 0.5;
+      M.set(mk, { m: mae && mae.key === key ? mae.m : newMi(), iro, q, t0: t, who: view.who, key });
       junban = [id, ...junban.filter((v) => v !== id)];
     }
   }
   if (!tatsu && ima && t - ima.t0 < 0.8) {
     ima.t0 = t;
-    if (ima.id) M.get(ima.id).t0 = t;
+    if (ima.mk && M.has(ima.mk)) M.get(ima.mk).t0 = t;
   }
   if (view && ima) {
     // 文が変わったか（「。」などのあとの字が出た時）
     const s = view.text.slice(0, view.shown || 0), n = (s.match(/[。！？]+(?=[^。！？」])/g) || []).length;
     if (n > ima.n) { ima.n = n; ima.bun0 = t; }
   }
-  for (const [id, e] of M) {
+  for (const [mk, e] of M) {
+    const id = mk.split("/")[0];
+    if (!e.key || !iruHito(id).some(([k]) => k === e.key)) e.key = erabu(id, e.who) || e.key; // あとから出てきた人、歩いて来て列や立つ所に入った人
+    const p = e.key && ITA.get(id).get(e.key);
     let to = KARA;
-    if (ima && ima.id === id) to = katachi(e.iro, e.q, t - e.t0, { bun: ima.n ? t - ima.bun0 : 9, shaberu: !view.full && !e.q.shizuka, t });
+    e.aruku = !!(p && p.aruku);
+    if (e.aruku) { if (ima && ima.mk === mk) e.t0 = ima.t0 = t; } // 歩いているあいだは、ふつうの姿に戻す。話している人は、立ち止まってから始める
+    else if (ima && ima.mk === mk) to = katachi(e.iro, e.q, t - e.t0, { bun: ima.n ? t - ima.bun0 : 9, shaberu: !!view && !view.full && !e.q.shizuka, t });
     else if (hanashi && NOKORU[e.iro]) {
       const o = katachi(e.iro, { ...e.q, rei: false, un: false, iya: false }, NAGE);
       to = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * NOKORU[e.iro]]));
     }
     chikazuku(e.m, to, dt);
-    if (!hanashi && t - owari > 0.3 && !ugoiteiru(e.m)) M.delete(id);
+    if (to === KARA && t - e.t0 > 0.3 && !ugoiteiru(e.m)) M.delete(mk); // もとの姿に戻った人は、ふだんの描き方に返す
   }
 }
 
 // この絵の人が、いま身ぶりをしているか。していれば、体の形（KARA の並び）。していなければ null
-export function miburiOf(art) {
-  const e = M.size && M.get(hitoNa(art));
-  return e ? e.m.v : null;
+export function miburiOf(art, key = kore) {
+  if (!M.size) return null;
+  const id = hitoNa(art);
+  for (const k of [id + "/", id + "/m"]) {
+    const e = M.get(k);
+    if (e && e.key === key) return e.aruku && !ugoiteiru(e.m) ? null : e.m.v;
+  }
+  return null;
 }
 // 前へ出る・下がる長さ（画面の単位）。migi＝右を向いている
-export function zurashi(id, h, migi) {
-  const e = M.size && M.get(id);
-  return e ? e.m.v.x * h * (migi ? -1 : 1) : 0;
+export function zurashi(art, h, migi) {
+  const v = M.size && honeAru(art) && miburiOf(art);
+  if (!v) return 0;
+  const y = yowaOf(art);
+  return v.x * (y && y.x !== undefined ? y.x : 1) * h * (migi ? -1 : 1);
 }
 
 // 骨の向きに直す。r＝karada.js の骨の表（data/hone_hito.js）、H＝絵の点での背の高さ、h＝画面での高さ
 export function kotsu(g, r, v, H, h, puff = 0) {
-  const R = r.migi ? -1 : 1;
+  const R = r.migi ? -1 : 1, y = r.yowa;
+  if (y) { const o = {}; for (const k in v) o[k] = v[k] * (y[k] === undefined ? 1 : y[k]); v = o; } // 座っている人・長い物を持つ人は、小さく
   r.hone.forEach((b, i) => {
     const p = g.pose[i];
     p.a = p.dx = p.dy = 0;
     if (b.r === "ude") p.a = -b.muki * R * (b.moto ? Math.max(0, v.ude * 1.05 - b.moto) : v.ude) * RAD; // 絵の左の腕は時計まわりで、体から離れる
-    if (b.r === "kami") p.a = v.kami * RAD;
+    if (b.r === "kami") p.a = v.kami * RAD * (b.k ?? 1);
     if (b.r === "kubi") { p.a = v.kubi * RAD; p.dx = v.kx * H; }
     if (b.r === "mune") { p.a = v.mune * RAD; p.dy = v.kata * H; }
   });
@@ -183,11 +243,10 @@ export const newHone = (r) => ({ pose: r.hone.map(() => ({ a: 0, dx: 0, dy: 0, s
 
 // ---- 向き：話している人のほうを向く ----
 const MUKI = new Map(); // 仲間の id → { d いまの向き }
-const ITA = new Map(); // 人の名 → { x 場面の中の居場所, k 何コマ目に描いたか }
-export function oboeru(id, x) {
-  ITA.set(id, { x, k: koma_ });
-}
-const iru = (id) => { const p = ITA.get(id); return p && koma_ - p.k <= 2 ? p : null; };
+const iru = (id) => { // その名の人の居場所（何人もいたら、話している1人。決まっていなければ、いちばん近い人）
+  const L = iruHito(id), e = M.get(id + "/") || M.get(id + "/m"), p = L.find(([k]) => e && k === e.key) || L.sort((a, b) => Math.abs(a[1].x - saki) - Math.abs(b[1].x - saki))[0];
+  return p ? p[1] : null;
+};
 const okure = (id) => 0.12 + ((id.charCodeAt(0) * 7 + id.charCodeAt(id.length - 1) * 3) % 10) * 0.022; // みんなが同時に振り向かないように
 export function mukau(id, x, moto, aruku) {
   if (aruku || (!hanashi && toki - owari > okure(id) + 0.1)) { MUKI.delete(id); return moto; }

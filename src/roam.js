@@ -77,6 +77,15 @@ export function stepScene(list, flags, px, py, dt, safe) {
   return hit;
 }
 
+// 話のあいだ見えなくしていた敵を、先頭の人（px）から kyori だけ離す。歩きまわる範囲の中で、いまいる側から探す。足りなければ、遠いほうの端
+export function hanareru(r, px, kyori) {
+  if (Math.abs(r.x - px) >= kyori) return;
+  const lo = r.home - (r.range ?? 220), hi = r.home + (r.range ?? 220);
+  const K = (r.x < px ? [px - kyori, px + kyori] : [px + kyori, px - kyori]).filter((x) => x >= lo && x <= hi);
+  r.x = K.length ? K[0] : hi - px > px - lo ? hi : lo;
+  r.y = r.homeY;
+}
+
 // 上から見た全体図（海の上）。ゆっくり回り、舟が近づくと寄ってくる。
 export function stepMap(list, flags, px, py, dt, safe, afloat) {
   let hit = null;
