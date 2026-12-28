@@ -5,6 +5,8 @@
 // iPhone・iPad は、画面に一度触れるまで音が出せない。最初に押されたときに unlock() を呼ぶ。
 import { artBusy, eSaki } from "./art.js";
 import { BGM, AMB, SE } from "./data/sounds.js";
+import { ASHI } from "./data/ashi.js";
+import { erabu } from "./ashi.js";
 
 const KEY = "toki-sound-off";
 const has = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
@@ -101,7 +103,8 @@ function load(name) {
     }))
     .then((buf) => {
       bufs[name] = { buf, at: Date.now() };
-      if (name === "se") findHead(buf);
+      if (name === "se") shift = findHead(buf);
+      if (name === "ashi") zureAshi = findHead(buf);
       trim();
     })
     .catch(() => {
@@ -142,10 +145,8 @@ function findHead(buf) {
   const d = buf.getChannelData(0);
   const n = Math.min(d.length, Math.floor(buf.sampleRate * 0.4));
   for (let i = 0; i < n; i++)
-    if (Math.abs(d[i]) > 0.2) {
-      shift = i / buf.sampleRate - 0.1;
-      return;
-    }
+    if (Math.abs(d[i]) > 0.2) return i / buf.sampleRate - 0.1;
+  return 0;
 }
 
 // 音の消えた場面。曲も効果音も鳴らさない（話の中の鐘だけは force で通す）
@@ -232,6 +233,29 @@ export function sfx(name, opts = {}) {
   src.connect(to);
   src.start(now() + 0.003 + Math.max(0, opts.delay || 0), Math.max(0, at + shift), sec + 0.02);
   if (to !== out.se) src.onended = () => to.disconnect();
+}
+
+// 足音（音は assets/ashi.mp3、どの地面かは ashi.js）。毎回、高さと大きさを少し変え、続けて同じ音は鳴らさない
+let zureAshi = 0;
+export function ashi(name, { vol = 1, pan = 0, rate = 1 } = {}) {
+  const L = ASHI[name];
+  if (!L || !ac || off || hushed || !bufs.ashi || ac.state !== "running") return;
+  if (heard) heard.push("ashi_" + name);
+  const [at, sec] = L[erabu(name, L.length)];
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = bufs.ashi.buf;
+  src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+  g.gain.value = vol * (0.88 + Math.random() * 0.24);
+  src.connect(g);
+  let p = null;
+  if (Math.abs(pan) > 0.04 && ac.createStereoPanner) {
+    p = ac.createStereoPanner();
+    p.pan.value = pan;
+    g.connect(p);
+  }
+  (p || g).connect(out.se);
+  src.start(now() + 0.003, Math.max(0, at + zureAshi), sec + 0.02);
+  src.onended = () => (p || g).disconnect();
 }
 
 // 大きな見せ場のあいだ、曲を引っこめる
@@ -334,6 +358,7 @@ export function updateSound() {
     return;
   }
   load("se"); // 最初に届かなかった時は、間を空けて読み直す
+  if (bufs.se && !artBusy()) load("ashi");
   loadLater();
   const t = now();
   if (duckT && t > duckT) {

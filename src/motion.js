@@ -34,7 +34,20 @@ export function idleCel(id, t) {
   return 8 + i;
 }
 
+// 足が地面に着いた時に知らせる先（足音）。f(人, x, y, 足 0・1, 人の高さ, 立ち止まって足をそろえたか, 時刻, 水の中か)
+let fumu = null;
+export const setFumu = (f) => (fumu = f);
+
+// 絵が1枚だけの人の足の運び。上下に揺れる拍 ph が、いちばん低くなる所（πごと）で、足が着く
+const ippo = new Map();
+export function ashidori(id, ph, x, y, t, size, mizu = false) {
+  const n = Math.floor(ph / Math.PI), mae = ippo.get(id);
+  ippo.set(id, n);
+  if (fumu && n - mae === 1) fumu(id, x, y, n % 2, size, false, t, mizu);
+}
+
 // 歩くコマ：時間ではなく、進んだ距離で足を運ぶ（すべって見えない）。size は人の高さ（場面=128）
+// 8コマのうち、0 と 4 が、足の着くコマ
 const gait = new Map();
 export function walkCel(id, x, y, moving, t, size = 128) {
   let g = gait.get(id);
@@ -42,11 +55,15 @@ export function walkCel(id, x, y, moving, t, size = 128) {
   const d = Math.hypot(x - g.x, y - g.y);
   g.x = x;
   g.y = y;
+  const mae = Math.floor(g.ph / 4);
   if (!moving) {
+    if (fumu && g.ph % 4 > 1.6) fumu(id, x, y, (mae + 1) % 2, size, true, t); // 浮いていた足を、おろす
     g.ph = 0;
     return idleCel(id, t);
   }
   if (d < 90) g.ph += (d * 128) / (19 * size); // 場面が変わって飛んだときは進めない
+  const ima = Math.floor(g.ph / 4);
+  if (fumu && ima > mae) fumu(id, x, y, ima % 2, size, false, t);
   return Math.floor(g.ph) % 8;
 }
 

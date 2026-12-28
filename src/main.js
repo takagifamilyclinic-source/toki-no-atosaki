@@ -40,6 +40,8 @@ import { KAO_W, kaoSaki } from "./kao.js";
 import { yoyaku } from "./hito.js";
 import { dare, dokoni, hanasuHito, minna, mukau, susumuMiburi } from "./miburi.js";
 import * as tachiba from "./tachiba.js";
+import { setFumu } from "./motion.js";
+import { jimenAt, jimenMap, tsuyosa, OMOSA } from "./ashi.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
@@ -51,7 +53,7 @@ import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
 import { createKioku, createYomi, hitYomiBtn, hitYomiSay, drawYomiBtn, YOMI_BTN, YOMI_SAY } from "./yomi.js";
 import { zenkaiOf } from "./data/zenkai.js";
-import { unlock, loadSound, sfx, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
+import { unlock, loadSound, sfx, ashi, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
 import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
 import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
 import { OX, HL, setHaba, nuru } from "./haba.js";
@@ -1151,6 +1153,19 @@ function tachinaoru(sc) {
   s.x += z;
   if (Math.abs(z) > 60) safeT = Math.max(safeT, 1.2);
 }
+
+// 足音。足が地面に着いた知らせ（motion.js）を受けて、その場所の地面の音を鳴らす。一枚絵や海の図が場面をおおっている時と、戦いの時は鳴らさない
+const fumi = new Map(); // 人 → さいごに足を着いた時刻
+setFumu((id, x, y, foot, size, soroe, t, mizu) => {
+  const aida = t - (fumi.get(id) ?? -9);
+  fumi.set(id, t);
+  if (battle || fighting || sea || runner.pic || (runner.view && runner.view.kind === "flash")) return;
+  const sc = s.mode === "scene" ? SCENES[s.sceneId] : null;
+  const g = !sc ? jimenMap(s.era, s.flags, x, y) : mizu ? "mizu" : jimenAt(sc, x, y, s.flags);
+  const sentou = id === (retsu(sc).find((v) => v.i === 0) || {}).id;
+  const q = g && tsuyosa({ sentou, dx: sentou ? 0 : x - sentouX(), aida, foot, soroe, chizu: !sc });
+  if (q) ashi(g, { ...q, rate: OMOSA[id.replace(/^u_|\d$/g, "")] });
+});
 
 function actors() {
   const list = [];

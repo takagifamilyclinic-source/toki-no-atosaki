@@ -91,7 +91,7 @@ const NPC_ART = {
 // 立っている人の絵の高さ（書いていない人は 132）
 const NPC_H = { watariko: 100, wataribaba: 128, ko: 86, nazunako: 96, kage_nazuna: 96, toumoku: 126, foe_funakui: 250, foe_kagiban: 235, machiko: 100, foe_kure: 270, tsugumi: 104, kage_tsugumi: 104, foe_nushi: 230, foe_kogashira: 190, kid: 100, hiwa: 98, murako: 94, soma: 138 };
 import { FIELD_H } from "./roam.js";
-import { drawCel, walkCel, idleCel, breath } from "./motion.js";
+import { drawCel, walkCel, idleCel, breath, ashidori } from "./motion.js";
 import { drawHama } from "./isari.js";
 
 export const NOMI_SEC = 1.05; // 石工の頭が、槌を打つ間
@@ -1062,6 +1062,7 @@ function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage, tai) {
   const flip = !MUKANU.test(art) && (migimuki(art) ? !right : right);
   const step = p.moving ? p.k * 8.4 : 0;
   const up = Math.abs(Math.sin(step)) * h * 0.035;
+  if (p.moving && !pal && !p.up && p.a > 0.4 && !art.startsWith("foe_")) ashidori("u_" + o.id, step, p.x, p.y, t, h, p.wade > 3);
   const foot = p.y - (p.up || 0);
   ctx.save();
   ctx.globalAlpha *= p.a;
