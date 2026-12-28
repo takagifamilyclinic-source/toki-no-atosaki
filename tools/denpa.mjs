@@ -11,6 +11,17 @@ const root = pathToFileURL(path.resolve(process.env.ROOT || path.join(import.met
 const TYPE = { ".js": "text/javascript", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".html": "text/html", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".txt": "text/plain", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const BASHO = "/toki-no-atosaki/";
 export const matsu = (ms) => new Promise((done) => setTimeout(done, ms));
+// 画面の中で調べて、本当にそうなるまで待つ。
+// （Playwright の waitForFunction に async の関数を渡すと、答えを待たずに「できた」と返る。約束そのものを「真」と見るため。だから使わない）
+export async function naru(pg, fn, arg = null, { timeout = 60000, polling = 50 } = {}) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await pg.evaluate(fn, arg);
+    if (v) return v;
+    if (Date.now() - t0 > timeout) throw new Error(`${timeout / 1000}秒待っても、そうならない：` + String(fn).replace(/\s+/g, " ").slice(0, 120));
+    await matsu(polling);
+  }
+}
 
 // 配信のまね。kbs＝1秒に届くKB（みんなで1本の管）、denpa＝false で切れる、kae＝差しかえた中身、henji＝なんでも返す中身
 export async function server() {
@@ -116,20 +127,26 @@ export async function osu(pg, x, y) {
 export async function tsuzuki(pg, scene, kagiri = 60000) {
   const t0 = Date.now();
   await osu(pg, 640, 438);
-  await pg.waitForFunction(async (na) => {
+  await naru(pg, async (na) => {
     const { ART } = await import("./src/art.js");
-    return window.__toki.screen === "play" && ART["bg_" + na];
-  }, scene, { timeout: kagiri, polling: 50 });
+    return window.__toki.screen === "play" && !!ART["bg_" + na];
+  }, scene, { timeout: kagiri });
   return Date.now() - t0;
 }
 const han = (pg) => pg.evaluate(async () => (await import("./src/update.js")).VERSION);
 const eAru = (pg, na) => pg.evaluate(async (n) => !!(await import("./src/art.js")).ART[n], na);
-// 先読みの絵がぜんぶ届き、残っている物が増えなくなるまで待つ
+// 先読みの絵がぜんぶ届き、その全部が残るまで待つ。残っている絵と曲の数を返す
+// （役が動き出した瞬間に読んでいた途中の絵は、20秒後の2回目の知らせで残る。だから、それより長く待つ）
 async function ochitsuku(pg, byou = 40) {
-  await pg.waitForFunction(async () => { const A = await import("./src/art.js"); return A.HAVE.every((n) => A.ART[n]); }, null, { timeout: byou * 1000, polling: 300 });
-  let mae = -1;
-  for (let i = 0; i < byou; i++) { const n = ((await hako(pg)).mono || []).length; if (n && n === mae) return n; mae = n; await matsu(1000); }
-  return mae;
+  await naru(pg, async () => { const A = await import("./src/art.js"); return A.HAVE.every((n) => A.ART[n]); }, null, { timeout: byou * 1000, polling: 300 });
+  const nokori = async () => {
+    const L = new Set(((await hako(pg)).mono || []).map((f) => f.replace(/^assets\//, "").replace(/\.\w+$/, "")));
+    return (await pg.evaluate(async () => (await import("./src/art.js")).HAVE)).filter((n) => !L.has(n));
+  };
+  let L = await nokori();
+  for (let i = 0; i < 60 && L.length; i++) { await matsu(500); L = await nokori(); }
+  if (L.length) throw new Error(`読んだのに残っていない絵 ${L.length}：` + L.slice(0, 6).join(" "));
+  return (await hako(pg)).mono.length;
 }
 
 const D = process.env.OUT || "";
@@ -151,7 +168,7 @@ const BA = {
     sv.denpa = false; // 機内モード
     sv.log = [];
     pg = await sm.aku(sv);
-    ok(await pg.waitForFunction(async () => (await import("./src/art.js")).ART.title, null, { timeout: 5000 }).then(() => true, () => false), `電波なしで題の画面まで ${sm.dai}ミリ秒`);
+    ok(await naru(pg, async () => !!(await import("./src/art.js")).ART.title, null, { timeout: 5000 }).then(() => true, () => false), `電波なしで題の画面まで ${sm.dai}ミリ秒`);
     await utsusu(pg, "nashi_dai");
     const ms = await tsuzuki(pg, "port_past", 8000).catch(() => null);
     ok(ms !== null, `つづきの場面まで ${ms}ミリ秒`);
@@ -310,10 +327,14 @@ async function osoi(ok, jikan) {
   await sm.tojiru(pg);
   sv.kbs = 80;
   sv.okure = 300;
+  const t2 = Date.now();
   pg = await sm.aku(sv);
+  await naru(pg, async () => !!(await import("./src/art.js")).ART.title);
+  sm.daiE = Date.now() - t2;
   const ms = await tsuzuki(pg, "port_past");
-  await pg.waitForFunction(async () => { const { ART } = await import("./src/art.js"); return ART.pc_nagi && ART.pc_sayo && ART.pc_hayase; }, null, { timeout: 60000, polling: 50 });
-  ok(true, `題の画面まで ${(sm.dai / 1000).toFixed(1)}秒、つづきの場面まで さらに ${(ms / 1000).toFixed(1)}秒`);
+  const t1 = Date.now();
+  await naru(pg, async () => { const { ART } = await import("./src/art.js"); return !!(ART.pc_nagi && ART.pc_sayo && ART.pc_hayase); });
+  ok(true, `題の画面まで ${(sm.dai / 1000).toFixed(1)}秒（題の絵が出るまで ${(sm.daiE / 1000).toFixed(1)}秒）、つづきの場面まで さらに ${(ms / 1000).toFixed(1)}秒、人の絵まで さらに ${((Date.now() - t1) / 1000).toFixed(1)}秒`);
   sv.owari();
 }
 

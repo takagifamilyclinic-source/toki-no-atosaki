@@ -1,6 +1,6 @@
 // 本物のゲームの戦いを、1コマずつ進めて撮る（合体技・とどめ・主の大技の見え方を確かめる。人に見せる動画にも使う。音は入らない）
 // 使い方: node tools/oowaza.mjs 出力フォルダ '{"scene":"port_past","x":1500,"battle":"scouts","party":["nagi","sayo","hayase"],"te":["attack"],"hp":[0,0,5],"sec":2.5}'
-//   te＝こちらの手の列："attack" "tech:名" "duo:相手" "trio" "wait"、相手の手："foe:番号:big"（ためた一撃）"foe:番号:hit"。hp＝相手の体力（書かなければそのまま。0＝はじめから倒れている）
+//   te＝こちらの手の列："attack" "tech:名" "duo:相手" "trio" "wait"、相手の手："foe:番号:big"（ためた一撃）"foe:番号:hit"、"yarinaosu"＝負けたあとに押してやり直す。jibun＝味方の体力、hp＝相手の体力（書かなければそのまま。0＝はじめから倒れている）
 //   lv＝レベル、matsu＝手と手のあいだのミリ秒、sec＝さいごの手のあと何秒まで撮るか、mae＝手を出す前に何ミリ秒撮るか、fps＝1秒に何コマ（既定30）、bgtime＝場面に入ってから待つミリ秒、map:true＝海の上、nogl:true＝3D の描画が使えない端末のまね
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
@@ -65,6 +65,7 @@ const sirabe = await pg.evaluate(async (q) => {
   names.forEach((x) => A.want(x));
   for (let i = 0; i < 100 && names.some((x) => A.coming(x)); i++) await new Promise((ok) => setTimeout(ok, 50));
   if (q.hp) B().foes.forEach((f, j) => { if (q.hp[j] !== undefined && q.hp[j] !== null) f.hp = Math.min(f.maxHp, q.hp[j]); });
+  if (q.jibun) B().heroes.forEach((h, j) => { h.hp = Math.min(h.maxHp, q.jibun[j] ?? h.hp); });
   await new Promise((ok) => setTimeout(ok, 1200)); // はじめから倒れている相手が、消えるまで
   K.tomeru();
   await new Promise((ok) => setTimeout(ok, 60));
@@ -73,7 +74,7 @@ const sirabe = await pg.evaluate(async (q) => {
   let ugoku = -1; // いま手を出してよい相手
   const osaeru = () => B().foes.forEach((f, j) => { if (j !== ugoku) f.gauge = 0; });
   const susumu = async (ms, toru = true) => { for (let v = 0; v < ms - 1; v += (1000 / 60) * ko) { for (let k = 0; k < ko; k++) { osaeru(); K.susumu(1000 / 60); t += 1000 / 60; } if (toru) await window.dasu(el.toDataURL("image/jpeg", 0.92)); if (!T.battle) break; } };
-  const osu = (label) => { const k = S.buttons().find((v) => v.label.includes(label)); if (!k) return false; S.tap(k.x + 10, k.y + 10); return true; };
+  const osu = (label) => { const k = S.buttons().find((v) => v.label.includes(label)); if (!k) { O.push(["ボタンが無い", label, S.buttons().map((v) => v.label).join("・")]); return false; } S.tap(k.x + 10, k.y + 10); return true; };
   await susumu(q.mae ?? 300);
   for (const te of q.te) {
     const [k, a, c] = te.split(":");
@@ -84,7 +85,20 @@ const sirabe = await pg.evaluate(async (q) => {
       while (t - t0 < (te === q.te.at(-1) ? (q.sec || 2.5) * 1000 : q.matsu || 1600)) { B().heroes.forEach((h) => { h.gauge = 0; }); await susumu(34); if (f.gauge < 90) ugoku = -1; }
       continue;
     }
+    if (k === "yarinaosu") { // 負けの知らせが出るのを待って、左（もういちど）を押す
+      O.push(["負け", B().result, Math.round(t)]);
+      await susumu(1200);
+      S.tap(400, 350);
+      O.push([te, B().result, Math.round(t)]);
+      await susumu((q.sec || 2.5) * 1000);
+      continue;
+    }
     B().heroes.forEach((h) => { h.gauge = 100; h.tp = h.maxTp; h.hold = false; }); if (k === "trio") B().tide = 100;
+    if (k === "tech") { // そのわざを使える人の番にする
+      const { TECHS } = await import("/src/data/rpg.js");
+      B().heroes.forEach((h) => { if (!(TECHS[h.id] || []).some((v) => v.name === a)) h.gauge = 0; });
+      B().active = null;
+    }
     for (let i = 0; i < 40 && !S.buttons().length; i++) await susumu(16, false);
     let ok = false;
     if (k === "attack") ok = osu("たたかう");

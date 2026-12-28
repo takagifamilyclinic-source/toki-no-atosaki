@@ -59,6 +59,15 @@ test("寄っても、画面のはしが空かない", () => {
   setHaba(1280, 720, 0);
 });
 
+test("負けてやり直す時は、寄りもゆっくりも、すぐに消える", () => {
+  const h = newHaku();
+  h.utsu("nushi", 900, 400);
+  h.susumu(300);
+  assert.ok(h.bai() > 1.2 && h.susumu(16) < 8);
+  h.yameru();
+  assert.equal(h.bai(), 1);
+  assert.equal(h.susumu(16), 16);
+});
 test("何も起きていない時は、時間も大きさも変えない", () => {
   const h = newHaku();
   assert.equal(h.susumu(16), 16);
