@@ -1636,6 +1636,9 @@ window.__toki = {
   get roll() {
     return roll;
   },
+  get matsuE() {
+    return matsuE;
+  },
   get pic() {
     return runner.pic;
   },

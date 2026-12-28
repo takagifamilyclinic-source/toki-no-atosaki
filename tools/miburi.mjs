@@ -110,6 +110,7 @@ const res = await pg.evaluate(async ([jobs, toru, byou, hitotsu, minna, matsu, s
     if (!T.start(c)) { gyou.push([j.id, -1, "始まらない"]); continue; }
     let n = 0;
     for (let i = 0; i < 6000 && T.busy && n < saki; i++) {
+      if (T.matsuE) { await nete(20); K.susumu(16); continue; } // 早送りの途中でも、絵が届くのは本当に待つ
       const v = T.view;
       if (!v || v.kind !== "say") { L = []; K.susumu(33); if (v && v.kind === "choice") T.choose(0); if (i % 12 === 0 && A.artBusy()) await nete(20); continue; }
       const id = (v.iro || "").split(":")[0] === "無" || !v.who ? null : (v.iro || "").split(":")[1] || NA[v.who] || null;

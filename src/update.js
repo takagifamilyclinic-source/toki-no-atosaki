@@ -1,4 +1,4 @@
-export const VERSION = "0.57.0";
+export const VERSION = "0.58.0";
 const BASHO = "/toki-no-atosaki/"; // 公開先の場所の名。残す役（sw.js）は、ここに置いた時だけ使う（開発中のサーバーに居座らせない）
 
 // 新しい版が出ていたら、読み直して替わる。

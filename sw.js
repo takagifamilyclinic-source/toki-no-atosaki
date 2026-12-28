@@ -3,7 +3,7 @@
 // ・絵と曲は、遊んだ所から1つずつ残す。表（kura.json）のしるしと中身が合う物だけを残し、版が変わったら、変わった物だけ捨てる
 // ・動画は残さない（届かなければ、ゲームの側が絵で見せる）
 // 版のしるし。tools/kura.mjs が書きかえる（手では直さない）
-const HAN = "0.57.0-a16a087dd7";
+const HAN = "0.58.0-0423e4a386";
 const ATAMA = "tokinoatosaki-"; // 同じ配信元に、ほかのアプリもある。自分の控えの名には、かならずこれを付ける
 const CODE = ATAMA + "code-" + HAN;
 const MONO = ATAMA + "mono";

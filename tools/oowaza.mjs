@@ -1,7 +1,7 @@
 // 本物のゲームの戦いを、1コマずつ進めて撮る（合体技・とどめ・主の大技の見え方を確かめる。人に見せる動画にも使う。音は入らない）
 // 使い方: node tools/oowaza.mjs 出力フォルダ '{"scene":"port_past","x":1500,"battle":"scouts","party":["nagi","sayo","hayase"],"te":["attack"],"hp":[0,0,5],"sec":2.5}'
 //   te＝こちらの手の列："attack" "tech:名" "duo:相手" "trio" "wait"、相手の手："foe:番号:big"（ためた一撃）"foe:番号:hit"。hp＝相手の体力（書かなければそのまま。0＝はじめから倒れている）
-//   lv＝レベル、matsu＝手と手のあいだのミリ秒、sec＝さいごの手のあと何秒まで撮るか、mae＝手を出す前に何ミリ秒撮るか、fps＝1秒に何コマ（既定30）、bgtime＝場面に入ってから待つミリ秒、map:true＝海の上
+//   lv＝レベル、matsu＝手と手のあいだのミリ秒、sec＝さいごの手のあと何秒まで撮るか、mae＝手を出す前に何ミリ秒撮るか、fps＝1秒に何コマ（既定30）、bgtime＝場面に入ってから待つミリ秒、map:true＝海の上、nogl:true＝3D の描画が使えない端末のまね
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,6 +13,8 @@ const TYPE = { ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpe
 const b = await hiraku();
 const cx = await b.newContext({ viewport: { width: q.w || 844, height: q.h || 390 }, deviceScaleFactor: q.dpr || 2, isMobile: true, hasTouch: true });
 const pg = await cx.newPage();
+// nogl:true＝3D の描画（WebGL）が使えない端末のまね
+if (q.nogl) await pg.addInitScript(() => { for (const C of [HTMLCanvasElement, self.OffscreenCanvas].filter(Boolean)) { const f = C.prototype.getContext; C.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : f.call(this, k, ...a); }; } });
 pg.on("pageerror", (e) => console.log("例外", e.message, (e.stack || "").split("\n")[1] || ""));
 pg.on("console", (m) => m.type() === "error" && console.log(m.text().slice(0, 300)));
 await pg.route("https://ev.test/**", (r) => {
