@@ -39,6 +39,7 @@ import { coming, loadArt, want, wantAll, wantBg, yondeoku } from "./art.js";
 import { KAO_W, kaoSaki } from "./kao.js";
 import { yoyaku } from "./hito.js";
 import { dare, dokoni, hanasuHito, minna, mukau, susumuMiburi } from "./miburi.js";
+import { susumuHigoro } from "./higoro.js";
 import * as tachiba from "./tachiba.js";
 import { setFumu } from "./motion.js";
 import { jimenAt, jimenMap, tsuyosa, OMOSA } from "./ashi.js";
@@ -145,6 +146,7 @@ const GUARD = {
     yoyaku(cmds);
     const sc = s.mode === "scene" && SCENES[s.sceneId], moto = sc && visibleObjs(sc, s.flags).find((o) => o.event && EVENTS[o.event] === (cmds.moto || cmds));
     Object.assign(tatsu, { hito: hanasuHito(cmds), moto: moto ? moto.x : null });
+    hanasu = new Set([...tatsu.hito.map((v) => v.id), ...(moto ? [moto.id] : [])]); // この話に出る人は、手を止める
     preload(...songsIn(cmds, s.flags, (id) => (BATTLES[id] ? BATTLES[id].rec : 0), songOf));
   },
 };
@@ -785,6 +787,10 @@ function update(dt) {
   tatsuKoma(dt);
   tekiKoma(dt);
   const iu = runner.view && runner.view.kind === "say" ? runner.view : null;
+  if (s.mode === "scene" && !battle) {
+    const sc = SCENES[s.sceneId], c = sceneCam(sc, s.x);
+    susumuHigoro({ scene: sc, flags: s.flags, x: sentouX(), t: time, dt, mado: [c - HL - 150, c + 1280 + HL + 150], hanashi: runner.busy, hanasu, yobu: pending && pending.obj ? pending.obj.id : null, ugo: ugokiAt(s.sceneId, time) });
+  }
   susumuMiburi(iu, time, runner.busy && !battle, !yoru && !(iu && Math.abs(tachiba.nokori(dare(iu))) > 10), sentouX());
   if (runner.view && runner.view.kind === "say" && runner.view !== yomiAto) {
     yomiAto = runner.view;
@@ -1037,6 +1043,7 @@ function retsu(sc) {
 // ---- 話のあいだの立ち位置（計算は tachiba.js）----
 // at どの場面か、n 決めてから何コマか、t 場面が替わってからの秒、sugu 場面が替わったばかり（歩かずに、はじめからそこに立つ）、hito この話で話す人、moto 調べている物・話しかけた人の居場所
 // mada 話し手がまだ歩いている（立ち止まったら、もう一度見る）
+let hanasu = new Set(); // いまの話に出る人（場面の id と、人の名）
 const tatsu = { at: "", x: 0, n: 0, t: 9, view: null, hajime: true, hito: [], moto: null, mada: false, mae: null, owari: true };
 const sentou = () => (s.mode === "scene" ? tachiba.zure((retsu(SCENES[s.sceneId]).find((v) => v.i === 0) || {}).id) : 0);
 const sentouX = () => s.x + sentou(); // 先頭の人が、いま立っている所
@@ -1693,5 +1700,6 @@ window.__toki = {
       : [],
   cam: () => (s.mode === "scene" ? sceneCam(SCENES[s.sceneId], s.x) : 0),
   haba: () => ({ OX, HL, dpr }),
+  time: () => time,
   lead0: () => setLead((lead = 0)), // 点検で場面を入れ替える時に、画面のずらしを持ちこさない
 };

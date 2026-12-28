@@ -2,6 +2,8 @@
 // 角度は度で、＋が後ろ（のけぞる）、−が前（うつむく）。長さは、背の高さを1とした割合。
 //  y＝跳ぶ高さ x＝後ろへ下がる（−は前へ出る） lean＝体ぜんたいのかたむき mune＝腰から上のまがり kubi＝頭の向き
 //  kx＝頭の横ずれ kata＝肩が落ちる ude＝腕が体から離れる sy＝のびちぢみ kami＝束ねた髪（ほかの動きに、遅れてついてくる）
+//  ふだんの動き（higoro.js）で使う形：ue＝手前の腕を前へ上げる角度、ta・tx・ty＝その手（ひじから先。＋が前や上へ・後ろへ・下へ）、ua・ux・uy＝もう片方の手（腕のある人は、ux・uy で手前の腕ごと動かす）、
+//  a1・a2＝絵の左の足と右の足（＋が前へふる）、n1・n2＝足をちぢめて上げる割合
 import { NA } from "./data/kao_na.js";
 import { honeAru, yowaOf } from "./data/hone_hito.js";
 import { yuru } from "./shigusa.js";
@@ -53,7 +55,7 @@ export function yomu(text) {
   const k = shizuka ? 0 : !m ? 0.3 : m[0].includes("！") ? 1 : m[0].includes("？") ? 0.6 : 0.3;
   return { shizuka, k, rei: REI.test(text), un: UN.test(text), iya: IYA.test(text) };
 }
-const KARA = { y: 0, x: 0, lean: 0, mune: 0, kubi: 0, kx: 0, kata: 0, ude: 0, sy: 0, kami: 0 };
+export const KARA = { y: 0, x: 0, lean: 0, mune: 0, kubi: 0, kx: 0, kata: 0, ude: 0, sy: 0, kami: 0, ue: 0, ta: 0, tx: 0, ty: 0, ua: 0, ux: 0, uy: 0, a1: 0, a2: 0, n1: 0, n2: 0 };
 // せりふが出て u 秒の時の、めざす形。bun＝いまの文が始まってからの秒（文の頭で、軽くうなずく）、shaberu＝字が出ているあいだ
 export function katachi(iro, q, u, { bun = 9, shaberu = false, t = 0 } = {}) {
   const f = MI[iro] || MI[""];
@@ -70,13 +72,15 @@ export function katachi(iro, q, u, { bun = 9, shaberu = false, t = 0 } = {}) {
 }
 
 // ばね：[速さHz, 収まり]。腕と頭は、少し遅れてゆれる。跳ねる高さ（y）だけは、ばねにしない（強いばねは、計算がこわれる）
-const BANE = { x: [6, 0.9], lean: [7, 0.75], mune: [6, 0.8], kubi: [7.5, 0.62], kx: [12, 0.8], kata: [9, 0.7], ude: [6, 0.42], sy: [12, 0.7], kami: [2.5, 0.3] };
-export function newMi() {
-  return { v: { ...KARA }, s: { ...KARA } };
+const BANE = { x: [6, 0.9], lean: [7, 0.75], mune: [6, 0.8], kubi: [7.5, 0.62], kx: [12, 0.8], kata: [9, 0.7], ude: [6, 0.42], sy: [12, 0.7], kami: [2.5, 0.3], ue: [5, 0.75], ta: [5.5, 0.75], tx: [5.5, 0.8], ty: [5.5, 0.8], ua: [5, 0.7], ux: [5, 0.8], uy: [5, 0.8] };
+const ASHI = ["a1", "a2", "n1", "n2"]; // 足は、ばねにしない（運びが遅れると、すべって見える）
+export function newMi(v = KARA) {
+  return { v: { ...v }, s: { ...KARA } };
 }
 export function chikazuku(m, to, dt) {
   const y0 = m.v.y;
   m.v.y += (to.y - m.v.y) * (1 - Math.exp(-dt / 0.016));
+  for (const k of ASHI) m.v[k] += (to[k] - m.v[k]) * (1 - Math.exp(-dt / 0.022));
   // 髪：頭がかたむいても下へたれ、落ちる時にふわりと上がる
   const vy = dt > 0 ? (m.v.y - y0) / dt : 0;
   to = { ...to, kami: -0.8 * (m.v.kubi + m.v.mune) + Math.max(-26, Math.min(4, 15 * vy)) - 2.2 * m.v.lean * 57 * 0.3 };
@@ -87,7 +91,10 @@ export function chikazuku(m, to, dt) {
     m.v[k] += m.s[k] * h;
   }
 }
-const ugoiteiru = (m) => { if (m.v.y > 0.0006) return true; for (const k in BANE) if (Math.abs(m.v[k]) > (k === "kubi" || k === "ude" || k === "mune" || k === "kami" ? 0.06 : 0.0006) || Math.abs(m.s[k]) > 0.05) return true; return false; };
+const DO = new Set(["kubi", "ude", "mune", "kami", "ue", "ta", "ua"]); // 角度の形
+const ugoiteiru = (m) => { if (m.v.y > 0.0006 || ASHI.some((k) => Math.abs(m.v[k]) > (k[0] === "a" ? 0.3 : 0.006))) return true; for (const k in BANE) if (Math.abs(m.v[k]) > (DO.has(k) ? 0.06 : 0.0006) || Math.abs(m.s[k]) > 0.05) return true; return false; };
+// ふだんの動きの形 f に、もう重なったか
+const kasanatta = (v, f) => { for (const k in v) if (k !== "kami" && Math.abs(v[k] - f[k]) > (DO.has(k) || k === "a1" || k === "a2" ? 0.5 : 0.002)) return false; return true; };
 
 // ---- いまの会話 ----
 let koma_ = 0; // 何コマ目か
@@ -97,6 +104,11 @@ let owari = 0; // 話が終わった時
 let toki = 0;
 const M = new Map(); // 人の名/（昔の自分は m） → { m 体, iro, q, t0, who, key 場面の中のどの1人か }
 let junban = []; // 話した人（新しい順）
+let fudan = null; // ふだんの動き（higoro.js）。f(どの1人か) → 体の形か null
+export const setFudan = (f) => (fudan = f);
+const AR = new Map(); // 話の中で歩いている人の足 どの1人か → { ph 拍, k 何コマ目 }
+export const arukaseru = (key, ph) => void AR.set(key, { ph, k: koma_ });
+const ARUKI = 21; // 足をふる角度
 export const koma = () => koma_;
 
 // せりふの人の名（顔の名と同じ。絵の名の、頭の部分）。姿の見えない声は null
@@ -171,7 +183,8 @@ export function susumuMiburi(view, t, busy, tatsu = true, x = 0) {
     if (id) {
       const q = yomu(view.text), key = mae && iruHito(id).some(([k]) => k === mae.key) ? mae.key : erabu(id, view.who);
       if (tsuzuki) q.k *= 0.5;
-      M.set(mk, { m: mae && mae.key === key ? mae.m : newMi(), iro, q, t0: t, who: view.who, key });
+      const tsugi = mae && mae.key === key, f = tsugi ? null : fudan && fudan(key);
+      M.set(mk, { m: tsugi ? mae.m : newMi(f || KARA), iro, q, t0: t, who: view.who, key, de: tsugi ? mae.de : f && { v: { ...f }, t } }); // de＝ふだんの動きから出る時の形
       junban = [id, ...junban.filter((v) => v !== id)];
     }
   }
@@ -188,7 +201,9 @@ export function susumuMiburi(view, t, busy, tatsu = true, x = 0) {
     const id = mk.split("/")[0];
     if (!e.key || !iruHito(id).some(([k]) => k === e.key)) e.key = erabu(id, e.who) || e.key; // あとから出てきた人、歩いて来て列や立つ所に入った人
     const p = e.key && ITA.get(id).get(e.key);
-    let to = KARA;
+    const f = fudan && e.key && !(p && p.aruku) ? fudan(e.key) : null; // ふだんの動きのある人は、もとの姿ではなく、いまの動きへ戻る
+    let to = f || KARA;
+    const modoru = to;
     e.aruku = !!(p && p.aruku);
     if (e.aruku) { if (ima && ima.mk === mk) e.t0 = ima.t0 = t; } // 歩いているあいだは、ふつうの姿に戻す。話している人は、立ち止まってから始める
     else if (ima && ima.mk === mk) to = katachi(e.iro, e.q, t - e.t0, { bun: ima.n ? t - ima.bun0 : 9, shaberu: !!view && !view.full && !e.q.shizuka, t });
@@ -196,24 +211,37 @@ export function susumuMiburi(view, t, busy, tatsu = true, x = 0) {
       const o = katachi(e.iro, { ...e.q, rei: false, un: false, iya: false }, NAGE);
       to = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * NOKORU[e.iro]]));
     }
+    const yameta = to === modoru, u = e.de ? (t - e.de.t) / 0.34 : 1;
+    if (u < 1) { const k = u * u * (3 - 2 * u), o = {}; for (const n in to) o[n] = e.de.v[n] + (to[n] - e.de.v[n]) * k; to = o; } // 上げていた手は、ゆっくり下ろす
+    else e.de = null;
     chikazuku(e.m, to, dt);
-    if (to === KARA && t - e.t0 > 0.3 && !ugoiteiru(e.m)) M.delete(mk); // もとの姿に戻った人は、ふだんの描き方に返す
+    if (yameta && t - e.t0 > 0.3 && (f ? kasanatta(e.m.v, f) : !ugoiteiru(e.m))) M.delete(mk); // もとの姿に戻った人は、ふだんの描き方に返す
   }
 }
 
 // この絵の人が、いま身ぶりをしているか。していれば、体の形（KARA の並び）。していなければ null
+// 話していない人は、ふだんの動き（higoro.js）。話の中で歩いている人は、足を運ぶ
 export function miburiOf(art, key = kore) {
-  if (!M.size) return null;
-  const id = hitoNa(art);
-  for (const k of [id + "/", id + "/m"]) {
-    const e = M.get(k);
-    if (e && e.key === key) return e.aruku && !ugoiteiru(e.m) ? null : e.m.v;
+  const a = AR.size && AR.get(key);
+  if (a && koma_ - a.k <= 1) {
+    const s = Math.sin(a.ph), c = Math.cos(a.ph);
+    return { ...(moto(art, key) || KARA), a1: ARUKI * s, a2: -ARUKI * s, n1: 0.16 * Math.max(0, c), n2: 0.16 * Math.max(0, -c) };
   }
-  return null;
+  return moto(art, key);
+}
+function moto(art, key) {
+  if (M.size) {
+    const id = hitoNa(art);
+    for (const k of [id + "/", id + "/m"]) {
+      const e = M.get(k);
+      if (e && e.key === key) return e.aruku && !ugoiteiru(e.m) ? null : e.m.v;
+    }
+  }
+  return fudan && key ? fudan(key) : null;
 }
 // 前へ出る・下がる長さ（画面の単位）。migi＝右を向いている
 export function zurashi(art, h, migi) {
-  const v = M.size && honeAru(art) && miburiOf(art);
+  const v = honeAru(art) && miburiOf(art);
   if (!v) return 0;
   const y = yowaOf(art);
   return v.x * (y && y.x !== undefined ? y.x : 1) * h * (migi ? -1 : 1);
@@ -226,7 +254,13 @@ export function kotsu(g, r, v, H, h, puff = 0) {
   r.hone.forEach((b, i) => {
     const p = g.pose[i];
     p.a = p.dx = p.dy = 0;
-    if (b.r === "ude") p.a = -b.muki * R * (b.moto ? Math.max(0, v.ude * 1.05 - b.moto) : v.ude) * RAD; // 絵の左の腕は時計まわりで、体から離れる
+    p.sy = 1;
+    const g1 = b.gyaku ? -1 : 1;
+    if (b.r === "te") { p.a = g1 * (b.n ? v.ua : v.ta) * RAD; p.dx = (b.n ? v.ux : v.tx) * H; p.dy = (b.n ? v.uy : v.ty) * H; }
+    if (b.r === "tare") p.a = -((b.n ? v.ua : v.ta) + (b.ue ? v.ue : 0)) * RAD * b.k;
+    if (b.r === "ashi") { p.a = (b.n ? v.a2 : v.a1) * RAD; p.sy = 1 - (b.n ? v.n2 : v.n1); }
+    if (b.r === "ude") p.a = -b.muki * R * (b.moto ? Math.max(0, v.ude * 1.05 - b.moto) : v.ude) * RAD + (b.temae ? g1 * v.ue * RAD : 0); // 絵の左の腕は時計まわりで、体から離れる
+    if (b.temae) { p.dx = g1 * v.ux * H; p.dy = v.uy * H; } // 短い腕でも、顔まで届くように、肩ごと上げる
     if (b.r === "kami") p.a = v.kami * RAD * (b.k ?? 1);
     if (b.r === "kubi") { p.a = v.kubi * RAD; p.dx = v.kx * H; }
     if (b.r === "mune") { p.a = v.mune * RAD; p.dy = v.kata * H; }

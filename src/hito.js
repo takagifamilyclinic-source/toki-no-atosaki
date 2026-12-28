@@ -2,10 +2,11 @@
 // drawCel・drawArt（仲間と町の人の絵を置く所）から呼ばれる。1つ前のコマで描いた人を、次のコマの初めに敵とまとめて作っておく（hitoMai）。
 // WebGL が使えない端末では、跳ねる・かたむく・のびちぢみだけを、1枚の絵のまま描く。
 import { setHito, shadeNow } from "./art.js";
-import { junbi, motoOf, oku } from "./karada.js";
+import { junbi, motoOf, oku, ten } from "./karada.js";
 import { honeAru } from "./data/hone_hito.js";
 import { NA } from "./data/kao_na.js";
 import { hitoNa, ima1, koma, kotsu, miburiOf, newHone } from "./miburi.js";
+import { dekitaHito } from "./higoro.js";
 
 const E = new Map(); // 絵の名・影か・高さ → { b 体, h, sh 光, puff, k さいごに描いたコマ, mae まとめて作ったコマ }
 let nama = false; // もとの描き方で描いているあいだ
@@ -39,8 +40,12 @@ export function hito(ctx, name, i, x, footY, h, flip, puff, put) {
   e.b.cel0 = i;
   if (!dekita) return false; // はじめの1コマは、もとの絵のまま
   const z = e.b.g.zen, Y = footY + (kage ? 0 : z.dy); // 影は地面に付けたまま
-  if (e.b.cel) return oku(ctx, e.b, x, Y, m.r.migi ? !flip : flip);
   const migi = m.r.migi ? !flip : flip;
+  if (e.b.cel) {
+    const r = oku(ctx, e.b, x, Y, migi);
+    if (m.r.ito && !kage && (Math.abs(v.ta) > 1 || Math.abs(v.tx) > 0.004)) ito(ctx, e.b, m.r.ito, x, Y, migi, sh);
+    return r;
+  }
   nama = true;
   ctx.save();
   ctx.translate(x, Y);
@@ -49,6 +54,19 @@ export function hito(ctx, name, i, x, footY, h, flip, puff, put) {
   ctx.restore();
   nama = false;
   return ok;
+}
+// 手から体へのびる糸。ぴんと張っていない時は、少したるむ
+function ito(ctx, b, q, x, y, migi, sh) {
+  const k = migi ? -1 : 1, [ax, ay] = ten(b, q.a[0], q.a[1], q.so), [bx, by] = ten(b, q.b[0], q.b[1]), l = Math.hypot(ax - bx, ay - by), a = sh ? sh.rgb.map((c) => c + (1 - c) * Math.min(1, sh.near)) : [1, 1, 1];
+  ctx.save();
+  ctx.strokeStyle = q.iro;
+  ctx.globalAlpha *= 0.85 * Math.min(1, (a[0] + a[1] + a[2]) / 3 + 0.1);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(x + k * ax, y + ay);
+  ctx.quadraticCurveTo(x + (k * (ax + bx)) / 2, y + (ay + by) / 2 + Math.max(0, 26 - l) * 0.5, x + k * bx, y + by);
+  ctx.stroke();
+  ctx.restore();
 }
 setHito(hito);
 
@@ -66,6 +84,7 @@ export function hitoMai() {
     if (!junbi(e.b.name, e.ten, made + 3)) continue; // 用意が間に合わない時は、できるまで、もとの絵のまま待つ
     kotsu(e.b.g, m.r, v, m.H, e.h, e.puff);
     e.mae = koma();
+    dekitaHito(e.kore);
     L.push({ b: e.b, h: e.h, sh: e.sh });
   }
   return L;

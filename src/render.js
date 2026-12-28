@@ -10,7 +10,9 @@ import { drawArt, drawBg, setShade, shadeNow, KAGE_IRO, ART, coming, bgComing, w
 import { soroeru, okuNo, arukiKata, migiE } from "./noteki.js";
 import { hitoMai, mazu } from "./hito.js";
 import { migimuki } from "./data/hone_hito.js";
-import { koreha, korede, zurashi } from "./miburi.js";
+import { arukaseru, koreha, korede, zurashi } from "./miburi.js";
+import { ashiOf, mukiOf } from "./higoro.js";
+import { NPC_ART } from "./data/npc.js";
 import { ugokiAt } from "./ugoki.js";
 import { shiftAt, setU } from "./relief.js";
 import { OX, HL, SUNA, nuru, kumo } from "./haba.js";
@@ -18,76 +20,6 @@ import { drawAmbient } from "./ambient.js";
 import { isFune, placeOf, inFront, drawFune, drawKobune } from "./fune.js";
 
 // 場面にいる人の絵（objs の id → 絵の名前）
-const NPC_ART = {
-  ishigashira: "npc_ishigashira",
-  nazuna: "npc_nazuna",
-  urui: "npc_urui",
-  yadori: "npc_yadori",
-  murako: "npc_murako",
-  soma: "npc_soma",
-  toyo: "npc_toyo",
-  misago: "npc_misago",
-  wataribaba: "npc_wataribaba",
-  watariko: "npc_watariko",
-  homura: "npc_homura",
-  omori: "npc_omori",
-  miyakobito: "npc_miyakobito",
-  nazunako: "npc_nazunako",
-  tagane: "npc_tagane",
-  sumi: "npc_sumi",
-  touryou: "npc_touryou",
-  osa: "npc_osa",
-  kajika: "npc_kajika",
-  ko: "npc_ko",
-  toumoku: "npc_toumoku",
-  obaba: "npc_obaba",
-  hiwa: "npc_hiwa",
-  funadaiku: "npc_funadaiku",
-  hakari: "npc_hakari",
-  wakamono: "npc_wakamono",
-  migiwa: "walk_migiwa",
-  aratame: "npc_aratame",
-  ninai: "npc_ninai",
-  urite: "npc_urite",
-  foe_funakui: "foe_funakui",
-  sakaba: "npc_sakaba",
-  mizusaki: "npc_mizusaki",
-  shoki: "npc_shoki",
-  uriko: "npc_uriko",
-  machiko: "npc_machiko",
-  kagiban: "npc_kagiban",
-  foe_kagiban: "foe_kagiban",
-  foe_kui: "foe_tatemochi",
-  kashira: "npc_kashira",
-  uro: "npc_uro",
-  tsugumi: "npc_tsugumi",
-  foe_kure: "foe_kuregui",
-  father: "npc_father",
-  father_ito: "npc_father_ito", // 両手に糸を巻いて、はだし
-  father_te: "npc_father_te", // 糸をはなしたあと
-  mother: "npc_mother",
-  shop: "npc_shop",
-  fisher: "npc_fisher",
-  granny: "npc_granny",
-  kid: "npc_kid",
-  peddler: "npc_peddler",
-  guard: "npc_guard",
-  sayo: "walk_sayo",
-  hayase: "walk_hayase",
-  ganji: "walk_ganji",
-  foe_nushi: "foe_shinhami",
-  foe_kogashira: "foe_kogashira",
-  // 8章：20年前の港の人は、今ある町の人の絵を使う。昔のツグミとナズナも同じ
-  itahagi: "npc_ninai",
-  takidashi: "npc_uriko",
-  kage_tsugumi: "npc_tsugumi",
-  kage_nazuna: "npc_nazunako",
-  hakari16: "mu_hakari_kome", // 米袋をかついでいる
-  touma_waka: "npc_touma",
-  seri_waka: "npc_seri",
-  kane_onna: "npc_kane",
-  kane_onna_now: "npc_kane2",
-};
 // 立っている人の絵の高さ（書いていない人は 132）
 const NPC_H = { watariko: 100, wataribaba: 128, ko: 86, nazunako: 96, kage_nazuna: 96, toumoku: 126, foe_funakui: 250, foe_kagiban: 235, machiko: 100, foe_kure: 270, tsugumi: 104, kage_tsugumi: 104, foe_nushi: 230, foe_kogashira: 190, kid: 100, hiwa: 98, murako: 94, soma: 138 };
 import { FIELD_H } from "./roam.js";
@@ -116,7 +48,7 @@ const kawari = (o, flags, art, t) => {
 };
 const MUKANU = /^mu_(deshi_w|tsuchi|yumi$|ura[0-9]|homura_s$|kishi|hidoko|tsutsumi|yari|ishigashira_w|iwa2_w|mukashi6_w|senzo_w|tsuru|kaname|ishi|kaeshi|iwabune|saku|nabe_|kama$|kantera|homura_tsuri)/; // 主人公のほうを向かない絵
 const MONO = /^(obj_|mu_(kaitate|kainagare|shichirin|tsuchi|yumi$|ura[0-9]|kishi|hidoko|tsutsumi|yari|tsuru|kaname|ishi[0-9]|kaeshi|iwabune|saku|nabe_|kama$|kantera))/; // 人ではなく、物
-const daRe = (o) => o.id + "@" + o.x; // 場面の中の、どの1人か
+const daRe = (o) => o.id + "@" + (o.x0 ?? o.x); // 場面の中の、どの1人か
 // 奥の段にいる人は小さく。oku＝[[足もとのy, 大きさ], …]（手前から奥へ）
 const okuK = (scene, y) => {
   const O = scene.oku;
@@ -937,9 +869,11 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
       const p = d.p;
       const art = p.art || kawari(o, s.flags, NPC_ART[o.id], t);
       const h = uH(p, o, art);
-      const right = p.face ? p.face > 0 : sentouX > p.x;
+      const muki = p.face || (ugo && ugo.has(o.id) ? 0 : mukiOf(daRe(o))); // ふだんの動きで、いま向いている側
+      const right = muki ? muki > 0 : sentouX > p.x;
       const pal = art && art.startsWith("walk_") ? "pc_" + art.slice(5) : art; // 仲間になる人は、仲間のコマで描く
       if (art) koreha(pal, p.oj > 0.01 ? "" : daRe(o), p.x, p.moving, p.y); // 頭を下げている時は、その動きだけにする
+      if (p.moving && art && !pal.startsWith("pc_") && !p.up) arukaseru(daRe(o), p.k * 8.4);
       light(p.x);
       const sora = p.up > 0 || (o.koshi && Math.hypot(p.x - o.x, p.y - o.y) < 3); // 跳んでいる人・腰かけている人の下に、影は出さない
       drawUgoku(ctx, p, o, art, p.x - cam + (art ? zurashi(pal, h, right) : 0), h, t, right, (x, y, hh, fn) => (sora ? fn() : p.wade > 3 ? inWater(ctx, x, y, hh, p.wade, t, fn) : draw(x, y, hh, fn, p.kage)), naga && kage, d.key && ((X, Y, flip) => okuNo(ctx, teki, d.key, X, Y, flip)));
@@ -955,10 +889,13 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
     } else if (o.kind === "person") {
       const art = kawari(o, s.flags, NPC_ART[o.id], t);
       const big = (o.h || NPC_H[o.id] || 132) * big1;
-      const flip = art && !MUKANU.test(art) && (migimuki(art) ? sentouX < o.x : sentouX > o.x);
+      const muki = mukiOf(daRe(o)), right = muki ? muki > 0 : sentouX > o.x;
+      const flip = art && !MUKANU.test(art) && (migimuki(art) ? !right : right);
       const pal = art && art.startsWith("walk_") ? art.slice(5) : null; // 仲間になる人は、町に立っているときも同じコマで動く
       if (art) koreha(pal ? "pc_" + pal : art, daRe(o), o.x, false, o.y || foot0);
-      const xm = x + (art ? zurashi(pal ? "pc_" + pal : art, big, sentouX > o.x) : 0); // 身ぶりで、前へ出る・下がる
+      const ashi = ashiOf(daRe(o));
+      if (ashi !== null) ashidori("u_" + o.id, ashi, o.x, o.y || foot0, t, big); // 走っている子の足音
+      const xm = x + (art ? zurashi(pal ? "pc_" + pal : art, big, right) : 0); // 身ぶりで、前へ出る・下がる
       // 村の子は3人でひと組（同じ名で呼ばれて、3人とも振り向く）
       if (o.id === "murako") {
         koreha(art, "hoka", 1e6); // 身ぶりをするのは、話しているまんなかの子だけ

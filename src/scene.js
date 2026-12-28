@@ -1,8 +1,17 @@
 import { test } from "./cond.js";
 import { KNOWN_AS } from "./data/known.js";
 
+// 走り回る子など、いまの居場所が表とちがう人（higoro.js）。f(場面, 人) → x か null
+let ibasho = null;
+export const setIbasho = (f) => (ibasho = f);
+// いま見えている人と物。動いている人は写しで、x0 が表の居場所
 export function visibleObjs(scene, flags) {
-  return (scene.objs || []).filter((o) => test(o.when, flags));
+  const L = (scene.objs || []).filter((o) => test(o.when, flags));
+  if (ibasho) for (let i = 0; i < L.length; i++) {
+    const x = L[i].kind === "person" ? ibasho(scene, L[i]) : null;
+    if (x !== null && x !== L[i].x) L[i] = { ...L[i], x, x0: L[i].x };
+  }
+  return L;
 }
 
 // 話しかけない町の人（集まった人、遠くで働く人）。{id, x, y, art, h, when, muki}。印は出ない

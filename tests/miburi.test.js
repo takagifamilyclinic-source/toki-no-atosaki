@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { KAO } from "../src/data/kao.js";
 import { chikazuku, katachi, newMi, yomu, hitoNa } from "../src/miburi.js";
 
-const KAGIRI = { kami: 60, y: 0.2, x: 0.12, lean: 0.14, mune: 20, kubi: 34, kx: 0.06, kata: 0.06, ude: 50, sy: 0.16 };
+const KAGIRI = { kami: 60, y: 0.2, x: 0.12, lean: 0.14, mune: 20, kubi: 34, kx: 0.06, kata: 0.06, ude: 50, sy: 0.16, ue: 180, ta: 125, tx: 0.12, ty: 0.12, ua: 50, ux: 0.12, uy: 0.12, a1: 50, a2: 50, n1: 0.4, n2: 0.4 };
 const mawasu = (m, iro, text, sec, dt) => {
   const q = yomu(text), out = [];
   for (let u = 0; u < sec; u += dt) {
