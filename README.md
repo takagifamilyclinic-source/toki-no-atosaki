@@ -4,7 +4,8 @@
 https://takagifamilyclinic-source.github.io/toki-no-atosaki/
 
 - `index.html`・`src/`：本体。組み立ての手順は無く、そのまま動く
-- `tests/`：`node --test tests/core.test.js`
+- `sw.js`・`kura.json`：一度読んだ絵と曲をスマホに残して、電波が弱くても遊べるようにする役と、その表。コードや絵を直したら `node tools/kura.mjs` で作り直す
+- `tests/`：`node --test tests/`
 - `tools/`：絵の奥行き・人物のコマ・音楽・画面の確認に使う道具
 
 ## 音

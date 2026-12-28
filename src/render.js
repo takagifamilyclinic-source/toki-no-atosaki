@@ -722,15 +722,17 @@ const LIGHT = {
   shimai: { base: "208,218,242", at: [] },
   shimai_umi: { base: "158,174,220", at: [] },
 };
-// 背景が届くまでは黒で待ち、届いたら0.4秒で明るくする。12秒待っても来なければ、あきらめて仮の絵
-const dark = { since: null, last: 0 };
-function waitBg(ctx, t) {
-  if (dark.since === null || t - dark.last > 1) dark.since = t;
-  dark.last = t;
-  if (t - dark.since > 12) return false;
+// 背景が届くまでは黒で待ち、届いたら0.4秒で明るくする。20秒待っても来なければ、あきらめて仮の絵
+export const newDark = () => ({ since: null, last: 0 });
+const dark = newDark(); // 場面の背景の分（一枚絵の分は main.js が持つ）
+const MATSU = 20; // 話も待っているので、仮の絵を見せるより、少し長く待つ
+export function waitBg(ctx, t, d = dark) {
+  if (d.since === null || t - d.last > 1) d.since = t;
+  d.last = t;
+  if (t - d.since > MATSU) return false;
   ctx.fillStyle = "#05070d";
   nuru(ctx, -200, H + 400);
-  const a = Math.min(1, (t - dark.since - 1.2) / 0.6);
+  const a = Math.min(1, (t - d.since - 1.2) / 0.6);
   if (a > 0) {
     ctx.fillStyle = `rgba(200,212,232,${a * (0.5 + 0.2 * Math.sin(t * 3))})`;
     ctx.font = "24px serif";
@@ -739,10 +741,14 @@ function waitBg(ctx, t) {
   }
   return true;
 }
-function liftDark(ctx, t) {
-  if (dark.since === null) return;
-  const a = 1 - (t - dark.last) / 0.4;
-  if (a <= 0 || a > 1) return void (dark.since = null);
+// いまのコマ（t）で、黒い画面を出したか。そのあいだは、話も戦いも待つ（main.js）
+export const kurai = (t) => dark.since !== null && dark.last === t && t - dark.since <= MATSU;
+// 一枚絵などにおおわれて、場面が見えていないあいだは、待った時間に数えない
+export const miete = (on) => void (on || (dark.since = null));
+export function liftDark(ctx, t, d = dark) {
+  if (d.since === null) return;
+  const a = 1 - (t - d.last) / 0.4;
+  if (a <= 0 || a > 1) return void (d.since = null);
   ctx.fillStyle = `rgba(5,7,13,${a})`;
   nuru(ctx, -200, H + 400);
 }

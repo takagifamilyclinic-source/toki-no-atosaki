@@ -284,12 +284,17 @@ export const HAVE = [
 
 // ---- 絵を読む ----
 // 一度に頼むのは LANES 枚まで。画面でいま使おうとした絵は、列を飛ばしてすぐ読む（見えている物から届く）
+// 電波が弱い時（1枚に0.7秒より長くかかる時）は、先読みを2枚に減らし、背景がある時は、人や物の絵を背景のあとに回す
 const LANES = 6;
+let osoi = false;
+const ushiro = new Set(); // 背景のあとに回した、画面が待っている名
+const haikei = (name) => /^(bg|op|bk)_/.test(name);
 const LOADED = {};
 const line = new Set(); // 順番待ちの名（入れた順）
 const going = new Set(); // いま読んでいる名
 const hot = new Set(); // 画面が待っている名
-const lost = new Set(); // 何度読んでも来なかった名
+const akirame = new Set(); // 3回読んでも届かず、待つのをやめた名（読み直しは続ける。届いたら、その時に出す）
+const matsu = new Map(); // 切れて、読み直しを待っている名 → [時計の番号, 読み直す手]
 export const ART = new Proxy(LOADED, {
   get(o, name) {
     const im = o[name];
@@ -301,6 +306,8 @@ export const ART = new Proxy(LOADED, {
 export const fileOf = (name) =>
   name + (/^(bg_|op_|bk_|title)/.test(name) ? ".jpg" : ".webp"); // もとの .png があるものは tools/webp.py が作る
 function fetchArt(name, now = false, n = 0) {
+  if (now && osoi && !haikei(name) && [...hot].some(haikei)) return void ushiro.add(name);
+  ushiro.delete(name);
   line.delete(name);
   going.add(name);
   const im = new Image();
@@ -308,46 +315,67 @@ function fetchArt(name, now = false, n = 0) {
     hot.add(name);
     im.fetchPriority = "high";
   }
-  const end = () => {
-    going.delete(name);
-    hot.delete(name);
+  const t0 = Date.now();
+  im.onload = () => {
+    osoi = Date.now() - t0 > 700;
+    LOADED[name] = im;
+    for (const q of [going, hot, akirame]) q.delete(name);
     next();
   };
-  im.onload = () => {
-    LOADED[name] = im;
-    end();
-  };
   im.onerror = () => {
-    // 電波が切れた時は、少し待ってもう一度（3回まで）
-    if (n < 3) return void setTimeout(() => fetchArt(name, now, n + 1), 1200 * (n + 1));
-    lost.add(name);
-    end();
+    // 電波が切れた時は、少し待ってもう一度（だんだん間を空けて、届くまで）。
+    // そのあいだも読んでいる数に入れておく＝切れている時に、次から次へと頼まない
+    if (n === 2) {
+      akirame.add(name);
+      hot.delete(name);
+      next();
+    }
+    const mata = () => {
+      matsu.delete(name);
+      fetchArt(name, now && !akirame.has(name), n + 1);
+    };
+    matsu.set(name, [setTimeout(mata, Math.min(15000, 1200 * 2 ** n)), mata]);
   };
   im.src = "./assets/" + fileOf(name);
 }
+// 電波がもどった知らせが来たら、待たずに読み直す
+if (typeof addEventListener === "function") {
+  addEventListener("online", () => {
+    for (const [tokei, mata] of [...matsu.values()]) {
+      clearTimeout(tokei);
+      mata();
+    }
+  });
+}
+// 先読みの続き。画面が待っている絵があるあいだは足さない（弱い電波を、見えている物に使う）
 function next() {
+  if (![...hot].some(haikei)) for (const name of [...ushiro]) fetchArt(name, true);
   for (const name of line) {
-    if (going.size >= LANES) return;
+    if (going.size >= (osoi ? 2 : LANES) || hot.size) return;
     fetchArt(name);
   }
 }
 function queue(names) {
   if (typeof Image === "undefined") return;
-  for (const n of names) if (!LOADED[n] && !going.has(n) && !lost.has(n)) line.add(n);
+  for (const n of names) if (!LOADED[n] && !going.has(n)) line.add(n);
   next();
 }
 // すぐに読む
 export function want(name) {
-  if (typeof Image === "undefined" || LOADED[name] || going.has(name) || lost.has(name)) return;
+  if (typeof Image === "undefined" || LOADED[name] || going.has(name)) return;
   fetchArt(name, true);
 }
 // もうすぐ届くはずの絵か。届くまでは、仮の形を出さずに待つ
-export const coming = (name) => !LOADED[name] && (line.has(name) || going.has(name));
-// 何度か読みに行っても、届かなかった絵か
-export const todokanai = (name) => lost.has(name);
+export const coming = (name) => !LOADED[name] && !akirame.has(name) && (line.has(name) || going.has(name) || ushiro.has(name));
+// 何度か読みに行っても、届いていない絵か
+export const todokanai = (name) => akirame.has(name);
 
 // 画面が、まだ絵を待っているか（待っているあいだは、先読みの曲を頼まない）
 export const artBusy = () => hot.size > 0;
+// 画面が待っている絵がそろうまで待つ（長くても10秒）。大きな曲や動画が、絵と電波を取り合わないように
+export async function eSaki() {
+  for (const t0 = Date.now(); artBusy() && Date.now() - t0 < 10000; ) await new Promise((done) => setTimeout(done, 60));
+}
 
 export const loadArt = () => queue(HAVE);
 
@@ -390,6 +418,7 @@ function depthOf(name) {
   if (!d) {
     d = { dp: new Image(), bk: new Image(), n: 0, at: 0 };
     d.dp.onload = d.bk.onload = () => { if (++d.n === 2) d.at = performance.now(); };
+    d.dp.onerror = d.bk.onerror = () => setTimeout(() => DP.get(name) === d && DP.delete(name), 10000); // 切れた時は、平らなまま進めて、あとで読み直す
     d.dp.src = "./assets/dp_" + name + ".webp";
     d.bk.src = "./assets/bk_" + name + ".webp";
     DP.set(name, d);

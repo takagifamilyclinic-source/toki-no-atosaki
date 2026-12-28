@@ -1,5 +1,5 @@
 // 全部の戦いで、とどめ・2人技・3人技を1回ずつ試す（例外・終わらない戦い・長さ・画面のはしの空きを見る）
-// 使い方: node tools/zentatakai.mjs [何番目 何人で分けるか]　（KAKU=名 で、1回ごとの長さを 名_0.json … に書く。ROOT=場所 で、ほかの版を試す）
+// 使い方: node tools/zentatakai.mjs [何番目 何人で分けるか]　（KAKU=名 で、1回ごとの長さを 名_0.json … に書く。ROOT=場所 で、ほかの版を試す。TANE=数 で乱数の並びを変える、DAKE=名 でその戦いだけ）
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,14 +17,14 @@ await pg.route("https://ev.test/**", (r) => {
   fs.existsSync(f) ? r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
 });
 await pg.goto("https://ev.test/look");
-const O = await pg.evaluate(async ([ban, kazu]) => {
+const O = await pg.evaluate(async ([ban, kazu, tane0, dake]) => {
   const [A, U, { newState }, R, H, B] = await Promise.all(["art", "battleui", "state", "data/rpg", "haba", "battle"].map((n) => import("/src/" + n + ".js")));
   H.setHaba(844, 390, 47);
-  let tane = 11;
+  let tane = +tane0;
   Math.random = () => ((tane = (tane * 16807) % 2147483647) % 100000) / 100000;
   const c = document.createElement("canvas"); c.width = 1688; c.height = 780;
   const g = c.getContext("2d"), k = 780 / 720, out = [];
-  const L = Object.keys(B.BATTLES).flatMap((id) => ["attack", "duo", "trio"].map((te) => [id, te])).filter((_, i) => i % +kazu === +ban);
+  const L = Object.keys(B.BATTLES).flatMap((id) => ["attack", "duo", "trio"].map((te) => [id, te])).filter((_, i) => i % +kazu === +ban).filter(([id]) => !dake || id === dake);
   for (const [id, te] of L) {
     const s = newState(), T = ["nagi", "sayo", "hayase"];
     for (const h of T) { const st = (s.heroes[h] = R.newHero(h)); while (st.lv < 40) R.gainExp(h, st, R.expNeed(st.lv) - st.exp); }
@@ -35,7 +35,7 @@ const O = await pg.evaluate(async ([ban, kazu]) => {
       bt.foes.forEach((f) => { f.hp = 1; if (f.shell) f.shellOn = false; });
       for (let i = 0; i < 20; i++) susumu();
       let te1 = te;
-      for (let n = 0; n < 12 && !bt.result; n++) {
+      for (let n = 0; n < 30 && !bt.result; n++) {
         bt.heroes.forEach((h) => { h.gauge = 100; h.tp = h.maxTp; h.hp = h.maxHp; }); if (te === "trio") bt.tide = 100;
         for (let i = 0; i < 400 && !S.buttons().length && !bt.result; i++) susumu();
         const osu = (l) => { const q = S.buttons().find((v) => v.label.includes(l) && !v.off); if (q) S.tap(q.x + 9, q.y + 9); return !!q; };
@@ -46,11 +46,11 @@ const O = await pg.evaluate(async ([ban, kazu]) => {
         for (let i = 0; i < 20; i++) susumu();
       }
       while (t - saki < 9000 && !S.done) { susumu(); if (S.report && atta === null) atta = Math.round(t - saki); if (bt.result === "win") S.tap(640, 300); }
-      out.push([id, te, S.done || "おわらない", bt.result, atta, Math.round(t - saki), !!bt.foes[0].isari]);
+      out.push([id, te, S.done || "おわらない", bt.result, atta, Math.round(t - saki), !!bt.foes[0].isari, S.done ? "" : bt.foes.map((f) => [f.name, f.hp, f.shellOn ? "から" : ""].join(":")).join(" ")]);
     } catch (e) { out.push([id, te, "例外 " + e.message, (e.stack || "").split("\n")[1], 0, 0]); }
   }
   return out;
-}, [ban, kazu]);
+}, [ban, kazu, process.env.TANE || 11, process.env.DAKE]);
 const warui = O.filter((o) => o[2] !== "win"); const n = O.filter((o) => o[2] === "win").map((o) => o[5]);
 console.log(`${ban}/${kazu} ${O.length}回 例外${ex} うまくいかない${warui.length} 手を出してから次へ進めるまで ${Math.min(...n)}〜${Math.max(...n)}`, warui.slice(0, 6).map((o) => o.join(" ")).join(" ｜ "));
 if (process.env.KAKU) fs.writeFileSync(`${process.env.KAKU}_${ban}.json`, JSON.stringify(O));

@@ -1,6 +1,6 @@
 // 導入とタイトルの一枚絵を、動かして見せる。
 // assets/<名前>.mp4 が置いてあれば、絵の代わりにその動画を流す（置くだけで差し替わる）。
-import { ART } from "./art.js";
+import { ART, eSaki } from "./art.js";
 import { GENTOU, beams, drawGentou, groupOf, tell } from "./gentou.js";
 import { OX, nuru } from "./haba.js";
 
@@ -92,7 +92,7 @@ export function loadMovies(names = ["title"]) {
     v.preload = "auto";
     v.addEventListener("loadeddata", () => (VIDEO[name] = v));
     v.addEventListener("error", () => {});
-    v.src = "assets/" + name + ".mp4";
+    eSaki().then(() => (v.src = "assets/" + name + ".mp4"));
   }
 }
 

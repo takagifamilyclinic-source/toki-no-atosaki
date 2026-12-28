@@ -3,7 +3,7 @@
 // 効果音は assets/se.mp3 の1本にまとめてある。くり返す所や、何秒めに何があるかは data/sounds.js。
 // どの場面で何を鳴らすかは data/tunes.js。
 // iPhone・iPad は、画面に一度触れるまで音が出せない。最初に押されたときに unlock() を呼ぶ。
-import { artBusy } from "./art.js";
+import { artBusy, eSaki } from "./art.js";
 import { BGM, AMB, SE } from "./data/sounds.js";
 
 const KEY = "toki-sound-off";
@@ -75,16 +75,18 @@ if (has && typeof document !== "undefined") {
 }
 
 // 曲は大きいので、画面の絵より後でよい
-const grab = (name) =>
-  fetch("assets/" + name + ".mp3", name === "se" ? {} : { priority: "low" }).then((r) => {
-    if (!r.ok) throw new Error(name + " " + r.status);
-    return r.arrayBuffer();
-  });
+async function grab(name) {
+  await eSaki();
+  const r = await fetch("assets/" + name + ".mp3", name === "se" ? {} : { priority: "low" });
+  if (!r.ok) throw new Error(name + " " + r.status);
+  return r.arrayBuffer();
+}
 
 // 起動のときに、いちばん先に要るものだけ取っておく
 export function loadSound() {
   if (!has || off) return;
-  for (const n of ["se", "bgm_title"]) raw[n] = grab(n).catch(() => null);
+  raw.se = grab("se").catch(() => null);
+  raw.bgm_title = raw.se.then(() => grab("bgm_title")).catch(() => null); // 大きい物は1つずつ
 }
 
 function load(name) {
@@ -331,6 +333,7 @@ export function updateSound() {
     }
     return;
   }
+  load("se"); // 最初に届かなかった時は、間を空けて読み直す
   loadLater();
   const t = now();
   if (duckT && t > duckT) {
