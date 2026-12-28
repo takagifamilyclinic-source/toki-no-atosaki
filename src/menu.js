@@ -1,48 +1,35 @@
-// もちもの（つよさ・そうび・どうぐ）と、店の画面。
-import { W, H } from "./data/world.js";
-import { HL, nuru } from "./haba.js";
+// 「もちもの」の画面。左＝人（つよさと、付けている物）、右＝どうぐ・わざ・付け替えの一覧。
+import { ART, drawArt } from "./art.js";
+import { HL } from "./haba.js";
 import { kaku, ori } from "./ji.js";
 import { CHARA } from "./render.js";
-import { drawArt } from "./art.js";
+import { drawShina } from "./shina.js";
 import { sfx } from "./sound.js";
+import { CLOSE, KIN, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, masu, zeni } from "./waku.js";
 import {
   GEAR,
-  ITEMS,
-  SHOPS,
-  MONEY,
-  SLOTS,
-  SLOT_NAME,
-  RANK_NAME,
-  statsOf,
-  techsOf,
-  expNeed,
-  gearChoices,
-  equipNext,
-  equipBest,
-  useItem,
-  buy,
-  owned,
+  GEAR_LORE,
   HERO_BASE,
   HERO_PROFILE,
-  GEAR_LORE,
-  SHOP_TALK,
-  stockOf,
+  ITEMS,
   MAX_LV,
+  SLOTS,
+  SLOT_NAME,
+  equipBest,
+  equipKey,
+  expNeed,
+  gearChoices,
+  owned,
+  statsOf,
+  techsOf,
+  useItem,
 } from "./data/rpg.js";
 
+export { CLOSE, LX, RX };
 export const BAG_BTN = { x: 24, y: 76, w: 150, h: 50 };
-// 画面の左はしと右はし。広い画面では、切り欠きの内がわいっぱいまで使う
-export const LX = () => 36 - HL;
-export const RX = () => 1244 + HL;
-export const CLOSE = { get x() { return W - 190 + HL; }, y: 24, w: 166, h: 54 };
 
 export function hitBagBtn(px, py) {
-  return (
-    px >= BAG_BTN.x &&
-    px <= BAG_BTN.x + BAG_BTN.w &&
-    py >= BAG_BTN.y &&
-    py <= BAG_BTN.y + BAG_BTN.h
-  );
+  return inRect(BAG_BTN, px, py);
 }
 
 export function drawBagBtn(ctx) {
@@ -56,387 +43,473 @@ export function drawBagBtn(ctx) {
   ctx.fillText("もちもの", BAG_BTN.x + BAG_BTN.w / 2, BAG_BTN.y + 33);
 }
 
-const inRect = (r, px, py) =>
-  px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
-
+// 画面いっぱいの窓の、うしろの幕と、題・銭・とじる
 export function panel(ctx, title, s) {
-  ctx.fillStyle = "rgba(12,17,28,0.96)";
-  nuru(ctx);
-  ctx.fillStyle = "#e8c56a";
-  ctx.font = "bold 32px serif";
-  ctx.textAlign = "left";
-  ctx.fillText(title, LX(), 62);
-  ctx.fillStyle = "#fff";
-  ctx.font = "24px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(MONEY + "　" + s.gold, CLOSE.x - 24, 60);
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.beginPath();
-  ctx.roundRect(CLOSE.x, CLOSE.y, CLOSE.w, CLOSE.h, 12);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = "center";
-  ctx.fillText("とじる", CLOSE.x + CLOSE.w / 2, CLOSE.y + 36);
+  maku(ctx, 0.86);
+  const x = dai1(ctx, title);
+  zeni(ctx, s.gold, Math.max(x + 40, CLOSE.x - 24));
 }
 
-export function box(ctx, r, on) {
-  ctx.fillStyle = on ? "rgba(143,211,238,0.22)" : "rgba(255,255,255,0.08)";
+// 仲間の顔。立ち絵の、頭の所だけを切り出す：[頭のまん中, 頭の大きさ]（どちらも、絵の高さを1とした長さ）
+const ATAMA = { nagi: [0.285, 0.37], sayo: [0.3, 0.38], hayase: [0.272, 0.36], ganji: [0.363, 0.31], migiwa: [0.235, 0.36], tsugumi: [0.28, 0.37], homura: [0.35, 0.36], touma: [0.285, 0.41] };
+export function drawAtama(ctx, id, cx, cy, size, on = true) {
+  const im = ART["hero_" + id];
+  const q = ATAMA[id];
+  ctx.save();
+  const r = size / 2;
+  const iro = CHARA[id] || "#888";
+  const g = ctx.createRadialGradient(cx, cy - r * 0.3, 2, cx, cy, r);
+  g.addColorStop(0, iro);
+  g.addColorStop(1, "#141c2e");
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.roundRect(r.x, r.y, r.w, r.h, 12);
+  ctx.roundRect(cx - r, cy - r, size, size, 9);
   ctx.fill();
-}
-
-// 仲間の見出し。人数が多くて細い時は、丸を下の線に替えて、名を縮めない
-export function heroTab(ctx, r, on) {
-  box(ctx, r, on);
-  ctx.fillStyle = CHARA[r.id] || "#888";
-  const hosoi = r.w < 130;
-  if (hosoi) ctx.fillRect(r.x + 10, r.y + r.h - 9, r.w - 20, 4);
-  else {
-    ctx.beginPath();
-    ctx.arc(r.x + 30, r.y + 28, 14, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.clip();
+  if (im && q) {
+    const h = im.height * q[1];
+    ctx.globalAlpha = on ? 1 : 0.62;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(im, im.height * q[0] - h / 2, 0, h, h, cx - r, cy - r + 2, size, size);
   }
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = hosoi ? "center" : "left";
-  kaku(ctx, HERO_BASE[r.id].name, hosoi ? r.x + r.w / 2 : r.x + 52, r.y + (hosoi ? 34 : 37), hosoi ? r.w - 6 : r.w - 58, 24, 16);
+  ctx.restore();
 }
+
+// 仲間の見出し。上に顔、下に名
+export function heroTab(ctx, r, on, t = 0) {
+  masu(ctx, r, on, t);
+  const o = Math.min(r.h - 26, r.w - 8);
+  drawAtama(ctx, r.id, r.x + r.w / 2, r.y + 4 + o / 2, o, on);
+  ctx.fillStyle = on ? "#ffe9a8" : "#dbe4ee";
+  ctx.textAlign = "center";
+  kaku(ctx, HERO_BASE[r.id].name, r.x + r.w / 2, r.y + r.h - 6, r.w - 4, 18, 12, "bold");
+  ctx.textAlign = "left";
+}
+// 見出しの置き場所。何人いても、左がわに収まる
+export const heroTabs = (s) => {
+  const L = s.party.filter((id) => s.heroes[id]);
+  const w = Math.min(118, (580 + HL - (L.length - 1) * 8) / L.length);
+  return L.map((id, i) => ({ id, x: LX() + i * (w + 8), y: 92, w, h: 80 }));
+};
 
 // 物の強さを一言で
-export function gearText(g) {
-  if (!g) return "なし";
-  const parts = [];
-  if (g.atk) parts.push("攻め+" + g.atk);
-  if (g.def) parts.push("守り+" + g.def);
-  if (g.hp) parts.push("体力+" + g.hp);
-  if (g.tp) parts.push("わざの力+" + g.tp);
-  if (g.spd) parts.push("素早さ+" + Math.round(g.spd * 10));
-  return g.name + "　" + (parts.join("・") || "ふつう");
+export function gearKou(g) {
+  const p = [g.atk && "攻め+" + g.atk, g.def && "守り+" + g.def, g.hp && "体力+" + g.hp, g.tp && "わざの力+" + g.tp, g.spd && "素早さ+" + Math.round(g.spd * 10)];
+  return p.filter(Boolean).join("・") || "ふつう";
+}
+// 付けた時の、つよさ（一覧で、今とくらべる）
+const HAKARU = [["atk", "攻め"], ["def", "守り"], ["maxHp", "体力"], ["maxTp", "わざの力"], ["agi", "素早さ"]];
+export function sa(s, id, kind, key) {
+  const a = statsOf(id, s.heroes[id]);
+  const b = statsOf(id, { ...s.heroes[id], [kind]: key });
+  return HAKARU.map(([v, na]) => ({ na, d: Math.round((b[v] - a[v]) * 10) / 10 })).filter((q) => q.d);
 }
 
-const rankMark = (g) => "〔" + (RANK_NAME[g.rank] || "並") + "〕";
+const MX = 638; // 右がわの左はし
 
-// ---- もちもの ----
 export function createBag(s) {
   let sel = s.party[0];
   let note = "";
   let eat = null; // 実は取り返しがつかないので、2回押して食べる
-  const confirmEat = (key) => {
-    const ok = eat === key + "/" + sel;
-    eat = ok ? null : key + "/" + sel;
-    return ok;
+  let kawari = 0; // 使った・付けた時に、絵が光る（始まった時刻。0＝まだ描いていない）
+  const m = { closed: false, migi: "item", kind: "weapon", item: null };
+  const mochi = () => Object.keys(ITEMS).filter((k) => owned(s, k));
+  const erabu = () => {
+    const L = mochi();
+    if (!L.includes(m.item)) m.item = L[0] || null;
+    return m.item;
   };
-  let migi = "item"; // 右がわに出す物。"item"＝どうぐ、"tech"＝わざ
-  const m = { closed: false };
-  const WL = () => 580 + HL; // 左がわの幅
-  const tabs = () =>
-    s.party
-      .filter((id) => s.heroes[id])
-      .map((id, i, all) => {
-        // 4人を超えたら、左がわに収まるように見出しを詰める
-        const w = Math.min(184, Math.floor((WL() - (all.length - 1) * 10) / all.length));
-        return { id, x: LX() + i * (w + 10), y: 92, w, h: 56 };
-      });
-  const gearRow = (i) => ({ x: LX(), y: 302 + i * 88, w: WL(), h: 80 });
-  const BEST = () => ({ x: LX(), y: 570, w: 350, h: 54 });
-  const TEAM = () => ({ x: LX() + 362, y: 570, w: WL() - 362, h: 54 });
-  const migiTabs = () => [
-    { k: "item", label: "どうぐ", x: 650, y: 92, w: 146, h: 56 },
-    { k: "tech", label: "わざ", x: 806, y: 92, w: 146, h: 56 },
-  ];
-  // 数が少ないうちは、1つずつを大きく
-  const itemRows = () => {
-    if (migi !== "item") return [];
-    const ks = Object.keys(ITEMS)
-      .filter((k) => owned(s, k))
-      .slice(0, 20);
-    const p = Math.min(70, Math.floor(516 / Math.max(1, Math.ceil(ks.length / 2))));
-    const w = (RX() - 650 - 10) / 2;
-    return ks.map((k, i) => ({ key: k, x: 650 + (i % 2) * (w + 10), y: 160 + Math.floor(i / 2) * p, w, h: p - 6 }));
+  m.miru = (migi, kind = m.kind) => {
+    m.migi = migi;
+    m.kind = kind;
+  };
+  Object.defineProperty(m, "sel", { get: () => sel });
+
+  // どこに何を置くか
+  m.oku = () => {
+    const lx = LX();
+    const wl = 580 + HL;
+    const wr = RX() - MX;
+    const o = {
+      tabs: heroTabs(s),
+      hito: { x: lx, y: 182, w: wl, h: 170 },
+      gear: SLOTS.map((kind, i) => ({ kind, x: lx, y: 362 + i * 88, w: wl, h: 82 })),
+      best: { x: lx, y: 634, w: 290, h: 68 },
+      koto: { x: lx + 306, y: 634, w: wl - 306, h: 68 },
+      migi: [
+        { k: "item", label: "どうぐ", x: MX, y: 92, w: 140, h: 56 },
+        { k: "tech", label: "わざ", x: MX + 150, y: 92, w: 140, h: 56 },
+      ],
+      masu: [],
+      list: [],
+    };
+    if (m.migi === "item") {
+      const L = mochi();
+      const retsu = L.length > 8 ? 5 : 4;
+      const w = wr / retsu;
+      const h = Math.min(132, 394 / Math.max(1, Math.ceil(L.length / retsu)));
+      o.masu = L.map((key, i) => ({ key, x: MX + (i % retsu) * w + 3, y: 160 + Math.floor(i / retsu) * h, w: w - 6, h: h - 6 }));
+      if (L.length) {
+        o.kuwashi = { x: MX, y: 566, w: wr, h: 136 };
+        o.tsukau = { x: MX + wr - 196, y: 598, w: 182, h: 76 };
+      }
+    } else if (m.migi === "gear") {
+      const L = gearChoices(s, sel, m.kind);
+      const h = Math.min(92, 542 / Math.max(1, L.length));
+      o.list = L.map((key, i) => ({ key, x: MX, y: 160 + i * h, w: wr, h: h - 7 }));
+    }
+    return o;
+  };
+  m.rects = () => {
+    const o = m.oku();
+    return [...o.tabs, ...o.gear, o.best, ...o.migi, ...o.masu, ...o.list, ...(o.tsukau ? [o.tsukau] : []), CLOSE];
   };
 
-  m.rects = () => [...tabs(), ...migiTabs(), ...SLOTS.map((k, i) => gearRow(i)), BEST(), ...itemRows(), CLOSE];
+  const hitoDake = (it) => !it.eff.allHp; // 1人に使う物か
   m.tap = (px, py) => {
-    if (inRect(CLOSE, px, py)) {
+    const at = (r) => r && inRect(r, px, py);
+    if (at(CLOSE)) {
       m.closed = true;
       return;
     }
-    const tb = tabs().find((r) => inRect(r, px, py));
+    const o = m.oku();
+    const tb = o.tabs.find(at);
     if (tb) {
       sel = tb.id;
       note = "";
+      eat = null;
       sfx("next");
       return;
     }
-    const mt = migiTabs().find((r) => inRect(r, px, py));
+    const mt = o.migi.find(at);
     if (mt) {
-      migi = mt.k;
+      m.miru(mt.k);
       sfx("next");
       return;
     }
-    for (let i = 0; i < SLOTS.length; i++) {
-      if (inRect(gearRow(i), px, py)) {
-        const kind = SLOTS[i];
-        const before = s.heroes[sel][kind];
-        equipNext(s, sel, kind);
-        sfx(s.heroes[sel][kind] === before ? "no" : "equip");
-        note =
-          s.heroes[sel][kind] === before ? "替えの装備を持っていない" : GEAR[s.heroes[sel][kind]].name + "に持ち替えた";
-        return;
-      }
-    }
-    if (inRect(TEAM(), px, py)) {
-      note = "入れ替えは、画面左上の「なかま」から";
+    const gr = o.gear.find(at);
+    if (gr) {
+      note = "";
+      if (m.migi === "gear" && m.kind === gr.kind) m.miru("item");
+      else m.miru("gear", gr.kind);
+      sfx("next");
       return;
     }
-    if (inRect(BEST(), px, py)) {
+    if (at(o.best)) {
       equipBest(s);
       sfx("equip");
+      kawari = 0;
       note = "全員、手持ちでいちばん強い装備にした";
       return;
     }
-    const it = itemRows().find((r) => inRect(r, px, py));
-    const had = it ? s.items[it.key] || 0 : 0;
-    if (it) {
-      note = ITEMS[it.key].battleOnly
-        ? "これは戦闘用。戦いの中で使おう"
-        : ITEMS[it.key].fieldOnly && !confirmEat(it.key)
-          ? ITEMS[it.key].name + "を食べる？　もう一度押すと決定"
-          : useItem(s, it.key, sel)
-          ? HERO_BASE[sel].name + "に" + ITEMS[it.key].name + "を使った"
-          : "いまは使っても効果がない";
-      sfx((s.items[it.key] || 0) < had ? "heal" : "no");
+    const ls = o.list.find(at);
+    if (ls) {
+      const st = s.heroes[sel];
+      if ((st[m.kind] ?? null) === ls.key) return void sfx("no");
+      if (ls.key) equipKey(s, sel, ls.key);
+      else {
+        st[m.kind] = null;
+        const v = statsOf(sel, st);
+        st.hp = Math.min(st.hp, v.maxHp);
+        st.tp = Math.min(st.tp, v.maxTp);
+      }
+      kawari = 0;
+      sfx("equip");
+      note = ls.key ? GEAR[ls.key].name + "を付けた" : SLOT_NAME[m.kind] + "を外した";
+      return;
     }
+    const ms = o.masu.find(at);
+    if (ms) {
+      if (m.item !== ms.key) sfx("next");
+      m.item = ms.key;
+      eat = null;
+      note = "";
+      return;
+    }
+    if (!at(o.tsukau)) return;
+    const key = erabu();
+    const it = ITEMS[key];
+    if (it.battleOnly) {
+      note = "これは戦闘用。戦いの中で使おう";
+      sfx("no");
+      return;
+    }
+    if (it.fieldOnly && eat !== key + "/" + sel) {
+      eat = key + "/" + sel;
+      note = "食べると戻せない。もう一度押すと決定";
+      sfx("next");
+      return;
+    }
+    eat = null;
+    const ok = useItem(s, key, sel);
+    sfx(ok ? "heal" : "no");
+    if (ok) kawari = 0;
+    note = !ok ? "いまは使っても効果がない" : (hitoDake(it) ? HERO_BASE[sel].name : "みんな") + (it.fieldOnly ? "が" + it.name + "を食べた" : "に" + it.name + "を使った");
+    erabu();
   };
+
+  // ---- 描く ----
+  // 名のとなりに、値と目盛り
+  function mori(ctx, na, a, b, x, y, w, iro) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = USU;
+    ctx.font = "19px sans-serif";
+    ctx.fillText(na, x, y);
+    const aki = w - ctx.measureText(na).width - 10; // 数が3けた4けたになっても、名に重ならない
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "right";
+    kaku(ctx, a + " / " + b, x + w, y, aki, 22, 14, "bold");
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.beginPath();
+    ctx.roundRect(x, y + 7, w, 10, 5);
+    ctx.fill();
+    const k = Math.max(0, Math.min(1, a / Math.max(1, b)));
+    if (k > 0.01) {
+      const g = ctx.createLinearGradient(0, y + 7, 0, y + 17);
+      g.addColorStop(0, iro[0]);
+      g.addColorStop(1, iro[1]);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(x, y + 7, Math.max(8, w * k), 10, 5);
+      ctx.fill();
+    }
+  }
+
+  function drawHito(ctx, r, t) {
+    const st = s.heroes[sel];
+    const v = statsOf(sel, st);
+    mado(ctx, r);
+    // 立ち絵。うしろに、その人の色
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(r.x + 7, r.y + 7, 168, r.h - 14, 9);
+    ctx.clip();
+    const g = ctx.createRadialGradient(r.x + 90, r.y + 74, 8, r.x + 90, r.y + 84, 120);
+    g.addColorStop(0, (CHARA[sel] || "#888888") + "d0");
+    g.addColorStop(1, (CHARA[sel] || "#888888") + "10");
+    ctx.fillStyle = g;
+    ctx.fillRect(r.x, r.y, 190, r.h);
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(r.x + 91, r.y + r.h - 20, 46, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawArt(ctx, "hero_" + sel, r.x + 91, r.y + r.h - 16, 144, false, 0.006 + 0.006 * Math.sin(t * 2));
+    ctx.restore();
+    const x = r.x + 190;
+    const w = r.w - 206;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 29px sans-serif";
+    ctx.fillText(v.name, x, r.y + 38);
+    const nw = ctx.measureText(v.name).width;
+    ctx.fillStyle = "#ffe9a8";
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText("Lv " + st.lv, x + nw + 14, r.y + 37);
+    const lw = ctx.measureText("Lv " + st.lv).width;
+    const inTeam = s.team.includes(sel);
+    // 右：役と、連れているか
+    const tag = inTeam ? "連れている" : "ひかえ";
+    ctx.font = "bold 17px sans-serif";
+    const tw = ctx.measureText(tag).width + 18;
+    ctx.fillStyle = inTeam ? "rgba(64,132,92,0.9)" : "rgba(90,100,118,0.9)";
+    ctx.beginPath();
+    ctx.roundRect(x + w - tw, r.y + 16, tw, 27, 7);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(tag, x + w - tw + 9, r.y + 36);
+    ctx.fillStyle = KIN;
+    ctx.textAlign = "right";
+    kaku(ctx, (HERO_PROFILE[sel] || {}).job || "", x + w - tw - 10, r.y + 36, w - nw - lw - tw - 40, 19, 13);
+    // 次のレベルまで
+    ctx.textAlign = "left";
+    const need = expNeed(st.lv);
+    const k = st.lv >= MAX_LV ? 1 : Math.min(1, st.exp / need);
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(x, r.y + 48, w, 4);
+    ctx.fillStyle = "#c9a84f";
+    ctx.fillRect(x, r.y + 48, w * k, 4);
+    ctx.fillStyle = USU;
+    ctx.font = "17px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(st.lv >= MAX_LV ? "レベル最大" : "次のレベルまで " + (need - st.exp), x + w, r.y + 70);
+    ctx.textAlign = "left";
+    const hw = (w - 24) / 2;
+    mori(ctx, "体力", st.hp, v.maxHp, x, r.y + 96, hw, st.hp * 3 < v.maxHp ? ["#f3a08a", "#c5483a"] : ["#a5e7a0", "#4aa65a"]);
+    mori(ctx, "わざの力", st.tp, v.maxTp, x + hw + 24, r.y + 96, hw, ["#a8d4ff", "#4a7fd0"]);
+    [["攻め", v.atk], ["守り", v.def], ["素早さ", v.agi]].forEach(([na, n], i) => {
+      const xx = x + (i * w) / 3;
+      ctx.fillStyle = USU;
+      ctx.font = "19px sans-serif";
+      ctx.fillText(na, xx, r.y + 148);
+      const aw = ctx.measureText(na).width;
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(String(n), xx + aw + 10, r.y + 149);
+    });
+  }
+
+  // 品の絵を置く台と、名・位・効き目・いわれ。装備の段と、付け替えの一覧で使う
+  function shinaGyou(ctx, r, key, na, migite, on, t) {
+    masu(ctx, r, on, t);
+    const o = r.h - 12;
+    const d = { x: r.x + 7, y: r.y + 6, w: o, h: o };
+    dai(ctx, d);
+    if (key) drawShina(ctx, key, d.x + o / 2, d.y + o / 2, o * 0.92);
+    const x = d.x + o + 14;
+    const w = r.x + r.w - 12 - x;
+    ctx.textAlign = "right";
+    ctx.font = "bold 19px sans-serif";
+    let mw = 0;
+    for (const [text, iro] of migite.slice().reverse()) {
+      ctx.fillStyle = iro;
+      ctx.fillText(text, x + w - mw, r.y + r.h * 0.31 + 4);
+      mw += ctx.measureText(text).width + 8;
+    }
+    ctx.textAlign = "left";
+    const g = GEAR[key];
+    const hiroi = r.h > 72;
+    const y1 = r.y + r.h * (na ? 0.55 : 0.36) + 3;
+    if (na) {
+      ctx.fillStyle = USU;
+      ctx.font = "16px sans-serif";
+      ctx.fillText(na, x, r.y + 20);
+    }
+    if (!g) {
+      ctx.fillStyle = "#a7b0be";
+      ctx.font = "22px sans-serif";
+      ctx.fillText(na ? "付けていない" : "外す", x, r.y + r.h * 0.6);
+      return;
+    }
+    kurai(ctx, g.rank, x, y1 - 20, 24);
+    ctx.fillStyle = "#fff";
+    const nw = w - 32 - (na ? 0 : mw);
+    ctx.font = "bold 23px sans-serif";
+    const namae = Math.min(ctx.measureText(g.name).width, nw);
+    kaku(ctx, g.name, x + 32, y1, nw, 23, 15, "bold");
+    if (na) {
+      ctx.fillStyle = "#ffe9a8";
+      kaku(ctx, gearKou(g), x + 32 + namae + 14, y1, w - 32 - namae - 14, 20, 13, "bold");
+    }
+    if (na || hiroi) {
+      ctx.fillStyle = USU;
+      kaku(ctx, GEAR_LORE[key] || "", x, r.y + r.h - 11, w, 18, 13);
+    }
+  }
+
+  function drawDougu(ctx, o, t) {
+    if (!o.masu.length) {
+      ctx.fillStyle = USU;
+      ctx.font = "22px sans-serif";
+      ctx.fillText("どうぐ袋は空っぽだ", MX + 4, 200);
+      return;
+    }
+    const key = erabu();
+    for (const r of o.masu) {
+      const it = ITEMS[r.key];
+      masu(ctx, r, r.key === key, t);
+      const e = Math.min(r.h - 24, r.w - 16);
+      drawShina(ctx, r.key, r.x + r.w / 2, r.y + 3 + e / 2, e);
+      ctx.textAlign = "center";
+      ctx.fillStyle = it.battleOnly ? "#d8c89a" : "#fff";
+      kaku(ctx, it.name, r.x + r.w / 2, r.y + r.h - 7, r.w - 8, 18, 12);
+      kazu(ctx, "×" + s.items[r.key], r.x + r.w - 4, r.y + r.h - 24, 18);
+    }
+    const it = ITEMS[key];
+    const k = o.kuwashi;
+    mado(ctx, k);
+    const d = { x: k.x + 14, y: k.y + 15, w: 106, h: 106 };
+    dai(ctx, d);
+    drawShina(ctx, key, d.x + 53, d.y + 52, 94, { kage: 0.35 });
+    const x = d.x + 122;
+    const w = o.tsukau.x - 14 - x;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 25px sans-serif";
+    const nw = Math.min(w - 36, ctx.measureText(it.name).width);
+    kaku(ctx, it.name, x, k.y + 42, w - 36, 25, 17, "bold");
+    kurai(ctx, it.rank, x + nw + 10, k.y + 21, 26);
+    ctx.fillStyle = "#ffe9a8";
+    ori(ctx, it.note.replace("戦闘用｜", ""), x, k.y + 76, w, 20, 25);
+    ctx.fillStyle = USU;
+    const mata = eat === key + "/" + sel;
+    const label = it.battleOnly ? "戦いで使う" : mata ? "食べる" : it.fieldOnly ? "食べる" : "使う";
+    botan(ctx, o.tsukau, label, { nashi: it.battleOnly, size: it.battleOnly ? 23 : 28, sub: it.battleOnly ? "" : mata ? "決定（戻せない）" : hitoDake(it) ? HERO_BASE[sel].name + (it.fieldOnly ? "が" : "に") : "みんなに" });
+  }
+
+  function drawWaza(ctx, t) {
+    const st = s.heroes[sel];
+    const ts = techsOf(sel, st.lv, st);
+    const wr = RX() - MX;
+    const p = Math.min(96, Math.floor(544 / Math.max(1, ts.length)));
+    ts.forEach((tc, i) => {
+      const r = { x: MX, y: 160 + i * p, w: wr, h: p - 7 };
+      masu(ctx, r);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 23px sans-serif";
+      ctx.fillText(tc.name, r.x + 16, r.y + 28);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#b9d4ff";
+      ctx.font = "bold 21px sans-serif";
+      ctx.fillText("力 " + tc.tp, r.x + r.w - 16, r.y + 28);
+      ctx.textAlign = "left";
+      ctx.fillStyle = USU;
+      ori(ctx, tc.note, r.x + 16, r.y + 53, r.w - 32, 20, 23);
+    });
+  }
+
+  function drawIchiran(ctx, o, t) {
+    const now = s.heroes[sel][m.kind] ?? null;
+    for (const r of o.list) {
+      const on = r.key === now;
+      const L = on ? [] : sa(s, sel, m.kind, r.key);
+      shinaGyou(ctx, r, r.key, "", on ? [["付けている", "#ffe9a8"]] : L.length ? L.map((q) => [q.na + (q.d > 0 ? " ▲" + q.d : " ▼" + -q.d), q.d > 0 ? "#8fe3a0" : "#f0958a"]) : [["変わらない", "#a7b0be"]], on, t);
+    }
+  }
 
   m.draw = (ctx, t) => {
     panel(ctx, "もちもの", s);
-    for (const r of tabs()) heroTab(ctx, r, r.id === sel);
-    const x0 = LX();
-    const x1 = x0 + 252;
+    const o = m.oku();
+    for (const r of o.tabs) heroTab(ctx, r, r.id === sel, t);
+    drawHito(ctx, o.hito, t);
     const st = s.heroes[sel];
-    const v = statsOf(sel, st);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 30px sans-serif";
-    ctx.fillText(v.name + "　Lv " + st.lv, x0, 196);
-    ctx.fillStyle = "#e8c56a";
-    ctx.font = "bold 21px sans-serif";
-    ctx.fillText((HERO_PROFILE[sel] || {}).job || "", x1, 178);
+    for (const r of o.gear) {
+      const on = m.migi === "gear" && m.kind === r.kind;
+      const n = gearChoices(s, sel, r.kind).length;
+      shinaGyou(ctx, r, st[r.kind], SLOT_NAME[r.kind] + (r.kind === "weapon" ? "（" + HERO_BASE[sel].arm + "）" : ""), n > 1 ? [["付け替える ▶", "#8fd3ee"]] : [], on, t);
+    }
+    botan(ctx, o.best, "おまかせ装備", { sub: "全員・いちばん強い物", kin: false, size: 25 });
+    // 右がわの見出し
+    for (const r of o.migi) {
+      masu(ctx, r, r.k === m.migi, t);
+      ctx.textAlign = "center";
+      ctx.fillStyle = r.k === m.migi ? "#ffe9a8" : "#dbe4ee";
+      ctx.font = "bold 23px sans-serif";
+      ctx.fillText(r.label, r.x + r.w / 2, r.y + 36);
+    }
+    // 舫い紐の残り
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#dbe4ee";
     ctx.font = "21px sans-serif";
-    ctx.fillStyle = "#cfd8e3";
-    ctx.fillText(st.lv >= MAX_LV ? "レベル最大" : "次のレベルまで " + (expNeed(st.lv) - st.exp), x1, 208);
-    ctx.fillStyle = "#fff";
-    ctx.font = "24px sans-serif";
-    ctx.fillText("体力　" + st.hp + " / " + v.maxHp, x0, 248);
-    ctx.fillText("わざの力　" + st.tp + " / " + v.maxTp, x1, 248);
-    ctx.fillText("攻め　" + v.atk, x0, 285);
-    ctx.fillText("守り　" + v.def, x0 + 164, 285);
-    ctx.fillText("素早さ　" + v.agi, x0 + 328, 285);
-    drawArt(ctx, "hero_" + sel, x0 + WL() - 32, 288, 124, false);
-    // 装備：上から、どこに付ける物か・名と強さ・いわれ
-    SLOTS.forEach((kind, i) => {
-      const r = gearRow(i);
-      box(ctx, r, false);
-      const n = gearChoices(s, sel, kind).length;
+    const nokori = "舫い紐　残り " + (s.items.cord || 0) + " 本";
+    if (s.party.includes("homura")) {
+      ctx.fillText(nokori, RX(), 114);
+      ctx.fillText("光の技　" + (s.light || 0) + " 回", RX(), 142);
+    } else ctx.fillText(nokori, RX(), 128);
+    drawShina(ctx, "himo", RX() - ctx.measureText(nokori).width - 26, s.party.includes("homura") ? 108 : 120, 40);
+    ctx.textAlign = "left";
+    if (m.migi === "item") drawDougu(ctx, o, t);
+    else if (m.migi === "tech") drawWaza(ctx, t);
+    else {
       ctx.textAlign = "left";
-      ctx.fillStyle = "#b4c6d8";
-      ctx.font = "18px sans-serif";
-      ctx.fillText(SLOT_NAME[kind] + (kind === "weapon" ? "（" + HERO_BASE[sel].arm + "）" : ""), r.x + 16, r.y + 22);
-      ctx.fillStyle = "#fff";
-      kaku(ctx, gearText(GEAR[st[kind]]), r.x + 16, r.y + 47, r.w - 32, 24, 18);
-      ctx.fillStyle = "#b4c6d8";
-      kaku(ctx, GEAR_LORE[st[kind]] || "", r.x + 16, r.y + 71, r.w - 32, 19, 15);
-      ctx.fillStyle = "#8fd3ee";
-      ctx.font = "19px sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(n > 1 ? "押して持ち替え" : "", r.x + r.w - 14, r.y + 23);
-    });
-    const best = BEST();
-    box(ctx, best, false);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#e8c56a";
-    ctx.font = "23px sans-serif";
-    ctx.fillText("おまかせ装備（全員）", best.x + best.w / 2, best.y + 35);
-    const inTeam = s.team.includes(sel);
-    const team = TEAM();
-    box(ctx, team, inTeam);
-    ctx.font = "22px sans-serif";
-    ctx.fillStyle = sel === "nagi" ? "#9aa6b4" : "#fff";
-    ctx.fillText(inTeam ? "連れている" : "ひかえ", team.x + team.w / 2, team.y + 35);
+      drawIchiran(ctx, o, t);
+    }
     if (note) {
       ctx.textAlign = "left";
       ctx.fillStyle = "#8fe3a0";
-      kaku(ctx, note, x0, 666, WL(), 23, 18);
+      ori(ctx, note, o.koto.x, o.koto.y + 28, o.koto.w, 21, 27);
     }
-    // 右がわ
-    for (const r of migiTabs()) {
-      box(ctx, r, r.k === migi);
-      ctx.textAlign = "center";
-      ctx.fillStyle = r.k === migi ? "#fff" : "#b4c0ce";
-      ctx.font = "23px sans-serif";
-      ctx.fillText(r.label, r.x + r.w / 2, r.y + 36);
-    }
-    ctx.textAlign = "left";
-    const rows = itemRows();
-    if (migi === "tech") {
-      const ts = techsOf(sel, st.lv);
-      const p = Math.min(96, Math.floor(516 / Math.max(1, ts.length)));
-      ts.forEach((tc, i) => {
-        const r = { x: 650, y: 160 + i * p, w: RX() - 650, h: p - 6 };
-        box(ctx, r, false);
-        ctx.textAlign = "left";
-        ctx.fillStyle = "#fff";
-        ctx.font = "24px sans-serif";
-        ctx.fillText(tc.name, r.x + 16, r.y + 28);
-        ctx.textAlign = "right";
-        ctx.fillStyle = "#b9c8ff";
-        ctx.font = "21px sans-serif";
-        ctx.fillText("力 " + tc.tp, r.x + r.w - 16, r.y + 28);
-        ctx.textAlign = "left";
-        ctx.fillStyle = "#b4c6d8";
-        ori(ctx, tc.note, r.x + 16, r.y + 53, r.w - 32, 20, 23);
-      });
-    } else if (!rows.length) {
-      ctx.fillStyle = "#b4c6d8";
-      ctx.font = "22px sans-serif";
-      ctx.fillText("どうぐ袋は空っぽだ", 652, 200);
-    } else {
-      ctx.fillStyle = "#e8c56a";
-      ctx.font = "21px sans-serif";
-      ctx.fillText("押すと" + HERO_BASE[sel].name + "に使う", 974, 127);
-    }
-    for (const r of rows) {
-      const it = ITEMS[r.key];
-      const big = r.h >= 54;
-      box(ctx, r, false);
-      ctx.fillStyle = it.battleOnly ? "#d8c89a" : "#fff";
-      kaku(ctx, rankMark(it) + it.name + " ×" + s.items[r.key], r.x + 10, r.y + (big ? 26 : 20), r.w - 20, big ? 23 : 20, 17);
-      ctx.fillStyle = "#b4c6d8";
-      kaku(ctx, it.note, r.x + 12, r.y + r.h - (big ? 12 : 7), r.w - 22, big ? 19 : 17, 14);
-    }
-    ctx.fillStyle = "#cfd8e3";
-    ctx.font = "21px sans-serif";
-    if (s.party.includes("homura")) ctx.fillText("光の技　" + (s.light || 0) + " 回", 652, 704);
-    ctx.textAlign = "right";
-    ctx.fillText("舫い紐　残り " + (s.items.cord || 0) + " 本", RX(), 704);
-    ctx.textAlign = "left";
-  };
-  return m;
-}
-
-// ---- 店 ----
-export function createShop(s, shopId) {
-  const shop = SHOPS[shopId] || SHOPS.yorozu_now;
-  const talk = SHOP_TALK[shopId] || SHOP_TALK.yorozu_now;
-  // いま並んでいる品。前に来たときより増えていたら、店の人が知らせる
-  const goods = stockOf(shopId, s);
-  if (!s.shopSeen) s.shopSeen = {};
-  const before = s.shopSeen[shopId] || [];
-  const fresh = new Set(before.length ? goods.filter((k) => !before.includes(k)) : []);
-  s.shopSeen[shopId] = goods.slice();
-  let note = fresh.size ? talk.fresh || talk.hi : talk.hi;
-  const m = { closed: false };
-  // 品数が多い店でも、下の口上の上に収まる高さにする
-  const PITCH = Math.min(92, Math.floor((H - 156) / Math.max(4, Math.ceil(goods.length / 2))));
-  const rows = () =>
-    goods.map((k, i) => ({
-      key: k,
-      x: LX() + (i % 2) * ((RX() - LX() + 16) / 2),
-      y: 92 + Math.floor(i / 2) * PITCH,
-      w: (RX() - LX() - 16) / 2,
-      h: PITCH - 8,
-    }));
-  m.rects = () => [...rows(), CLOSE];
-  m.tap = (px, py) => {
-    if (inRect(CLOSE, px, py)) {
-      m.closed = true;
-      return;
-    }
-    const r = rows().find((x) => inRect(x, px, py));
-    if (!r) return;
-    const g = GEAR[r.key] || ITEMS[r.key];
-    const res = buy(s, r.key);
-    sfx(res === "ok" ? "coin" : "no");
-    note =
-      res === "ok"
-        ? talk.ok +
-          (GEAR[r.key] ? "　（" + g.name + "は「もちもの」で装備できる）" : "")
-        : res === "have"
-          ? talk.have
-          : talk.poor;
-  };
-  m.draw = (ctx) => {
-    panel(ctx, shop.name, s);
-    for (const r of rows()) {
-      const g = GEAR[r.key] || ITEMS[r.key];
-      const isGear = !!GEAR[r.key];
-      const have = isGear && owned(s, r.key);
-      box(ctx, r, false);
-      ctx.textAlign = "left";
-      ctx.fillStyle = have ? "#7c8794" : "#fff";
-      ctx.font = (PITCH < 80 ? 21 : 24) + "px sans-serif";
-      ctx.fillText(rankMark(g) + g.name, r.x + 16, r.y + r.h * 0.44);
-      if (fresh.has(r.key)) {
-        const nx = r.x + 24 + ctx.measureText(rankMark(g) + g.name).width;
-        ctx.fillStyle = "#e0603a";
-        ctx.beginPath();
-        ctx.roundRect(nx, r.y + r.h * 0.44 - 21, 74, 27, 6);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 18px sans-serif";
-        ctx.fillText("新入荷", nx + 10, r.y + r.h * 0.44 - 1);
-      }
-      // 左下：ひとこと。右下：だれ用か・強さ（武器は、いまの装備との差も）
-      let spec;
-      if (!isGear) spec = "手持ち ×" + (s.items[r.key] || 0);
-      else {
-        const power = gearText(g).split("　")[1];
-        if (g.who) {
-          const h = s.heroes[g.who];
-          const now = h && GEAR[h.weapon] ? GEAR[h.weapon].atk || 0 : null;
-          const d = now === null ? null : (g.atk || 0) - now;
-          spec =
-            HERO_BASE[g.who].name +
-            "専用　" +
-            power +
-            (d === null || have ? "" : d > 0 ? "　▲" + d : d < 0 ? "　▼" + -d : "　＝");
-        } else spec = (g.kind === "armor" ? "よろい" : "かざり") + "・全員　" + power;
-      }
-      ctx.textAlign = "right";
-      ctx.fillStyle = have ? "#7c8794" : "#cfe6c8";
-      ctx.font = "19px sans-serif";
-      ctx.fillText(spec, r.x + r.w - 16, r.y + r.h - 12);
-      const sw = ctx.measureText(spec).width;
-      ctx.textAlign = "left";
-      ctx.fillStyle = have ? "#7c8794" : "#b4c6d8";
-      kaku(ctx, isGear ? GEAR_LORE[r.key] || "" : g.note, r.x + 16, r.y + r.h - 12, r.w - sw - 52, 19, 15);
-      ctx.textAlign = "right";
-      ctx.fillStyle = have
-        ? "#7c8794"
-        : s.gold >= g.price
-          ? "#e8c56a"
-          : "#c98a8a";
-      ctx.font = "23px sans-serif";
-      ctx.fillText(
-        have ? "購入ずみ" : g.price + " " + MONEY,
-        r.x + r.w - 16,
-        r.y + r.h * 0.44,
-      );
-    }
-    // 店の人のひとこと（名札つき）
-    ctx.textAlign = "left";
-    ctx.font = "bold 21px sans-serif";
-    const tw = ctx.measureText(talk.who).width + 28;
-    const x0 = LX();
-    ctx.fillStyle = "#e8c56a";
-    ctx.beginPath();
-    ctx.roundRect(x0, H - 55, tw, 36, 8);
-    ctx.fill();
-    ctx.fillStyle = "#1a2030";
-    ctx.fillText(talk.who, x0 + 14, H - 29);
-    ctx.fillStyle = "#fff";
-    kaku(ctx, "「" + note + "」", x0 + tw + 12, H - 28, RX() - x0 - tw - 24, 25, 18);
   };
   return m;
 }

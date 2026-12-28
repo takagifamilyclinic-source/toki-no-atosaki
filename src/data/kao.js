@@ -44,6 +44,7 @@ export const HITO = {
   nazuna: { w: 108, h: 109, ten: 2.17, yoru: 0 },
   nazunako: { w: 79, h: 81, ten: 2.94, yoru: 0 },
   ninai: { w: 84, h: 86, ten: 2.78, yoru: 0, boka: 6 },
+  urite: { w: 88, h: 88, ten: 2.68, yoru: 0 },
   soma: { w: 75, h: 76, ten: 3.12, yoru: 0, boka: 6 },
   omori: { w: 104, h: 104, ten: 2.27, yoru: 0 },
   peddler: { w: 90, h: 92, ten: 2.59, yoru: 0 },

@@ -33,6 +33,7 @@ import { TINT, linkPlan, runRate, runCel, crescent, drawMotif } from "./linkfx.j
 import { W, H } from "./data/world.js";
 import { OX, HL, nuru } from "./haba.js";
 import { kaku } from "./ji.js";
+import { drawShina } from "./shina.js";
 import { newIsari, stepIsari, drawIsari, drawLamp, drawTide, drawFather, wade, hear } from "./isari.js";
 
 const heroPos = (i) => ({ x: 380 - i * 125, y: 452 + i * 36 });
@@ -226,6 +227,7 @@ export function createSession(s, battleId, canLeave = false) {
       list = c.items.map((it) => ({
         cmd: { type: "item", key: it.key },
         label: it.name,
+        shina: it.key,
         right: "×" + it.count,
         note: it.note,
         needsHero: it.needsHero,
@@ -605,6 +607,9 @@ export function createSession(s, battleId, canLeave = false) {
     const before = lookNow();
     if (act(b, cmd)) {
       page = "root";
+      // 使った物を、使った人の頭の上に見せる
+      const q = cmd.type === "item" && heroPos(b.heroes.findIndex((h) => h.id === actor));
+      if (q) spawn("shina", q.x, q.y - 178, { key: cmd.key, dur: 1000 });
       if (setStage(cmd)) held = before;
       else drain();
     }
@@ -783,6 +788,12 @@ export function createSession(s, battleId, canLeave = false) {
   function drawFx(ctx, f) {
     if (drawTekiFx(ctx, f) || f.t < 0) return; // 0より前は、まだ出番ではない
     const k = f.t / f.dur; // 0→1
+    if (f.kind === "shina") {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, k * 7, (1 - k) * 3.4);
+      drawShina(ctx, f.key, f.x, f.y - 20 * (1 - (1 - Math.min(1, k * 2.4)) ** 3), 84);
+      return void ctx.restore();
+    }
     if (f.kind === "todome") return void drawTodome(ctx, f.x, f.y, k, f.big, f.ashi);
     const fade = 1 - k;
     ctx.save();
@@ -1629,10 +1640,12 @@ export function createSession(s, battleId, canLeave = false) {
         ctx.beginPath();
         ctx.roundRect(k.x, k.y, k.w, k.h, 8);
         ctx.fill();
+        const e = k.shina ? 50 : 0; // 品の絵の分、字を右へ寄せる
+        if (e) drawShina(ctx, k.shina, k.x + 29, k.y + 26, 46);
         ctx.textAlign = "left";
         ctx.fillStyle = k.off ? "#5f6b85" : "#fff";
         ctx.font = "24px sans-serif";
-        ctx.fillText(k.label, k.x + 14, k.y + (k.note ? 24 : 35));
+        ctx.fillText(k.label, k.x + 14 + e, k.y + (k.note ? 24 : 35));
         if (k.right) {
           ctx.textAlign = "right";
           ctx.fillStyle = k.off ? "#5f6b85" : "#b9c8ff";
@@ -1642,7 +1655,7 @@ export function createSession(s, battleId, canLeave = false) {
         }
         if (k.note) {
           ctx.fillStyle = k.off ? "#d99a9a" : "#b4c6d8";
-          kaku(ctx, k.note, k.x + 14, k.y + 46, k.w - 28, 19, 16);
+          kaku(ctx, k.note, k.x + 14 + e, k.y + 46, k.w - 28 - e, 19, e ? 14 : 16);
         }
       }
     }

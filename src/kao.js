@@ -3,6 +3,7 @@
 import { ART, todokanai, want } from "./art.js";
 import { BU, COLS, HITO, KAO } from "./data/kao.js";
 import { NA } from "./data/kao_na.js";
+import { SHOP_TALK } from "./data/rpg.js";
 
 export const KAO_W = 196; // 顔のために空ける幅
 const OSAME = 0.7; // 窓の中に収める時の大きさ
@@ -38,6 +39,7 @@ export function kaoSaki(evs) {
     if (!Array.isArray(v)) return;
     const d = v[0] === "say" && dare(v[1], v[3]);
     if (d) q.add(d.art);
+    if (v[0] === "shop" && SHOP_TALK[v[1]]) q.add("kao_" + SHOP_TALK[v[1]].kao); // 店の人
     v.forEach(miru);
   };
   evs.forEach(miru);

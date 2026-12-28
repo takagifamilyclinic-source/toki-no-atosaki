@@ -887,6 +887,18 @@ export function equipNext(s, id, kind) {
   st.tp = Math.min(st.tp, m.maxTp);
 }
 
+// 名を決めて付ける（店で買ってすぐ、など）。付けられたら true
+export function equipKey(s, id, key) {
+  const st = s.heroes[id];
+  const g = GEAR[key];
+  if (!st || !g || !gearChoices(s, id, g.kind).includes(key)) return false;
+  st[g.kind] = key;
+  const m = statsOf(id, st);
+  st.hp = Math.min(st.hp, m.maxHp);
+  st.tp = Math.min(st.tp, m.maxTp);
+  return true;
+}
+
 // 持っている中でいちばん強い物を、みんなに付ける
 export function equipBest(s) {
   const score = (k) => {
@@ -1015,6 +1027,7 @@ export const GEAR_LORE = {
 // 店の人の口上（hi＝入ったとき、ok＝買ったとき、have＝もう持っている、poor＝銭が足りない）
 export const SHOP_TALK = {
   yorozu_now: {
+    kao: "shop",
     who: "よろず屋",
     hi: "ゆっくり見ていきな。",
     fresh: "新しい品が入ったよ。見ていきな。",
@@ -1023,6 +1036,7 @@ export const SHOP_TALK = {
     poor: "銭が足りないよ。出直しておいで。",
   },
   monouri_past: {
+    kao: "peddler",
     who: "砦の物売り",
     hi: "値は張らないよ。見ていきな。",
     fresh: "荷が届いたよ。早い者勝ちだ。",
@@ -1031,6 +1045,7 @@ export const SHOP_TALK = {
     poor: "つけは利かないよ。うちも明日が分からないんだ。",
   },
   mio: {
+    kao: "uriko",
     who: "澪標の物売り",
     hi: "王都の品だよ。潮待の物とは、物が違うよ。",
     fresh: "沖の船が入りましてね。いい品がありますよ。",
@@ -1118,6 +1133,7 @@ SHOP_STOCK.sail = [
   { when: "s_launch", goods: ["tairyo", "chikaramizu", "hayashio", "ono2", "kazari_kaze"] },
 ];
 SHOP_TALK.sail = {
+  kao: "urite",
   who: "帆の時代の物売り",
   hi: "船乗りの要る物なら、何でもあるよ。",
   fresh: "船出の祝いだ。奥から出してきたよ。",

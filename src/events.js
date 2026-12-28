@@ -72,6 +72,7 @@ export function createRunner(s, opts = {}) {
   let lastWho = null;
   const guardMs = opts.guardMs || 0; // say が出てからこの時間は送らない（歩く連打での読み飛ばし防止）
   let queue = [];
+  let get = []; // いま手に入れた物の絵。すぐあとの地の文（「〜を手に入れた。」）といっしょに見せる
   const ring = (name) => opts.snd && opts.snd(name, false);
   const r = {
     busy: false,
@@ -81,6 +82,7 @@ export function createRunner(s, opts = {}) {
     start(cmds) {
       if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
       queue = cmds.slice();
+      get = [];
       s.seaAt = null; // 海の上の居場所は、1つの出来事の中だけで持つ
       r.bgm = undefined;
       r.busy = true;
@@ -150,6 +152,8 @@ export function createRunner(s, opts = {}) {
       switch (c[0]) {
         case "say":
           r.view = { kind: "say", who: c[1], text: c[2], age: 0, shown: 0, len: [...c[2]].length, full: !typing, same: lastWho === c[1], iro: c[3] }; // iro＝会話の顔の表情（src/kao.js）
+          if (get.length && !c[1]) r.view.shina = get;
+          get = [];
           lastWho = c[1];
           return;
         case "choice":
@@ -231,6 +235,7 @@ export function createRunner(s, opts = {}) {
         }
         case "bead": // 結び玉を手に入れる
           if (giveBead(s, c[1]) && c[2] && s.heroes[c[2]]) putBead(s, c[2], c[1]);
+          get.push("tama_" + c[1]);
           ring("get");
           break;
         case "futa": // 二つ名を付ける
@@ -239,6 +244,7 @@ export function createRunner(s, opts = {}) {
           break;
         case "item":
           addItem(s, c[1], c[2] || 1);
+          if ((c[2] || 1) > 0) get.push(c[1] === "cord" ? "himo" : c[1]);
           ring("get");
           break;
         case "visit":

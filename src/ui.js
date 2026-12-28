@@ -5,6 +5,7 @@ import { wrapText } from "./wrap.js";
 import { HL, nuru } from "./haba.js";
 import { KAO_W, drawKao, kaoOf } from "./kao.js";
 import { kaku } from "./ji.js";
+import { drawShina } from "./shina.js";
 
 export const WATCH = { x: 1196, y: 76, r: 50 };
 const MENU = { x: 880, y: 150, w: 370, row: 78 };
@@ -153,11 +154,53 @@ export function sayMado(hl = HL) {
 }
 
 // movie＝一枚絵の上（顔を、窓の中に収まる大きさにする）
+// 手に入れた物の絵。「〜を手に入れた。」が出ているあいだ、窓の上に静かに浮かべる
+export function drawMorau(ctx, view, t) {
+  const L = view.shina;
+  if (!L || !L.length) return;
+  const o = [0, 148, 132, 116, 104, 92][Math.min(5, L.length)];
+  const w = L.length * (o + 18) - 18;
+  const cx = W / 2;
+  const cy = 288;
+  const k = Math.min(1, (view.age || 0) / 320);
+  ctx.save();
+  // うしろを、まるく暗くして、品を浮き立たせる
+  ctx.translate(cx, cy);
+  ctx.scale((w * 0.5 + 130) / 150, 1);
+  const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 150);
+  g.addColorStop(0, `rgba(8,14,28,${0.78 * k})`);
+  g.addColorStop(0.55, `rgba(8,14,28,${0.55 * k})`);
+  g.addColorStop(1, "rgba(8,14,28,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-150, -150, 300, 300);
+  ctx.restore();
+  L.forEach((key, i) => {
+    const m = Math.max(0, Math.min(1, ((view.age || 0) - i * 90) / 260));
+    if (m <= 0) return;
+    const e = 1 - (1 - m) ** 3;
+    const x = cx - w / 2 + o / 2 + i * (o + 18);
+    const y = cy + (1 - e) * 18 + Math.sin(t * 1.7 + i * 0.9) * 3;
+    ctx.save();
+    ctx.globalAlpha = e;
+    ctx.globalCompositeOperation = "lighter";
+    const h = ctx.createRadialGradient(x, y, 4, x, y, o * 0.72);
+    const a = 0.26 + 0.05 * Math.sin(t * 2.3 + i);
+    h.addColorStop(0, `rgba(255,226,150,${a})`);
+    h.addColorStop(1, "rgba(255,226,150,0)");
+    ctx.fillStyle = h;
+    ctx.fillRect(x - o * 0.72, y - o * 0.72, o * 1.44, o * 1.44);
+    ctx.globalCompositeOperation = "source-over";
+    drawShina(ctx, key, x, y, o * (0.86 + 0.14 * e));
+    ctx.restore();
+  });
+}
+
 export function drawSay(ctx, view, t, movie = false) {
   const { x, w, moji } = sayMado();
   const kao = kaoOf(view);
   const yose = kao ? KAO_W : 0; // 顔の分、名札と文字を右へ寄せる
   const h = 178;
+  if (view.shina) drawMorau(ctx, view, t);
   // 話し手が替わったときだけ、下からすっと出す
   const k = view.same ? 1 : Math.min(1, (view.age || 0) / 160);
   const ease = 1 - (1 - k) * (1 - k);

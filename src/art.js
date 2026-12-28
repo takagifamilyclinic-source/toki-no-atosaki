@@ -6,6 +6,7 @@ import { OX } from "./haba.js";
 import { HITO } from "./data/kao.js";
 
 export const HAVE = [
+  "shina",
   "kao_nagi",
   "kao_sayo",
   "kao_hayase",

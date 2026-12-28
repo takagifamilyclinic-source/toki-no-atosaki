@@ -43,7 +43,9 @@ import * as tachiba from "./tachiba.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
-import { createBag, createShop, hitBagBtn, drawBagBtn } from "./menu.js";
+import { createBag, hitBagBtn, drawBagBtn } from "./menu.js";
+import { CLOSE } from "./waku.js";
+import { createShop } from "./mise.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
@@ -1296,7 +1298,7 @@ function drawWorld(era) {
     return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
-  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy, sentouX());
+  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy || !!bag, sentouX());
   return sc.title;
 }
 
@@ -1359,10 +1361,11 @@ function draw() {
   if (matsuE) return void (yomi && yomi.draw(ctx, time)); // 窓もボタンも、絵が届いてから
   const here = s.mode === "scene" ? SCENES[s.sceneId] : null;
   const eraName = era === s.era ? eraNameOf(here, ERA_NAME[era]) : ERA_NAME[era];
-  if (!movie) yose(-1, () => ui.drawLabel(ctx, `${eraName}　${title}`, VERSION));
-  if (s.flags.watch && !runner.busy && !yomi) yose(1, () => ui.drawWatch(ctx, s, time, eraName));
+  const oou = bag || shop; // 画面いっぱいの窓を開いているあいだは、下の札やボタンを描かない
+  if (!movie && !oou) yose(-1, () => ui.drawLabel(ctx, `${eraName}　${title}`, VERSION));
+  if (s.flags.watch && !runner.busy && !yomi && !oou) yose(1, () => ui.drawWatch(ctx, s, time, eraName));
   if (menuOpen) yose(1, () => ui.drawMenu(ctx, s));
-  if (!runner.busy && !menuOpen && !yomi) {
+  if (!runner.busy && !menuOpen && !yomi && !oou) {
     yose(-1, () => {
       drawBagBtn(ctx);
       drawTeamBtn(ctx, s);
@@ -1380,8 +1383,8 @@ function draw() {
     if (!seaStill) seaStill = createSea(s);
     seaStill.draw(ctx, time, true);
   } else seaStill = null;
-  if (shop) shop.draw(ctx, time);
-  if (bag) bag.draw(ctx, time);
+  if (oou) drawOou(oou);
+  else oouMae = null;
   if (beat) beat.draw(ctx, time);
   if (saying) {
     // 終章の一枚絵（x_）の上では、せりふの窓を使う（だれが話しているか分かるように）
@@ -1393,6 +1396,23 @@ function draw() {
   if (yomi) yomi.draw(ctx, time);
   if (toast) ui.drawToast(ctx, toast.text);
   drawPadUi();
+}
+
+// 画面いっぱいの窓（店・もちもの・なかま・結び玉）。開く時は、下からふわっと出す
+let oouMae = null;
+let oouT = 0;
+function drawOou(m) {
+  if (m !== oouMae) {
+    oouMae = m;
+    oouT = time;
+  }
+  const k = Math.min(1, (time - oouT) / 0.18);
+  if (k >= 1) return void m.draw(ctx, time);
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.75 * k;
+  ctx.translate(0, 16 * (1 - k) * (1 - k));
+  m.draw(ctx, time);
+  ctx.restore();
 }
 
 // 「決定」の丸、指の十字キー、コントローラで選んでいる所の枠
@@ -1540,7 +1560,7 @@ function pollPad() {
         bag = null;
         sfx("close");
         save();
-      } else if (shop) press(W - 107, 51);
+      } else if (shop) press(CLOSE.x + CLOSE.w / 2, CLOSE.y + CLOSE.h / 2);
       else if (menuOpen) menuOpen = false;
       else if (battle) battle.tap(4, 4);
       else if (ask) ask = null;
