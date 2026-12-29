@@ -6,7 +6,7 @@ import { SCENES } from "./data/scenes.js";
 import { PLACES, SEA_ROAM, W, H } from "./data/world.js";
 import { EVENTS } from "./data/script.js";
 import { placeAt, nearestWalkable, findPath, afloat } from "./overworld.js";
-import { spawn, alive, stepScene, stepMap, hanareru } from "./roam.js";
+import { createMure, alive, stepScene, stepMap, hanareru } from "./roam.js";
 import { BATTLES } from "./battle.js";
 import { canSwitch, switchEra, WHY_TEXT, MAP_ERAS } from "./era.js";
 import { createRunner } from "./events.js";
@@ -208,8 +208,7 @@ let nami = null; // 戦いに入るとき、波が画面を横切って替わる
 let melt = null; // 場面が替わるときの、短い溶け替え {t, dur}
 let seen = null; // 前のコマに映していた場面
 let seaStill = null; // 会話の後ろに出す、動かない海の図
-let roamers = []; // いまの場面を歩いている敵
-let roamKey = "";
+const mure = createMure((s) => (s.mode === "scene" ? SCENES[s.sceneId].roam : SEA_ROAM[s.era])); // いまの場面を歩いている敵
 // 負けたときに「引き返す」を選べる、調べて始まる戦い（戦いの後にしか旗が立たない出来事）
 const LEAVE_OK = new Set(["kogashira", "nushi", "kure", "mio_kui", "kagiban", "funakui", "kagenui", "hainushi", "kuzurenushi", "izuminushi", "uronushi", "tsuribikui", "hari_nushi", "kane_hari", "isari"]);
 let fighting = null; // 触れて戦っている相手
@@ -218,10 +217,7 @@ let face = 1; // 向き
 let leftFight = false; // 負けて引き返した
 
 function syncRoam() {
-  const key = s.mode + "/" + s.sceneId + "/" + s.era;
-  if (key === roamKey) return;
-  roamKey = key;
-  roamers = spawn(s.mode === "scene" ? SCENES[s.sceneId].roam : SEA_ROAM[s.era]);
+  if (!mure.awaseru(s)) return;
   fighting = null;
   safeT = 1.2;
 }
@@ -229,7 +225,7 @@ const isAfloat = () => s.mode === "map" && afloat(s.era, s.flags, s.x, s.y);
 const partyLv = () => Math.max(1, ...s.team.map((id) => (s.heroes[id] ? s.heroes[id].lv : 1)));
 function roamView() {
   const lv = partyLv();
-  return alive(roamers, s.flags).map((r) => {
+  return alive(mure.mieru(s), s.flags).map((r) => {
     const rec = (BATTLES[r.battle] && BATTLES[r.battle].rec) || 0;
     return { ...r, rec, hard: rec > lv + 1 };
   });
@@ -351,7 +347,7 @@ function enterScene(id, x) {
   setLead(0);
   holding = false;
   holdId = null;
-  roamKey = "";
+  mure.wasureru();
   afterArrive();
 }
 
@@ -896,11 +892,13 @@ function update(dt) {
     if (!target) target = { x: runner.walk.x, y: s.y }; // 話が先に終わったら、残りはふつうに歩く
     runner.walk = null;
   }
+  if (runner.busy) mure.hanashi(s);
+  else syncRoam();
   if (runner.busy || fade || menuOpen || bag) {
     moving = false;
     return;
   }
-  syncRoam();
+  const roamers = mure.mieru(s);
   safeT = Math.max(0, safeT - dt);
   const hit =
     s.mode === "map"
@@ -1105,7 +1103,8 @@ function tatsuUgoku(dt) {
 }
 // 話のあいだ、並んだ人の近くにいる敵は、すっと消しておく（人に重ねない。話が終わったとたんに触れない）。終わったら、少し離れた所にもどす
 function tekiKoma(dt) {
-  if (s.mode !== "scene" || !roamers.length) return;
+  const roamers = s.mode === "scene" ? mure.mieru(s) : [];
+  if (!roamers.length) return;
   const sc = SCENES[s.sceneId], hanasu = runner.busy && !battle && tatsu.hito.length > 0;
   const X = hanasu ? retsu(sc).flatMap((v) => [v.x + tachiba.zure(v.id), v.x + tachiba.mezasu(v.id)]) : [];
   for (const r of roamers) {
@@ -1751,7 +1750,7 @@ window.__toki = {
     return menuOpen;
   },
   get roamers() {
-    return roamers;
+    return s ? mure.mieru(s) : [];
   },
   objs: () =>
     s.mode === "scene"
