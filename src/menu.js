@@ -5,7 +5,7 @@ import { kaku, ori } from "./ji.js";
 import { CHARA } from "./render.js";
 import { drawShina } from "./shina.js";
 import { sfx } from "./sound.js";
-import { CLOSE, KIN, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, masu, zeni } from "./waku.js";
+import { CLOSE, KIN, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, masu, shinaDe, zeni } from "./waku.js";
 import {
   GEAR,
   GEAR_LORE,
@@ -162,7 +162,7 @@ export function createBag(s) {
   };
   m.rects = () => {
     const o = m.oku();
-    return [...o.tabs, ...o.gear, o.best, ...o.migi, ...o.masu, ...o.list, ...(o.tsukau ? [o.tsukau] : []), CLOSE];
+    return [...o.tabs, ...o.gear, o.best, ...o.migi, ...o.masu.map(shinaDe), ...o.list, ...(o.tsukau ? [{ ...o.tsukau, kin: true }] : []), CLOSE];
   };
 
   const hitoDake = (it) => !it.eff.allHp; // 1人に使う物か

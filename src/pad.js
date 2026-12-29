@@ -28,27 +28,51 @@ export function dir8(dx, dy, dead = DEAD) {
 const mid = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
 // 押せる所の一覧の中で、いまの所（cur）から向き dir にある、いちばん近い所の番号。無ければ cur
+// まん中どうしではなく、ふちとふちの間で測る（幅の広い段と小さいボタンが混ざっても、見たとおりに動く）
 export function nextFocus(rects, cur, dir) {
   if (!rects.length) return -1;
   if (cur < 0 || cur >= rects.length) return 0;
   if (!dir.x && !dir.y) return cur;
-  const c = mid(rects[cur]);
+  const a = rects[cur], c = mid(a);
+  const naname = dir.x && dir.y;
+  const hiroi = (r) => (dir.x ? r.w : r.h); // 進む向きの大きさ
   let best = cur;
   let bestScore = Infinity;
   for (let i = 0; i < rects.length; i++) {
     if (i === cur) continue;
-    const m = mid(rects[i]);
+    const r = rects[i], m = mid(r);
     const dx = m.x - c.x;
     const dy = m.y - c.y;
     const along = dx * dir.x + dy * dir.y; // 向きに沿った進み
     if (along <= 4) continue;
-    const side = Math.abs(dx * dir.y - dy * dir.x); // 横へのずれ
-    const score = along + side * 2.5;
+    const zure = Math.abs(dx * dir.y - dy * dir.x); // 横へのずれ
+    let score = along + zure * 2.5;
+    if (!naname) {
+      const saki = along - (hiroi(a) + hiroi(r)) / 2; // ふちとふちの間。重なっていればマイナス
+      if (saki < -0.75 * Math.min(hiroi(a), hiroi(r))) continue; // 先ではなく、横や上下にある物
+      const yoko = Math.max(0, zure - (dir.x ? a.h + r.h : a.w + r.w) / 2);
+      score = Math.max(0, saki) + yoko * 2.5 + zure * 0.2;
+    }
     if (score < bestScore) {
       bestScore = score;
       best = i;
     }
   }
+  return best;
+}
+
+// 押したあとの選び枠。mae・ato は、押す前と後の一覧。
+// 品（shina）を選んだら、金のボタン（kin）へ移る。押した所が無くなったら、いちばん近い所へ（最後の「とじる」へは、勝手に行かない）
+export function atoFocus(mae, ato, cur) {
+  const m = mae[cur];
+  if (!m || !ato.length) return 0;
+  const kin = ato.findIndex((r) => r.kin);
+  if (m.shina && kin >= 0) return kin;
+  const onaji = ato.findIndex((r) => r.x === m.x && r.y === m.y && r.w === m.w && r.h === m.h);
+  if (onaji >= 0) return onaji;
+  const c = mid(m), tooi = (r) => Math.hypot(mid(r).x - c.x, mid(r).y - c.y);
+  let best = 0;
+  for (let i = 1; i < ato.length - 1; i++) if (tooi(ato[i]) < tooi(ato[best])) best = i;
   return best;
 }
 

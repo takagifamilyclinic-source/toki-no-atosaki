@@ -4,7 +4,7 @@ import { kaku, ori } from "./ji.js";
 import { heroTab, heroTabs, panel } from "./menu.js";
 import { drawShina } from "./shina.js";
 import { sfx } from "./sound.js";
-import { CLOSE, KIN, LX, RX, USU, botan, dai, inRect, mado, masu } from "./waku.js";
+import { CLOSE, KIN, LX, RX, USU, botan, dai, inRect, mado, masu, shinaDe } from "./waku.js";
 import { BEADS, BEAD_STEP, BEAD_STAGE, beadStage, beadSlots, putBead, takeBead, statsOf, HERO_BASE } from "./data/rpg.js";
 
 export const BEAD_BTN = { x: 184, y: 136, w: 150, h: 50 };
@@ -101,7 +101,7 @@ export function createBeads(s) {
   // コントローラで選べる所
   m.rects = () => {
     const o = m.oku();
-    return [...o.tabs, ...o.ana.filter((r) => tooshi()[r.i]), ...o.masu, ...(o.kau ? [o.kau] : []), CLOSE];
+    return [...o.tabs, ...o.ana.filter((r) => tooshi()[r.i]), ...o.masu.map(shinaDe), ...(o.kau ? [{ ...o.kau, kin: true }] : []), CLOSE];
   };
 
   m.tap = (px, py) => {

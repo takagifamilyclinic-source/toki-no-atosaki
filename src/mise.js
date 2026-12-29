@@ -5,7 +5,7 @@ import { drawKao, kaoOf } from "./kao.js";
 import { drawShina } from "./shina.js";
 import { sfx } from "./sound.js";
 import { wrapText } from "./wrap.js";
-import { CLOSE, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, nafuda, zeni } from "./waku.js";
+import { CLOSE, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, nafuda, shinaDe, zeni } from "./waku.js";
 import { GEAR, GEAR_LORE, HERO_BASE, ITEMS, MONEY, SHOPS, SHOP_TALK, buy, equipKey, gearChoices, owned, statsOf, stockOf } from "./data/rpg.js";
 
 // 店の人のうしろに見える景色（背景の絵の中の場所。よこ:たて＝だいたい 1:1.05）と、棚の木の色。
@@ -174,7 +174,7 @@ export function createShop(s, shopId) {
   };
   m.rects = () => {
     const n = m.narabi;
-    return [...n.masu, n.kau, CLOSE];
+    return [...n.masu.map(shinaDe), { ...n.kau, kin: true }, CLOSE];
   };
   m.tap = (px, py) => {
     if (inRect(CLOSE, px, py)) {

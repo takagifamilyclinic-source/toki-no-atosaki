@@ -12,6 +12,7 @@ export const USU = "#b4c6d8";
 export const LX = () => 36 - HL;
 export const RX = () => 1244 + HL;
 export const CLOSE = { get x() { return W - 190 + HL; }, y: 22, w: 166, h: 56 };
+export const shinaDe = (r) => ({ ...r, shina: true }); // 押すと選ぶだけの品。コントローラでは、選ぶと金のボタンへ移る（pad.js の atoFocus）
 export const inRect = (r, px, py) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
 
 const kakumaru = (ctx, r, d = 12, sukima = 0) => {

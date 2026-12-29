@@ -58,7 +58,7 @@ import { createKioku, createYomi, hitYomiBtn, hitYomiSay, drawYomiBtn, YOMI_BTN,
 import { zenkaiOf } from "./data/zenkai.js";
 import { unlock, loadSound, sfx, ashi, setBgm, setAmb, setHush, updateSound, preload, pinBgm, toggleMute, isMuted, soundState, soundTap, soundHeard, songPos, songReady } from "./sound.js";
 import { bgmFor, ambFor, battleTune, songsIn, voiceOf } from "./data/tunes.js";
-import { dir8, nextFocus, readPad, DEAD } from "./pad.js";
+import { atoFocus, dir8, nextFocus, readPad, DEAD } from "./pad.js";
 import { OX, HL, setHaba, nuru } from "./haba.js";
 import { KOKORO_OPEN } from "./data/kokoro.js";
 import { CH8_OPEN } from "./data/ch8.js";
@@ -1638,6 +1638,7 @@ function pollPad() {
     if (r.a) {
       const m = rects[Math.min(focus, rects.length - 1)];
       press(m.x + m.w / 2, m.y + m.h / 2);
+      focus = atoFocus(rects, focusRects(), Math.min(focus, rects.length - 1));
     } else if (r.b) {
       if (yomi) tojiYomi();
       else if (bag) {
