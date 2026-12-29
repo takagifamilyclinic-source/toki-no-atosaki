@@ -4,7 +4,7 @@ import { RETSU, SHINA, TEN } from "./data/shina.js";
 
 const BAI = 4; // いちど4倍の大きな点にしてから、画面の大きさに合わせる（点の大きさがそろい、にじまない）
 const e = new Map();
-function ookii(key) {
+export function ookii(key) {
   let c = e.get(key);
   if (c) return c;
   const im = ART.shina;

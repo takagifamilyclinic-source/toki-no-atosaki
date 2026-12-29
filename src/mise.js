@@ -1,8 +1,8 @@
 // 店の画面。左に店の人、右に2段の棚（上＝どうぐ、下＝装備）、下に選んだ品のくわしい説明と「買う」。
 import { ART } from "./art.js";
 import { kaku, ookisa } from "./ji.js";
-import { drawKao, kaoOf } from "./kao.js";
-import { drawShina } from "./shina.js";
+import { drawKao, kaoOf, kumuSaki } from "./kao.js";
+import { drawShina, ookii } from "./shina.js";
 import { sfx } from "./sound.js";
 import { wrapText } from "./wrap.js";
 import { CLOSE, LX, RX, USU, botan, dai, dai1, inRect, kazu, kurai, mado, maku, nafuda, shinaDe, zeni } from "./waku.js";
@@ -55,6 +55,59 @@ const ran = (i, j = 0) => {
   const v = Math.sin(i * 127.1 + j * 311.7 + 7.3) * 43758.5453;
   return v - Math.floor(v);
 };
+// 横の木目の、1行ぶん（n 点）の明るさ。目は13点と29点のまとまりなので、まとまりごとに1度だけ決める
+function mokume(y, s, n) {
+  const L = new Float64Array(n);
+  for (const [haba, zure, ue, iro, bai] of [[13, (y % 5) * 7, 0.7, -0.085, 1], [29, (y % 3) * 11, 0.8, 0.06, 3]])
+    for (let x = 0; x < n; ) {
+      const i = Math.floor((x + zure) / haba);
+      const saki = Math.min(n, (i + 1) * haba - zure);
+      if (ran(i + s, y * bai) > ue) for (let a = x; a < saki; a++) L[a] += iro;
+      x = saki;
+    }
+  return L;
+}
+// うしろの板（たてに張ってある）の、11行ぶんに使う明るさ
+function ushiroIta(dan, n) {
+  const L = new Float64Array(n);
+  for (let x0 = 0, ban = 0; x0 < n; x0 += 27, ban++) {
+    const k = 0.36 + (ran(ban) - 0.5) * 0.05; // 板ごとの濃さ
+    for (let u = 0; u < 27 && x0 + u < n; u += 2) {
+      const v = k + (ran(u / 2 + ban * 31, dan) > 0.8 ? -0.035 : 0);
+      L[x0 + u] = u ? v : 0.19; // 板と板のすき間
+      if (u < 26 && x0 + u + 1 < n) L[x0 + u + 1] = u ? v : v + 0.05;
+    }
+  }
+  return L;
+}
+// 点ごとの色（赤・緑・青・濃さの並び）。dan＝板の上と下（点の数）、ki＝木の色
+export function kiTen(W2, H2, dan, ki) {
+  const d = new Uint8ClampedArray(W2 * H2 * 4);
+  const han = Math.round(H2 / 2);
+  const hashira = [0, 1, 2, 3, W2 - 4, W2 - 3, W2 - 2, W2 - 1].map((x) => [x, mokume(x, 40, H2)]); // 左右の柱
+  let ita = null;
+  for (let y = 0; y < H2; y++) {
+    if (y % 11 === 0) ita = ushiroIta(y / 11, W2);
+    const kage = 0.62 + 0.42 * Math.min(1, (y % han) / 34); // 上の板のすぐ下は影
+    const L = ita.map((k) => k * kage);
+    for (const [y0, y1] of dan) {
+      if (y < y0 || y >= y1) continue;
+      if (y < y0 + 5) mokume(y, 5, W2).forEach((k, x) => { L[x] = 1.46 - (y - y0) * 0.07 + k; }); // 板の上の面
+      else if (y >= y1 - 2) L.fill(0.42);
+      else if (y === y0 + 5) L.fill(1.12);
+      else {
+        const f = (y - y0 - 5) / (y1 - y0 - 5);
+        mokume(y, 90, W2).forEach((k, x) => { L[x] = 0.9 - f * 0.2 + k; });
+      }
+    }
+    for (const [x, M] of hashira) L[x] = (x === 3 || x === W2 - 4 ? 0.4 : 0.78) + M[y];
+    for (let x = 0, i = y * W2 * 4; x < W2; x++, i += 4) {
+      for (let e = 0; e < 3; e++) d[i + e] = ki[e] * L[x];
+      d[i + 3] = 255;
+    }
+  }
+  return d;
+}
 const kiE = new Map();
 function kiTana(w, h, dan, ki) {
   const W2 = Math.round(w / 2);
@@ -64,34 +117,7 @@ function kiTana(w, h, dan, ki) {
   const c = Object.assign(document.createElement("canvas"), { width: W2, height: H2 });
   const g = c.getContext("2d");
   const d = g.createImageData(W2, H2);
-  const nuri = (x, y, k) => {
-    const i = (y * W2 + x) * 4;
-    for (let e = 0; e < 3; e++) d.data[i + e] = Math.max(0, Math.min(255, ki[e] * k));
-    d.data[i + 3] = 255;
-  };
-  const me = (x, y, s) => (ran(Math.floor((x + (y % 5) * 7) / 13) + s, y) > 0.7 ? -0.085 : 0) + (ran(Math.floor((x + (y % 3) * 11) / 29) + s, y * 3) > 0.8 ? 0.06 : 0); // 横の木目
-  for (let y = 0; y < H2; y++)
-    for (let x = 0; x < W2; x++) {
-      // うしろの板（たてに張ってある。上の板のすぐ下は影）
-      const ban = Math.floor(x / 27);
-      const u = x % 27;
-      const yy = y % Math.round(H2 / 2);
-      let k = 0.36 + (ran(ban) - 0.5) * 0.05 + (ran(Math.floor(u / 2) + ban * 31, Math.floor(y / 11)) > 0.8 ? -0.035 : 0);
-      if (u === 0) k = 0.19;
-      else if (u === 1) k += 0.05;
-      k *= 0.62 + 0.42 * Math.min(1, yy / 34);
-      for (const [y0, y1] of dan) {
-        if (y >= y0 && y < y0 + 5) k = 1.46 - (y - y0) * 0.07 + me(x, y, 5); // 板の上の面
-        else if (y >= y0 + 5 && y < y1) {
-          const f = (y - y0 - 5) / (y1 - y0 - 5);
-          k = 0.9 - f * 0.2 + me(x, y, 90);
-          if (y === y0 + 5) k = 1.12;
-          if (y >= y1 - 2) k = 0.42;
-        }
-      }
-      if (x < 4 || x >= W2 - 4) k = (x === 3 || x === W2 - 4 ? 0.4 : 0.78) + me(y, x, 40); // 左右の柱
-      nuri(x, y, k);
-    }
+  d.data.set(kiTen(W2, H2, dan, ki));
   g.putImageData(d, 0, 0);
   if (kiE.size > 3) kiE.clear();
   kiE.set(key, c);
@@ -119,6 +145,35 @@ function ushiro(q) {
   return c;
 }
 
+// 棚と、店の人の手前の台
+const tanaE = (r, q) => kiTana(r.w, r.h, [0, 1].map((j) => [Math.round((4 + j * 197 + UE) / 2), Math.round((4 + j * 197 + UE + FUDA_H + 12) / 2)]), q.ki);
+const daiE = (r, q) => kiTana(r.w, 80, [[4, 32]], q.ki.map((v) => v * 1.18));
+
+// 開く時に要る絵を、先に作っておく仕事の並び。[使う絵の名（届いてから行う。無ければ ""）, 仕事] を、1コマに1つずつ
+export function junbi(s, shopId) {
+  const q = MISE[shopId];
+  const goods = stockOf(shopId, s);
+  const n = narabi(goods);
+  const { kao } = SHOP_TALK[shopId];
+  return [
+    ["", () => tanaE(n.tana, q)],
+    ["", () => daiE(n.hito, q)],
+    [q.bg, () => ushiro(q)],
+    ["kao_" + kao, () => kumuSaki(kao, "笑")],
+    ...["zeni", ...goods].map((k) => ["shina", () => ookii(k)]),
+  ];
+}
+// これらの話の中で開く店の名。無ければ null
+export function miseSagasu(evs) {
+  for (const v of evs) {
+    if (!Array.isArray(v)) continue;
+    const id = v[0] === "shop" && MISE[v[1]] ? v[1] : miseSagasu(v);
+    if (id) return id;
+  }
+  return null;
+}
+
+const UE = 121; // 棚の段の上から、板までの高さ
 const FUDA_H = 58; // 値札の高さ
 const NADAN = new Map();
 // 値札の名。入るなら1行、入らなければ、意味の切れ目で2行
@@ -245,7 +300,7 @@ export function createShop(s, shopId) {
     g.addColorStop(1, "rgba(0,0,0,0.45)");
     ctx.fillStyle = g;
     ctx.fillRect(r.x, y - 14, r.w, 14);
-    const e = kiTana(r.w, 80, [[4, 32]], q.ki.map((v) => v * 1.18));
+    const e = daiE(r, q);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(e, 0, 4, e.width, 27, r.x - 8, y, r.w + 16, 54);
     ctx.restore();
@@ -280,8 +335,7 @@ export function createShop(s, shopId) {
     ctx.beginPath();
     ctx.roundRect(r.x, r.y, r.w, r.h, 12);
     ctx.clip();
-    const ue = 121; // 段の上から、板までの高さ
-    const e = kiTana(r.w, r.h, [0, 1].map((j) => [Math.round((4 + j * 197 + ue) / 2), Math.round((4 + j * 197 + ue + FUDA_H + 12) / 2)]), q.ki);
+    const e = tanaE(r, q);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(e, r.x, r.y, r.w, r.h);
     const big = Math.min(116, n.masu.length ? n.masu[0].w - 8 : 116);
@@ -290,13 +344,13 @@ export function createShop(s, shopId) {
       const mota = !!GEAR[c.key] && owned(s, c.key);
       const on = c.key === m.sel;
       const cx = c.x + c.w / 2;
-      const ita = c.y + ue;
+      const ita = c.y + UE;
       if (on) {
         const h = ctx.createRadialGradient(cx, ita - big * 0.5, 6, cx, ita - big * 0.5, big * 0.86);
         h.addColorStop(0, "rgba(255,226,140,0.62)");
         h.addColorStop(1, "rgba(255,200,90,0)");
         ctx.fillStyle = h;
-        ctx.fillRect(c.x - 20, c.y - 10, c.w + 40, ue + 10);
+        ctx.fillRect(c.x - 20, c.y - 10, c.w + 40, UE + 10);
       }
       // 板に落ちる影
       ctx.fillStyle = "rgba(20,10,4,0.5)";

@@ -1,10 +1,14 @@
 // 店の画面：棚に並ぶ場所・選ぶ・買う・その場で装備する。品物の絵の表
+import crypto from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setHaba, HL } from "../src/haba.js";
 import { newState } from "../src/state.js";
 import { GEAR, ITEMS, BEADS, SHOPS, SHOP_TALK, newHero, statsOf, equipKey } from "../src/data/rpg.js";
-import { createShop, narabi, kurabe } from "../src/mise.js";
+import { createShop, junbi, kiTen, miseSagasu, narabi, kurabe } from "../src/mise.js";
+import { ART } from "../src/art.js";
+import { EVENTS } from "../src/data/script.js";
+import { SCENES } from "../src/data/scenes.js";
 import { SHINA } from "../src/data/shina.js";
 import { HITO } from "../src/data/kao.js";
 
@@ -141,4 +145,56 @@ test("前に来た時より増えた品に、しるしが付く", () => {
   const m = createShop(s, "yorozu_now");
   assert.deepEqual([...m.fresh].sort(), ["kitsuke", "yumi1"]);
   assert.equal(m.koe.text, SHOP_TALK.yorozu_now.fresh);
+});
+
+test("棚の木の絵：開いた時に引っかからないよう、重い計算は10点に1回より少ない。絵は決まった物から1点も変えない", () => {
+  const sin = Math.sin;
+  for (const [w, h, dan, ki, yubi] of [
+    [563, 200, [[69, 98], [168, 197]], [122, 82, 52], "dc468e06f397fa3d"],
+    [424, 200, [[69, 98], [168, 197]], [104, 80, 58], "0f09d1b91bdc6e04"],
+    [60, 40, [[10, 22]], [128, 88, 62], "98bf973af542716b"],
+  ]) {
+    let n = 0;
+    Math.sin = (v) => (n++, sin(v));
+    const d = kiTen(w, h, dan, ki);
+    Math.sin = sin;
+    assert.equal(crypto.createHash("sha1").update(d).digest("hex").slice(0, 16), yubi, `${w}×${h} の絵`);
+    if (w > 100) assert.ok(n < (w * h) / 10, `${w}×${h} で ${n} 回`);
+  }
+});
+
+// 描く先のかわり。何を呼んでも何もしない。新しく作った紙（canvas）の数だけ数える
+function nisePen() {
+  const kara = { width: 10, addColorStop() {}, data: { set() {} } };
+  return new Proxy({}, { get: (o, n) => (n in o ? o[n] : () => kara), set: (o, n, v) => ((o[n] = v), true) });
+}
+test("店を開いた最初のコマで、絵をまとめて作らない（着いた時に、1つずつ先に作っておく）", () => {
+  let kami = 0;
+  globalThis.document = { createElement: () => (kami++, { width: 0, height: 0, getContext: nisePen }) };
+  try {
+    for (const id of Object.keys(SHOPS)) {
+      const s = jotai();
+      const L = junbi(s, id);
+      for (const [e] of L) if (e) ART[e] = { width: 960, height: 900 };
+      for (const [, tsukuru] of L) {
+        const mae = kami;
+        tsukuru();
+        assert.ok(kami - mae <= 2, id + "：1コマで作りすぎ");
+      }
+      assert.ok(kami > 0);
+      const mae = kami;
+      createShop(s, id).draw(nisePen(), 1);
+      assert.equal(kami - mae, 0, id + "：開いた時に、まだ " + (kami - mae) + " 枚作っている");
+    }
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test("その場面に店があるかを、そこで起きる話の中から見つける", () => {
+  const aru = (id) => miseSagasu((SCENES[id].objs || []).map((o) => EVENTS[o.event]));
+  assert.equal(aru("port_now"), "yorozu_now");
+  assert.equal(aru("home_now"), null);
+  assert.equal(miseSagasu([[["choice", "", [["買う", [["shop", "mio"]]], ["やめる", []]]]]]), "mio");
+  assert.equal(miseSagasu([undefined]), null);
 });

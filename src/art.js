@@ -368,6 +368,8 @@ export function want(name) {
 }
 // もうすぐ届くはずの絵か。届くまでは、仮の形を出さずに待つ
 export const coming = (name) => !LOADED[name] && !akirame.has(name) && (line.has(name) || going.has(name) || ushiro.has(name));
+// もう届いているか（ART[name] とちがって、見るだけ。順番を先にはしない）
+export const todoita = (name) => !!LOADED[name];
 // 何度か読みに行っても、届いていない絵か
 export const todokanai = (name) => akirame.has(name);
 

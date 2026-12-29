@@ -2,7 +2,7 @@
 // 使い方: node tools/rokuga.mjs 出力先 仕事.json [何番目 何人で分けるか]
 //   仕事＝[{ na, scene, x, y, flags, party, st, items, do: [...] }] → 出力先/名.webm（絵と音）と 名.json（字幕と、押した所の時刻）
 //   do＝["wait",ミリ秒]／["roku"]（ここから録る）／["fuda","字幕"]／["osu",枠x,枠y]／["osuE","式"]（{x,y,w,h} を返す式。そのまん中を押す）
-//      ["aruku",場面x]（着くまで待つ）／["run","式"]／["yomu",行の数,字が出きってから待つミリ秒]（会話を送る）／["matsu","式",長くてもミリ秒]（本当になるまで）
+//      ["aruku",場面x]（地面を1回押して、着くまで待つ。人や出口から離れた所を選ぶ）／["osaete",場面x]（右の地面を押さえたまま、そこまで歩く）／["run","式"]／["yomu",行の数,字が出きってから待つミリ秒]（会話を送る）／["matsu","式",長くてもミリ秒]（本当になるまで）
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -82,14 +82,16 @@ for (const q of JSON.parse(fs.readFileSync(conf)).filter((_, i) => i % +N === +I
     if (nani === "run") await pg.evaluate((e) => { eval(e); }, a[0]);
     if (nani === "matsu") await naru(a[0], a[1] || 5000);
     if (nani === "aruku") {
-      let mae = null;
-      for (let i = 0; i < 60; i++) {
-        const [x, cam] = await pg.evaluate(() => [window.__toki.state.x, window.__toki.cam()]);
-        if (Math.abs(x - a[0]) < 14 || (mae !== null && Math.abs(x - mae) < 1 && i > 2)) break;
-        mae = x;
-        await osu(Math.max(90, Math.min(1190, a[0] - cam)), q.y || 640, false);
-        await matsu(260);
-      }
+      const cam = await pg.evaluate(() => window.__toki.cam());
+      await osu(a[0] - cam, q.y || 640, false);
+      await naru(`Math.abs(window.__toki.state.x - ${a[0]}) < 14`, 9000);
+    }
+    if (nani === "osaete") {
+      const c = await cx.newCDPSession(pg), ox = await pg.evaluate(() => window.__toki.haba().OX), migi = await pg.evaluate((x) => x > window.__toki.state.x, a[0]);
+      const ten = [{ x: box.x + (((migi ? 1180 : 700) + ox) / (1280 + 2 * ox)) * box.w, y: box.y + ((q.y || 640) / 720) * box.h }];
+      await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: ten });
+      await naru(`window.__toki.state.x ${migi ? ">=" : "<="} ${a[0]}`, 9000);
+      await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
     if (nani === "yomu") for (let i = 0; i < a[0]; i++) {
       await naru("window.__toki.view && window.__toki.view.kind === 'say' && window.__toki.view.full", 9000);

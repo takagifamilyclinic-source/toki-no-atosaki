@@ -107,6 +107,12 @@ function kumu(k, parts) {
   return o.c;
 }
 
+// もうすぐ出る顔を、先に組んでおく（出た瞬間に、まとめて作らないように）
+export function kumuSaki(id, iro) {
+  const [me, ma, ku] = KAO[iro];
+  kumu({ id, art: "kao_" + id, q: HITO[id] }, ["dai", me, ma, ku]);
+}
+
 // x＝左のはし、mado＝窓の上のはし、soko＝下のはし（ここで切る）。view.age＝この行が出てからの時間（ミリ秒）。
 // osame＝窓の中に収まる大きさで描く（一枚絵の上では、絵にかからないように）
 export function drawKao(ctx, k, view, x, mado, soko, t, osame = false) {

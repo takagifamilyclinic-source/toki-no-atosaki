@@ -35,7 +35,7 @@ import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
 import * as ui from "./ui.js";
 import { VERSION, checkUpdate } from "./update.js";
 import { createSession } from "./battleui.js";
-import { coming, loadArt, want, wantAll, wantBg, yondeoku } from "./art.js";
+import { coming, loadArt, todoita, want, wantAll, wantBg, yondeoku } from "./art.js";
 import { KAO_W, kaoSaki } from "./kao.js";
 import { yoyaku } from "./hito.js";
 import { dare, dokoni, hanasuHito, minna, mukau, susumuMiburi } from "./miburi.js";
@@ -50,7 +50,7 @@ import { createBeat } from "./beat.js";
 import { createRoll } from "./roll.js";
 import { createBag, hitBagBtn, drawBagBtn } from "./menu.js";
 import { CLOSE } from "./waku.js";
-import { createShop } from "./mise.js";
+import { createShop, junbi, miseSagasu } from "./mise.js";
 import { createTeam, hitTeamBtn, drawTeamBtn, hasReserve } from "./team.js";
 import { createBeads, hitBeadBtn, drawBeadBtn, hasBeads } from "./beads.js";
 import { createSea } from "./sea.js";
@@ -201,6 +201,7 @@ let dpr = 1;
 let battle = null; // 戦闘中だけある
 let bag = null; // 「もちもの」を開いているあいだ
 let shop = null; // 店を開いているあいだ
+let miseSaki = []; // 店のある場面で、開く時に要る絵を、1コマに1つずつ先に作る仕事
 let sea = null; // 内海の図を開いているあいだ
 let beat = null; // 一拍を待って押す所
 let roll = null; // 名前の流れ
@@ -316,7 +317,10 @@ function afterArrive(keepTrail = false) {
   if (s.mode === "scene") for (const e of visibleExits(SCENES[s.sceneId], s.flags)) wantBg(bgOf(SCENES[e.to])); // となりの背景も
   if (s.mode === "scene") {
     const ev = enterEvent(SCENES[s.sceneId], s.flags);
-    yondeoku(kaoSaki([ev, ...visibleObjs(SCENES[s.sceneId], s.flags).map((o) => o.event)].map((e) => EVENTS[e]))); // ここで話す人の顔も
+    const evs = [ev, ...visibleObjs(SCENES[s.sceneId], s.flags).map((o) => o.event)].map((e) => EVENTS[e]);
+    yondeoku(kaoSaki(evs)); // ここで話す人の顔も
+    const mise = miseSagasu(evs);
+    miseSaki = mise ? junbi(s, mise) : [];
     if (ev) runner.start(EVENTS[ev]);
   }
 }
@@ -829,6 +833,9 @@ function update(dt) {
       } else runner.resolve("win");
     }
   } else battle = null;
+  // 店を開く時に要る絵を、1コマに1つずつ作っておく。まだ届いていない絵を使う物は、後回し
+  const saki = miseSaki.length && !battle ? miseSaki.findIndex(([e]) => !e || todoita(e)) : -1;
+  if (saki >= 0) miseSaki.splice(saki, 1)[0][1]();
   if (runner.view && runner.view.kind === "shop") {
     if (!shop) shop = createShop(s, runner.view.id);
     if (shop.closed) {
