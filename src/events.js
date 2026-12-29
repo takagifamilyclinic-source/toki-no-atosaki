@@ -61,6 +61,8 @@ export const KNOWN = [
   "come", // 町の人が歩いて来る・場所を移る（ugoki.js）。待たずに次へ進む
   "leave", // 町の人が歩いて去る。着いたら姿が消える
   "hide", // 旗が立っても、@come で来るまでは姿を見せない
+  "yori", // カメラがゆっくり寄る（だれ、倍、秒、見る高さ）。待たずに次へ進む（yori.js）
+  "hiku", // 寄ったカメラが、元へ引く（秒）。話が終われば、書かなくても引く。だれ・倍も書けば、はじめから寄った所に置いて、そこから引く
   "walk", // 話の中で、先頭の人が歩く（行き先の x、1秒に進む長さ）。待たずに次へ進む
   "keep", // 「前の日」の控えを取る
   "clear", // 結末まで見た印を残す
@@ -78,6 +80,7 @@ export function createRunner(s, opts = {}) {
     busy: false,
     view: null,
     bgm: undefined, // 話の中で決めた曲。undefined＝場面の曲のまま、null＝無音
+    yori: null, // カメラの寄り（["yori"]・["hiku"]）。無ければ、いつもの画面
     pic: null, // 画面いっぱいの一枚絵（導入など）。["pic", 名前] で出し、["pic", null] で消す
     start(cmds) {
       if (r.busy || !Array.isArray(cmds) || cmds.length === 0) return false;
@@ -85,6 +88,7 @@ export function createRunner(s, opts = {}) {
       get = [];
       s.seaAt = null; // 海の上の居場所は、1つの出来事の中だけで持つ
       r.bgm = undefined;
+      r.yori = null;
       r.busy = true;
       if (opts.begin) opts.begin(cmds);
       advance();
@@ -107,6 +111,7 @@ export function createRunner(s, opts = {}) {
       r.view = null;
       r.busy = false;
       r.pic = null;
+      r.yori = null;
       r.bgm = undefined;
     },
     // 選択肢を選ぶ。選んだ側の出来事を、続きの前に差しこむ
@@ -160,6 +165,7 @@ export function createRunner(s, opts = {}) {
           r.view = { kind: "choice", prompt: c[1], opts: c[2] || [] };
           return;
         case "battle":
+          r.yori = null;
           r.view = { kind: "battle", id: c[1] };
           return;
         case "shop":
@@ -190,6 +196,12 @@ export function createRunner(s, opts = {}) {
         case "give": // 最初の武器を過去に預ける（手もとから無くなる）
           setFlag(s, "gave_" + c[1]);
           for (const id of s.party) if (s.heroes[id] && s.heroes[id].weapon === c[1]) equipBest(s);
+          break;
+        case "yori":
+          r.yori = { who: c[1] ?? null, bai: c[2] || 1.2, sec: c[3] || 6, y: c[4] ?? null };
+          break;
+        case "hiku":
+          r.yori = c[2] === undefined ? { hiku: true, sec: c[1] || 1.6 } : { hiku: true, sec: c[1] || 6, who: c[2], bai: c[3] || 1.3 };
           break;
         case "walk":
           if (typing) r.walk = { x: c[1], v: c[2] || 260 };
@@ -252,6 +264,7 @@ export function createRunner(s, opts = {}) {
           break;
         case "goto": {
           r.walk = null;
+          r.yori = null;
           const sc = SCENES[c[1]];
           if (sc) {
             s.mode = "scene";
@@ -281,6 +294,7 @@ export function createRunner(s, opts = {}) {
     }
     r.busy = false;
     r.pic = null;
+    r.yori = null;
     r.bgm = undefined;
   }
 

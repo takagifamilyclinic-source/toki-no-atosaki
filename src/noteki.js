@@ -4,6 +4,7 @@ import { HONE } from "./data/hone.js";
 import { junbi, karada, oku, tomosu, tsuru, yoi } from "./karada.js";
 import { susumeru, yuru } from "./shigusa.js";
 import { shadeNow, KAGE_IRO } from "./art.js";
+import { yoriS } from "./relief.js";
 
 const mochi = new Map(); // 名 → { b 体, k 影の体, t }
 const tane = (k) => [...k].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 97, 7) * 0.37;
@@ -11,7 +12,7 @@ const KURO = { rgb: KAGE_IRO.split(",").map((v) => v / 255), near: 0 };
 
 // list＝[{ key, art:"foe_…", h, q しぐさ, sh その場の光, naga 長い影も要るか }]、hoka＝いっしょに作っておく人の体（hito.js）。返すのは 名→体
 export function soroeru(ctx, list, t, hoka = []) {
-  const on = new Map(), mai = [...hoka], q = ctx.getTransform(), ten1 = Math.hypot(q.a, q.b) || 1, made = performance.now() + 4;
+  const on = new Map(), mai = [...hoka], q = ctx.getTransform(), ten1 = Math.hypot(q.a, q.b) / yoriS() || 1, made = performance.now() + 4;
   for (const o of list) {
     const foe = (o.art || "").slice(4);
     if (!HONE[foe] || !o.art.startsWith("foe_")) continue;
@@ -31,7 +32,7 @@ export function soroeru(ctx, list, t, hoka = []) {
     mai.push({ b: e.b, h: o.h, sh: o.sh });
     if (o.naga) mai.push({ b: e.k, h: o.h, sh: KURO });
   }
-  return mai.length && yoi(ctx, mai) ? on : null;
+  return mai.length && yoi(ctx, mai, 1, yoriS()) ? on : null;
 }
 // 1体を置く。描けたら true
 export function okuNo(ctx, on, key, x, y, flip) {

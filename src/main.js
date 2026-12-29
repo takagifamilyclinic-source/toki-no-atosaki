@@ -29,7 +29,7 @@ import {
 } from "./scene.js";
 import { test } from "./cond.js";
 import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC, UCHI, waitBg, liftDark, kurai, miete, newDark } from "./render.js";
-import { toll, tollKo, tsunaHito } from "./kane.js";
+import { toll, tollKo, tsunaHito, tsunaX } from "./kane.js";
 import { rinNaru, takeSnd } from "./butai.js";
 import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
 import * as ui from "./ui.js";
@@ -41,6 +41,8 @@ import { yoyaku } from "./hito.js";
 import { dare, dokoni, hanasuHito, minna, mukau, susumuMiburi } from "./miburi.js";
 import { susumuHigoro } from "./higoro.js";
 import * as tachiba from "./tachiba.js";
+import { createYori } from "./yori.js";
+import { setYori } from "./relief.js";
 import { setFumu } from "./motion.js";
 import { jimenAt, jimenMap, tsuyosa, OMOSA } from "./ashi.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
@@ -135,9 +137,9 @@ const GUARD = {
       const b = a || A[0] || { x: s.x, y: s.y, dir: 1 };
       L.unshift({ id: c[1], x: a ? a.x : b.x - 58 * (b.dir || 1), y: b.y + 8, art: "walk_" + na, h: na === "tsugumi" ? 102 : 128, nai: !a });
     }
-    // migi＝[境のx, 行き先]。主人公が境より右にいる時は、こちらへ行く（一行のうしろに隠れないように）
-    const m = c[0] === "come" && c[5] && c[5].migi;
-    ugoku(m && s.x > m[0] ? [c[0], c[1], c[2], m[1], c[4], c[5]] : c, time, s.sceneId, L, sc.footY || 568);
+    // migi＝[境のx, 行き先]。主人公が境より右にいる時は、こちらへ行く（一行のうしろに隠れないように）。話のあいだは、横へよけて立っている所で見る
+    const m = c[0] === "come" && c[5] && c[5].migi, tatu = s.x + tachiba.mezasu((retsu(sc).find((v) => v.i === 0) || {}).id);
+    ugoku(m && tatu > m[0] ? [c[0], c[1], c[2], m[1], c[4], c[5]] : c, time, s.sceneId, L, sc.footY || 568);
   },
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
@@ -601,6 +603,7 @@ function down(px, py, id) {
     return;
   }
   const sc = SCENES[s.sceneId];
+  [px, py] = hikuMae(px, py);
   const wx = px + sceneCam(sc, s.x);
   const obj = py > 330 ? nearObj(sc, s.flags, wx, 70) : null;
   const exit = !obj && py > 300 ? nearExit(sc, s.flags, wx, 110) : null;
@@ -621,6 +624,7 @@ function down(px, py, id) {
 function fieldHit(px, py) {
   if (s.mode === "map") return !!placeAt(s.era, s.flags, px, py);
   const sc = SCENES[s.sceneId];
+  [px, py] = hikuMae(px, py);
   const wx = px + sceneCam(sc, s.x);
   return !!((py > 330 && nearObj(sc, s.flags, wx, 70)) || (py > 300 && nearExit(sc, s.flags, wx, 110)));
 }
@@ -720,7 +724,8 @@ function steer(dt) {
   }
   const sc = SCENES[s.sceneId];
   pending = null;
-  const t = clampToBand(sc, holdX + sceneCam(sc, s.x), holdY, s.flags);
+  const [hx, hy] = hikuMae(holdX, holdY);
+  const t = clampToBand(sc, hx + sceneCam(sc, s.x), hy, s.flags);
   target = Math.hypot(t.x - s.x, t.y - s.y) < 10 ? null : t;
 }
 
@@ -785,6 +790,7 @@ function update(dt) {
   yoru = Math.abs(rise - up) > 7;
   runner.tick(dt * 1000);
   tatsuKoma(dt);
+  yoriKoma(dt);
   tekiKoma(dt);
   const iu = runner.view && runner.view.kind === "say" ? runner.view : null;
   if (s.mode === "scene" && !battle) {
@@ -1161,6 +1167,59 @@ function tachinaoru(sc) {
   if (Math.abs(z) > 60) safeT = Math.max(safeT, 1.2);
 }
 
+// ---- 話の山場の寄り（計算は yori.js）----
+const yori = createYori();
+const yo = { mae: null, at: "" }; // さいごに従った命令と、その場面
+// だれ（人の名。a+b なら、まんなか）・物の id・場面の x の、いまの居場所。歩いている人は、歩いている所
+function yoriX(who) {
+  const sc = SCENES[s.sceneId], ugo = ugokiAt(s.sceneId, time), oni = (retsu(sc).find((v) => v.i === 0) || {}).id;
+  const L = String(who ?? "").split("+").map((w) => {
+    if (/^\d+$/.test(w)) return Number(w);
+    const u = ugo && (ugo.get(w) || ugo.get("@" + w));
+    if (u) return u.x;
+    if (w === oni) return sentouX();
+    if (w === tsunaHito(sc, s.flags, runner.busy)) return tsunaX(sc, s.flags, time, sentouX());
+    const p = [...visibleObjs(sc, s.flags), ...visibleHito(sc, s.flags)].find((o) => o.id === w) || dokoni(w);
+    return p ? p.x : null;
+  }).filter((x) => x !== null);
+  return L.length ? L.reduce((a, x) => a + x, 0) / L.length : null;
+}
+function yoriKoma(dt) {
+  const at = s.mode === "scene" && !battle && !fighting ? s.sceneId : "";
+  if (at !== yo.at) {
+    yori.yame();
+    Object.assign(yo, { at, mae: null });
+  }
+  const y = at ? runner.yori : null;
+  if (y !== yo.mae) {
+    yo.mae = y;
+    const x = y && (() => yoriX(y.who) ?? sentouX()); // 組に入っていなくて姿の見えない仲間の時は、先頭の人へ寄る
+    if (y && !y.hiku) yori.yoru({ ...y, x });
+    else {
+      if (y && y.bai) yori.oku({ ...y, x });
+      yori.hiku(y ? y.sec : 1.3);
+    }
+  }
+  yori.susumu(dt);
+}
+// いまの画面の置き方 { S 倍, ox・oy ずらし, up 場面を上へずらしている長さ }
+function yoriIma() {
+  const sc = s.mode === "scene" && !battle ? SCENES[s.sceneId] : null, u = Math.round(up * dpr) / dpr;
+  return { ...(sc ? yori.ima(sceneCam(sc, s.x), u) : { S: 1, ox: 0, oy: 0 }), up: u };
+}
+// 画面をそのとおりに置く。背景の奥行き（relief.js）にも知らせる
+function utsusu(c, { S, ox, oy, up: u }) {
+  c.translate(ox, oy);
+  c.scale(S, S);
+  c.translate(0, -u);
+  setYori(S, ox, oy + u * (1 - S));
+}
+// 押した所を、寄る前の画面の点に直す（話が終わって、引いているあいだに歩きだす時）
+function hikuMae(x, y) {
+  const { S, ox, oy } = yoriIma();
+  return [(x - ox) / S, (y - oy) / S];
+}
+
 // 足音。足が地面に着いた知らせ（motion.js）を受けて、その場所の地面の音を鳴らす。一枚絵や海の図が場面をおおっている時と、戦いの時は鳴らさない
 const fumi = new Map(); // 人 → さいごに足を着いた時刻
 setFumu((id, x, y, foot, size, soroe, t, mizu) => {
@@ -1209,15 +1268,17 @@ function watchScene() {
   if (battle) return;
   // 話の中で場面が替わったら、歩いていた向きのずらしは持ちこさない
   if (old && old.sc !== sc && runner.busy) lead = 0;
-  seen = { key, sc, alt, x: s.x, lead };
+  seen = { key, sc, alt, x: s.x, lead, yo: yoriIma() };
   setLead(lead);
   if (!old || fade || runner.pic || old.key === key) return;
   if (old.sc && sc) {
     // 話の途中で替わることがあるので、窓の入らない絵を描き直して控える
-    sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, -Math.round(up * dpr));
+    sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, 0);
+    utsusu(sctx, old.yo);
     setLead(old.lead);
     drawScene(sctx, s, { ...old.sc, bgAlt: old.alt ? [{ ...old.alt, when: null }] : [] }, time, old.sc === sc ? actors() : [], old.x, false, [], runner.busy, old.x + (old.sc === sc ? sentou() : 0));
     setLead(lead);
+    setYori();
     orikaesu(sctx, snap);
   } else {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1343,8 +1404,9 @@ function draw() {
     runner.view && runner.view.kind === "flash" ? runner.view : null;
   const era = flash ? flash.era : s.era;
   ctx.save();
-  ctx.translate(0, -Math.round(up * dpr) / dpr);
+  utsusu(ctx, yoriIma());
   const title = drawWorld(era);
+  setYori();
   ctx.restore();
   orikaesu(ctx, canvas);
   if (battle) {
@@ -1619,7 +1681,7 @@ function pollPad() {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // コマの時刻は、前より少し早いことがある
   last = now;
   // 先に次のコマを頼んでおく。途中で何か落ちても、画面が止まったままにならない
   requestAnimationFrame(frame);
@@ -1701,5 +1763,7 @@ window.__toki = {
   cam: () => (s.mode === "scene" ? sceneCam(SCENES[s.sceneId], s.x) : 0),
   haba: () => ({ OX, HL, dpr }),
   time: () => time,
+  yori: () => yoriIma(),
+  yoriX, // 点検用。その名の人が、いまどこにいるか（いなければ null）
   lead0: () => setLead((lead = 0)), // 点検で場面を入れ替える時に、画面のずらしを持ちこさない
 };

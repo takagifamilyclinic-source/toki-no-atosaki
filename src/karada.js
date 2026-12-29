@@ -382,7 +382,8 @@ export function junbi(name, high, made = 0) {
 // 1コマの初めに、その画面に出る敵と人をまとめて描いておく。list＝[{ b: 体（人は cel0＝何コマ目か）, h: 画面での高さ, shiro, tasu:[r,g,b,強さ], kie:0〜1, fuchi, alpha, sh その場の光（書かなければ、いまの光） }]
 // 描けたら true。あとは oku で1体ずつ置く
 // bai＝いま画面が寄っている分（戦いのとどめなど）。寄っていない時の細かさで作って、広げて置く（寄るたびに絵を渡し直すと、引っかかる）
-export function yoi(ctx, list, bai = 1) {
+// yori＝話の山場で、場面ごと寄っている分（yori.js）。渡してある絵には余裕があるので、寄った大きさのまま、細かく作る
+export function yoi(ctx, list, bai = 1, yori = 1) {
   for (const q of list) if (q.b) q.b.cel = null;
   if (!list.length || !start()) return false;
   maiNo += 1;
@@ -434,7 +435,7 @@ export function yoi(ctx, list, bai = 1) {
     gl.uniform2f(loc.sz, im.width, im.height);
     for (const so of junOf(r)) {
       if (g.nai && g.nai[so]) continue; // いまは出さない重ね（奥の腕の、2通りの絵の片方）
-      const t = texOf(q.b.name, so, q.h * ten1);
+      const t = texOf(q.b.name, so, (q.h * ten1) / yori);
       if (!t) continue;
       gl.bindTexture(gl.TEXTURE_2D, t.t);
       const o = mageru(k, r, g, so);
@@ -446,7 +447,7 @@ export function yoi(ctx, list, bai = 1) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, o);
       gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
     }
-    q.b.cel = { x: c.x, y: c.y, w: c.cw, h: c.ch, L: c.L, T: c.T, k: ten1, hito: r.hito };
+    q.b.cel = { x: c.x, y: c.y, w: c.cw, h: c.ch, L: c.L, T: c.T, k: ten1, hito: r.hito && yori === 1 }; // 寄っているあいだは、点の境目に合わせない（動きが、かくかくする）
   }
   return true;
 }

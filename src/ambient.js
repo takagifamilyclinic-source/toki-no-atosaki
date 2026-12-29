@@ -2,7 +2,7 @@
 // 絵は描き直さない。1コマに足すのは、小さな四角と線が数十個、ぼかしの絵が数枚まで。
 // 置き場所は絵の名前ごとに下の表で決める。x は場面の中の位置、y は画面の高さ。
 
-import { hidden, shiftAt } from "./relief.js";
+import { awase, hidden, shiftAt, tateAt } from "./relief.js";
 import { OX } from "./haba.js";
 
 const W = 1280;
@@ -475,9 +475,10 @@ function drawGlint(ctx, e, cam, t, idx) {
     const X = e.x0 + rnd(s, 3 + gen) * (e.x1 - e.x0);
     if (X - cam < -OX - 120 || X - cam > W + OX + 120) continue;
     const ky = rnd(s, 5 + gen);
-    const y = e.y0 + ky * (e.y1 - e.y0);
-    const x = X - cam + shiftAt(X, y + 100);
-    if (hidden(X, y + 100, x)) continue;
+    const Y = e.y0 + ky * (e.y1 - e.y0);
+    const x = X - cam + shiftAt(X, Y + 100);
+    if (hidden(X, Y + 100, x)) continue;
+    const y = Y + tateAt(X, Y + 100);
     const a = Math.sin(u * Math.PI);
     ctx.globalAlpha = amp * a * a * (e.fixed ? 0.5 + 0.5 * rnd(s, 9) : 1);
     if (e.fixed) ctx.fillRect(x, y, 2, 2);
@@ -660,6 +661,8 @@ function drawSweep(ctx, e, cam, t) {
   ctx.globalCompositeOperation = "source-over";
 }
 
+// 絵の1か所に付いている物。カメラが寄った時は、その所に合わせて、まとめて動かす
+const TSUKU = new Set(["smoke", "sweep", "ember", "glow", "rays", "drip", "yura"]);
 const DRAW = {
   smoke: drawSmoke,
   sweep: drawSweep,
@@ -681,7 +684,9 @@ export function drawAmbient(ctx, name, cam, t, front = false, sceneW = W) {
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!!e.front !== front) continue;
-    DRAW[e.k](ctx, e, cam, t, i, sceneW);
+    const kaku = () => DRAW[e.k](ctx, e, cam, t, i, sceneW);
+    if (TSUKU.has(e.k)) awase(ctx, e.x, (e.k === "drip" ? e.y1 : e.y) + 100, cam, kaku);
+    else kaku();
   }
 }
 export const AMBIENT_NAMES = Object.keys(AMB);

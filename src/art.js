@@ -1,7 +1,7 @@
 // 絵の読み込み。assets/ に置いた絵だけを HAVE に書く（無い名前を読みに行かない）。
 // 絵が無いあいだは、呼んだ側が仮の形を描く。
 import { DEPTHS } from "./data/depths.js";
-import { flat, relief } from "./relief.js";
+import { flat, relief, mado } from "./relief.js";
 import { OX } from "./haba.js";
 import { HITO } from "./data/kao.js";
 
@@ -450,7 +450,7 @@ export function drawBg(ctx, name, cam, sceneW = 1280, t = 0) {
   const x = -Math.max(0, Math.min(w - V, (cam - OX) * k)); // 画面の左のはしから、絵の左のはしまで
   const d = depthOf(real.slice(3));
   const cv = d && relief(im, d.dp, d.bk, w, -x, t, Math.min(1, (performance.now() - d.at) / 1000));
-  if (cv) ctx.drawImage(cv, -OX, 0, V, 800);
+  if (cv) ctx.drawImage(cv, ...mado());
   else ctx.drawImage(im, x - OX, -100, w, 900);
   return true;
 }

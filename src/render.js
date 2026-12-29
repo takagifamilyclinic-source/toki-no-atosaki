@@ -14,7 +14,7 @@ import { arukaseru, koreha, korede, zurashi } from "./miburi.js";
 import { ashiOf, mukiOf } from "./higoro.js";
 import { NPC_ART } from "./data/npc.js";
 import { ugokiAt } from "./ugoki.js";
-import { shiftAt, setU } from "./relief.js";
+import { ichi, shiftAt, setU } from "./relief.js";
 import { OX, HL, SUNA, nuru, kumo } from "./haba.js";
 import { drawAmbient } from "./ambient.js";
 import { isFune, placeOf, inFront, drawFune, drawKobune } from "./fune.js";
@@ -980,7 +980,10 @@ export function drawScene(ctx, s, scene, t, actors, playerX, bare = false, roame
 function drawUgoku(ctx, p, o, art, x, h, t, right, draw, kage, tai) {
   if (!art) return;
   if (!ART[art]) return void want(art); // 届くまでは出さない
-  if (art === "mu_saku") return void drawArt(ctx, art, x + shiftAt(p.x, p.y + 94), p.y, h); // 背景の柵と同じ所に重ねて、うしろの人を隠す
+  if (art === "mu_saku") {
+    const [sx, sy, m] = ichi(p.x, p.y + 94, p.x - x);
+    return void drawArt(ctx, art, sx, sy + 6 * m, h * m); // 背景の柵と同じ所に重ねて、うしろの人を隠す
+  }
   if (MONO.test(art)) {
     const im = ART[art];
     const w = (h * im.width) / im.height;

@@ -2,7 +2,7 @@
 // 旗が立った時から数えて動かす：x_haneru 糸が跳ねる／x_tobi 飛びつく／x_suberu 引きずられる／x_kabe 壁を抜ける
 import { drawArt, want } from "./art.js";
 import { since } from "./isari.js";
-import { shiftAt } from "./relief.js";
+import { ichi } from "./relief.js";
 
 const PI2 = Math.PI * 2;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -68,7 +68,7 @@ export function drawChika(ctx, cam, flags, t) {
   want("npc_father_hiku");
   ctx.save();
   ctx.translate(-cam, 0);
-  const wx = WALL + shiftAt(WALL, WALL_Y);
+  const [wx, wy] = ichi(WALL, WALL_Y + 100, 0, WALL, WALL_Y);
 
   // 父の足もとの場所
   const from = who ? 700 : LAMP + 70;
@@ -110,14 +110,14 @@ export function drawChika(ctx, cam, flags, t) {
       ctx.moveTo(hx, hy);
       if (held) {
         const hum = Math.sin(t * 47) * 2.2 * (kabe >= 0 ? 0.3 : 1);
-        ctx.quadraticCurveTo((hx + wx) / 2, (hy + WALL_Y) / 2 + 9 + hum, wx, WALL_Y);
+        ctx.quadraticCurveTo((hx + wx) / 2, (hy + wy) / 2 + 9 + hum, wx, wy);
         return;
       }
       for (let i = 1; i <= 30; i++) {
         const u = i / 30;
         const x = hx + (wx - hx) * u;
         const lift = ease((u - 0.72) / 0.28);
-        const floor = FOOT - 8 - (FOOT - 8 - WALL_Y) * lift;
+        const floor = FOOT - 8 - (FOOT - 8 - wy) * lift;
         const start = (hy - (FOOT - 8)) * (1 - ease(u / 0.16));
         const wave = Math.sin(u * 17 - hane * 15) * (7 + 34 * calm) * (1 - u) * ease(u / 0.12);
         ctx.lineTo(x, floor + start - Math.abs(wave) * (1 - lift));
@@ -166,6 +166,6 @@ export function drawChika(ctx, cam, flags, t) {
 
   // 壁の石
   const soft = kabe - 0.4;
-  if (soft > 0 && soft < 4) water(ctx, wx, WALL_Y + 14, 148, 0.22 * Math.min(1, soft / 0.2) * Math.exp(-soft / 1.1), t);
+  if (soft > 0 && soft < 4) water(ctx, wx, wy + 14, 148, 0.22 * Math.min(1, soft / 0.2) * Math.exp(-soft / 1.1), t);
   ctx.restore();
 }

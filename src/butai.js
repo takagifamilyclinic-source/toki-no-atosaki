@@ -4,7 +4,7 @@
 // 部品は tools/butai.py と tools/awase.py が作る。x, y は絵（1600×900）の上の場所
 import { ART, drawArt, want } from "./art.js";
 import { breath } from "./motion.js";
-import { shiftAt } from "./relief.js";
+import { awase, ichi } from "./relief.js";
 import { OX, sen } from "./haba.js";
 
 const PI2 = Math.PI * 2;
@@ -213,17 +213,17 @@ function kako(ctx, cam, flags, t, m) {
   const nuke = S("k_hinuke");
   const mori = S("k_mori");
   const yoru = S("k_night");
-  const at = (x, y) => [x - cam + shiftAt(x, y), y - TOP];
+  const at = (x, y) => ichi(x, y, cam);
   const [bx] = at(1040, 380);
   // 火の抜けたあとは、背景に岩の照りが無い。たいまつの明かりをここで足す
   if (nuke >= 0 && yoru < 0) glow(ctx, bx - 8, 252, 170, "214,104,44", 0.34 * ease(nuke / 1.8));
   if (yoru < 0) {
     TATE.forEach(([x, y], i) => {
-      const [sx, sy] = at(x, y);
+      const [sx, sy] = at(x, y), dy = sy - y + TOP;
       taimatsu(ctx, sx, sy, 40, t, i, 0.9);
       // 水に映る火
       ctx.fillStyle = `rgba(255,170,92,${0.34 + 0.16 * Math.sin(t * 8 + i * 2)})`;
-      for (let j = 0; j < 3; j++) ctx.fillRect(sx - 3 + 2 * Math.sin(t * 3 + j * 2 + i), 291 + j * 5 + (i > 3 ? 8 : 0), 7 - j * 2, 2);
+      for (let j = 0; j < 3; j++) ctx.fillRect(sx - 3 + 2 * Math.sin(t * 3 + j * 2 + i), 291 + dy + j * 5 + (i > 3 ? 8 : 0), 7 - j * 2, 2);
     });
   }
   let hand = null; // ホムラの灯
@@ -340,7 +340,7 @@ function touDaoreru(ctx, cam, t, nuke, tao, kuzu) {
   const im = ART.bu_tou;
   if (!im) return void want("bu_tou");
   if (kuzu > 9) return;
-  const sh = shiftAt(1120, 560) - cam;
+  const sh = ichi(1120, 560, cam)[0] - 1120;
   ctx.save();
   ctx.translate(sh, -TOP);
   ctx.beginPath();
@@ -422,10 +422,10 @@ function tou(ctx, cam, flags, t, m) {
   const kuzu = S("i_kuzu");
   const yoru = S("i_night");
   const oji = S("i_ojigi");
-  const at = (x, y) => [x - cam + shiftAt(x, y), y - TOP];
+  const at = (x, y) => ichi(x, y, cam);
   if (flags.i_ring) return;
   if (nuke >= 0 && yoru < 0) {
-    touDaoreru(ctx, cam, t, nuke, tao, kuzu);
+    awase(ctx, 1120, 560, cam, () => touDaoreru(ctx, cam, t, nuke, tao, kuzu));
     snd(m, "nuke", nuke, 0.05, "swirl");
     if (tao >= 0) snd(m, "tao", tao, 0.05, "quake");
     if (kuzu >= 0) {
@@ -523,10 +523,10 @@ function uro(ctx, cam, flags, t, m) {
   const katsu = S("w_katsugu");
   const ring = !!flags.w_ring;
   if (flags.w_end1) return;
-  const at = (x, y) => [x - cam + shiftAt(x, y), y - TOP];
-  const sh = shiftAt(180, 300) - cam;
+  const at = (x, y) => ichi(x, y, cam);
+  const sh = ichi(180, 300, cam)[0] - 180;
   // 外で、実が落ちる
-  if (nuke >= 0 && nuke < 40 && !ring) {
+  if (nuke >= 0 && nuke < 40 && !ring) awase(ctx, 180, 300, cam, () => {
     ctx.save();
     ctx.translate(sh, -TOP);
     ctx.beginPath();
@@ -546,7 +546,7 @@ function uro(ctx, cam, flags, t, m) {
       ctx.fillRect(x, y, 2, 2);
     }
     ctx.restore();
-  }
+  });
   const list = [];
   const joy = nuke >= 1.6; // 実が落ちはじめた
   MURA.forEach(([c, x, y, k], i) => {
@@ -716,7 +716,7 @@ function nagisa(ctx, cam, flags, t, m, actors) {
   if (flags.q_kuchi || (kure < 0 && old < 0)) return;
   const L = hi >= 0 ? ease(hi / 1.8) : old >= 0 ? 1 : 0;
   const uta = Math.max(S("q_uta"), old) >= 0;
-  const at = (x, y) => [x - cam + shiftAt(x, y), y - TOP];
+  const at = (x, y) => ichi(x, y, cam);
   const [lx] = at(HI[0], HI[1]);
   const age = kure >= 0 ? kure : 1e6;
   const P = SUWARU.map(([c, x, y, k, f], i) => {
@@ -767,12 +767,16 @@ function kizu(id, f) {
 function neteru(ctx, cam) {
   const im = ART.mu_father_ne;
   if (!im) return void want("mu_father_ne");
-  const at = (i) => 60 + i * 41 - cam + shiftAt(60 + i * 41, 650);
-  for (let i = 0; i < 10; i++) ctx.drawImage(im, i * 41, 0, 41, im.height, at(i), 460, at(i + 1) - at(i) + 0.6, im.height);
+  const at = (i) => ichi(60 + i * 41, 650, cam);
+  for (let i = 0; i < 10; i++) {
+    const [x, y, m] = at(i);
+    ctx.drawImage(im, i * 41, 0, 41, im.height, x, y - 90 * m, at(i + 1)[0] - x + 0.6, im.height * m);
+  }
 }
 function hashira(ctx, cam, id, flags) {
   if (id === "home_asa" && flags.x_end) neteru(ctx, cam);
-  const x = Math.round(922 - cam + shiftAt(936, 690));
+  const x = Math.round(ichi(936, 690, cam)[0] - 14);
+  awase(ctx, 936, 690, cam, () => {
   for (const [y, s] of kizu(id, flags)) {
     const sy = y - TOP;
     for (const [c, a, dx, dy, w] of [["10,7,6", 0.8, 0, 0, 26], ["10,7,6", 0.42, 2, 2, 22], ["226,204,170", 0.34, 2, 4, 22], ["10,7,6", 0.12, 4, -2, 18]]) {
@@ -780,6 +784,7 @@ function hashira(ctx, cam, id, flags) {
       ctx.fillRect(x + dx, sy + dy, w, 2);
     }
   }
+  });
 }
 
 // ================================================================ 一番杭と、井戸の鈴
@@ -808,19 +813,21 @@ function himo(ctx, P, col, w = 2) {
 // いまの港（20年前も）の井戸
 function minato(ctx, cam, flags, t) {
   if (!flags.u_suzu) return;
-  const x = 726 - cam + shiftAt(726, 580);
+  const x = ichi(726, 580, cam)[0];
   const f = yure(t) * 10;
-  himo(ctx, [[x, 482], [x + f * 0.4, 500], [x + f, 520]], "#c9b9a4");
-  suzu(ctx, x, 466, t, 0.6);
+  awase(ctx, 726, 580, cam, () => {
+    himo(ctx, [[x, 482], [x + f * 0.4, 500], [x + f, 520]], "#c9b9a4");
+    suzu(ctx, x, 466, t, 0.6);
+  });
 }
 // 夕方の港：岸壁の上のやぐらから、乾いた白い紐が海の底まで下がっている
 function kishi(ctx, cam, flags, t) {
   if (!flags.u_suzu) return;
-  const at = (x, y) => [x - cam + shiftAt(x, y), y - TOP];
-  const [x, y] = at(470, 386);
-  drawArt(ctx, "obj_yagura", x, y, 100);
+  const at = (x, y) => ichi(x, y, cam);
+  const [x, y, m] = at(470, 386);
+  drawArt(ctx, "obj_yagura", x, y, 100 * m);
   const f = yure(t) * 7;
-  const ue = [x - 24, y - 60];
+  const ue = [x - 24 * m, y - 60 * m];
   const P = [ue, at(428, 384), at(419, 398), ...[440, 500, 560, 610, 652].map((v, i) => {
     const [a, b] = at(418 + 3 * Math.sin(i * 1.9), v);
     return [a + f * Math.sin((i / 4) * Math.PI * 0.8), b];
@@ -830,13 +837,14 @@ function kishi(ctx, cam, flags, t) {
   const [a, b] = P[P.length - 1];
   ctx.fillStyle = "#c99a86"; // 引く所の結び目
   ctx.fillRect(Math.round(a / 2) * 2 - 2, Math.round(b / 2) * 2, 6, 6);
-  suzu(ctx, x - 8, y - 56, t, 0.5);
+  suzu(ctx, x - 8 * m, y - 56 * m, t, 0.5 * m);
 }
 // 岩の絵の帆の舟（逆潮の島の舟）を、水に浮かべる。X・Y＝背景の絵の座標（Y＝水ぎわ）、w＝長さ
 function ukabu(ctx, cam, X, Y, w, t, art, a = 1) {
   const im = ART[art];
   if (!im) return void want(art);
-  const x = X - cam + shiftAt(X, Y), y = Y - TOP + Math.sin(t * 1.1) * 1.6;
+  const [x, y0, m] = ichi(X, Y, cam), y = y0 + Math.sin(t * 1.1) * 1.6;
+  w *= m;
   const h = (w * im.height) / im.width;
   ctx.save();
   ctx.globalAlpha *= a;
@@ -872,7 +880,7 @@ function mori(ctx, cam, flags, t) {
   if (flags.w_end1) return; // このあと、先に沖へ出ている
   const p = ukabu(ctx, cam, 806, 646, 222, t, "mu_iwabune2");
   if (!p) return;
-  const [a, b] = [662 - cam + shiftAt(662, 610), 610 - TOP]; // 左の樹の、根の先
+  const [a, b] = ichi(662, 610, cam); // 左の樹の、根の先
   ctx.strokeStyle = "#4a3a2c";
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -893,8 +901,7 @@ function iwabune(ctx, cam, flags, t, S) {
 function ichiban(ctx, cam, flags, t, { S }) {
   iwabune(ctx, cam, flags, t, S);
   if (!flags.pile) return;
-  const x = 2380 - cam + shiftAt(2380, 432);
-  const y = 432 - TOP;
+  const [x, y, m] = ichi(2380, 432, cam);
   if (x < -OX - 80 || x > 1360 + OX) return;
   const im = ART.obj_kui1;
   if (!im) return void want("obj_kui1");
@@ -903,7 +910,7 @@ function ichiban(ctx, cam, flags, t, { S }) {
     ctx.fillStyle = `rgba(20,24,34,${0.42 - i * 0.04})`;
     ctx.fillRect(Math.round((x - w / 2 + 2 * Math.sin(t * 1.3 + i * 1.4)) / 2) * 2, y + 2 + i * 5, Math.round(w / 2) * 2, 3);
   }
-  const h = 118;
+  const h = 118 * m;
   ctx.drawImage(im, 0, 0, im.width, 158, Math.round(x - (im.width * h) / 316), y - h, (im.width * h) / 158, h);
   for (let i = 0; i < 2; i++) {
     const u = (t * 0.3 + i / 2) % 1;
@@ -997,8 +1004,8 @@ function hanare(ctx, cam, flags, t, m) {
     const a = ease(e / 1.8) * (o >= 0 ? 1 - ease(o / 1.5) : 1);
     SAKANA.forEach(([X, Y, z], i) => {
       const yoru = 1 - ease((e - z * 0.4) / 5); // 遠くから、岩へ寄ってくる
-      const x = X + (X > 640 ? 90 : -90) * (yoru + (o >= 0 ? ease(o / 1.5) * 1.5 : 0)) + 9 * Math.sin(t * 0.9 + z * 3) - cam + shiftAt(X, Y);
-      const y = Y - TOP + 4 * Math.sin(t * 1.3 + z);
+      const x = X + (X > 640 ? 90 : -90) * (yoru + (o >= 0 ? ease(o / 1.5) * 1.5 : 0)) + 9 * Math.sin(t * 0.9 + z * 3) - X + ichi(X, Y, cam)[0];
+      const y = ichi(X, Y, cam)[1] + 4 * Math.sin(t * 1.3 + z);
       const k = a * (0.62 + 0.3 * Math.sin(t * 2.1 + z * 2.4));
       glow(ctx, x, y, 78, AO, 0.5 * k);
       glow(ctx, x, y, 30, "214,240,255", 0.6 * k);
@@ -1030,8 +1037,8 @@ export function drawKiri(ctx, cam, scene, flags, t, mae) {
   ctx.save();
   if (scene.id === "port_now" && kiribi(flags)) {
     const m = clock("kiri_port", flags, t);
-    TAKIBI.forEach(([x0, y], i) => {
-      const x = x0 - cam + shiftAt(x0, y + 100);
+    TAKIBI.forEach(([x0, y0], i) => {
+      const [x, y] = ichi(x0, y0 + 100, cam);
       nijimi(ctx, x, y - 26, 150 + 8 * Math.sin(t * 9 + i * 2), "255,146,70", 0.5 + 0.05 * Math.sin(t * 13 + i));
       takibi(ctx, x, y, t, i, 1.15);
     });
@@ -1131,7 +1138,8 @@ function okaOya(ctx, cam, flags, t, m) {
       const d = d0 - i * 34;
       if (d < 0 || d > NAGASA) continue;
       const [X, Y, k] = michiAt(d);
-      P.push([X - cam + shiftAt(X, Y), Y - TOP, k * (i === 2 ? 0.8 : 1), cl(d / 20) * cl((NAGASA - d) / 40), i]);
+      const [x, y, m] = ichi(X, Y, cam);
+      P.push([x, y, m * k * (i === 2 ? 0.8 : 1), cl(d / 20) * cl((NAGASA - d) / 40), i]);
     }
     for (const [x, y, k, a, i] of P) {
       const bob = Math.abs(Math.sin(t * 5 + i * 1.3)) * 1.4 * k;
@@ -1165,8 +1173,8 @@ function haru(ctx, cam, name, R, soto) {
   const im = ART[name];
   if (!im) return void want(name);
   for (const [x0, y0, x1, y1] of R) {
-    const x = x0 - soto - cam + shiftAt((x0 + x1) / 2, (y0 + y1) / 2), w = x1 - x0 + 2 * soto, h = y1 - y0 + 2 * soto;
-    if (x < 1280 + OX && x + w > -OX) ctx.drawImage(im, x0 - soto, y0 - soto, w, h, x, y0 - soto - TOP, w, h);
+    const w = x1 - x0 + 2 * soto, h = y1 - y0 + 2 * soto, [cx, cy, m] = ichi((x0 + x1) / 2, (y0 + y1) / 2, cam), x = cx - (w * m) / 2; // まん中を合わせて置く
+    if (x < 1280 + OX && x + w > -OX) ctx.drawImage(im, x0 - soto, y0 - soto, w, h, x, cy - (h * m) / 2, w * m, h * m);
   }
 }
 function minatoOya(ctx, cam, flags, t) {
@@ -1177,7 +1185,7 @@ function minatoOya(ctx, cam, flags, t) {
   haru(ctx, cam, "mu_akari8", MADO8, 2);
   for (const [x0, y0, x1, y1] of MADO8) {
     const X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
-    TOMOSHI.push([X - cam + shiftAt(X, Y), Y - TOP, (x1 - x0) / 17, 0.62, 1]);
+    TOMOSHI.push([...ichi(X, Y, cam).slice(0, 2), (x1 - x0) / 17, 0.62, 1]);
   }
 }
 // 朝の港：母の釜の湯気と、ホムラの釣り糸

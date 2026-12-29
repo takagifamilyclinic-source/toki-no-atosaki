@@ -3,7 +3,7 @@
 //   uku ＝水に浮く船。Y＝水ぎわ、h＝絵の高さ、kaku＝手前にあって船を隠す物、mizu＝映りこみの見える水の形
 //   oku ＝陸に置く船。背景と同じ大きさで作ってある絵（tools/fune.py）を、box の所へ。soko＝地面にふれる線（左・右の端）
 import { ART, setShade, layLit } from "./art.js";
-import { shiftAt } from "./relief.js";
+import { awase, ichi } from "./relief.js";
 import { OX, sen } from "./haba.js";
 
 const W = 1280, UP = 100;
@@ -33,8 +33,8 @@ export const placeOf = (scene) => UKU[scene.id] || OKU[scene.id];
 export const inFront = (scene) => !!(UKU[scene.id] && UKU[scene.id].mae);
 
 const path = (ctx, q, cam) => {
-  const d = shiftAt(q.at[0], q.at[1]) - cam;
-  q.p.forEach(([x, y], i) => (i ? ctx.lineTo(x + d, y - UP) : ctx.moveTo(x + d, y - UP)));
+  const [ax, ay] = q.at, [cx, cy, m] = ichi(ax, ay, cam), P = (x, y) => [cx + (x - ax) * m, cy + (y - ay) * m];
+  q.p.forEach(([x, y], i) => (i ? ctx.lineTo(...P(x, y)) : ctx.moveTo(...P(x, y))));
   ctx.closePath();
 };
 const hasu = (w) => (w - Math.floor(w));
@@ -70,7 +70,8 @@ function utsushi(name, im, h, iro) {
 }
 
 function uku(ctx, o, q, cam, t, name, im) {
-  const d = shiftAt(q.X, q.Y + 4) - cam, X = q.X + d, Y = q.Y - UP;
+  const X = ichi(q.X, q.Y + 4, cam)[0], Y = q.Y - UP;
+  const fune = (fn) => awase(ctx, q.X, q.Y + 4, cam, fn); // カメラが寄った時も、浮いている所に合わせる（隠す物と水の形は、それぞれの所に合わせる）
   const w = (q.h * im.width) / im.height, m = q.flip ? -1 : 1;
   const l = X + (m > 0 ? TOMO : -SAKI) * w, r = X + (m > 0 ? SAKI : -TOMO) * w;
   if (r + 90 < -OX || l - 90 > W + OX) return;
@@ -92,6 +93,7 @@ function uku(ctx, o, q, cam, t, name, im) {
     ctx.beginPath();
     path(ctx, q.mizu, cam);
     ctx.clip();
+    fune(() => {
     // 船の影で、水が暗くなる所
     ctx.fillStyle = "rgba(10,22,44,0.3)";
     ctx.beginPath();
@@ -107,9 +109,11 @@ function uku(ctx, o, q, cam, t, name, im) {
       ctx.drawImage(c, 0, y, c.width, n, -c.width / 2 + k, at(Y + 4 + y), c.width, at(Y + 4 + y + n) - at(Y + 4 + y));
     }
     ctx.restore();
+    });
     ctx.restore();
   }
   // 船の体。水ぎわから下は、水の中なので描かない
+  fune(() => {
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(X - w, Y - q.h - 60);
@@ -131,9 +135,13 @@ function uku(ctx, o, q, cam, t, name, im) {
     ctx.beginPath();
     for (let x = l + 4; x <= r - 2; x += 8) x === l + 4 ? ctx.moveTo(x, line(x) - 2) : ctx.lineTo(x, line(x) - 2);
     ctx.stroke();
+  }
+  });
+  if (q.mizu) {
     ctx.beginPath();
     path(ctx, q.mizu, cam);
     ctx.clip();
+    fune(() => {
     ctx.lineWidth = 2;
     for (let i = 0; i < 26; i++) {
       const u = hasu(i * 0.618), ph = hasu(t * 0.21 + i * 0.377), go = ph * 13;
@@ -144,6 +152,7 @@ function uku(ctx, o, q, cam, t, name, im) {
       ctx.lineTo(x + len / 2, line(x) + 1 + go);
       ctx.stroke();
     }
+    });
   }
   ctx.restore();
 }
@@ -155,12 +164,15 @@ function oku(ctx, q, cam, name, im) {
     const u = Math.max(0, Math.min(1, (x - ax) / (bx - ax)));
     return u;
   };
-  const a = shiftAt(ax + 60, ay + 20), b = shiftAt(bx - 30, by + 16), one = shiftAt((ax + bx) / 2, ay + 6);
-  const go = (x) => (n < 2 ? one : a + (b - a) * at(x));
+  // 奥行きを見る所と、そこで絵がどれだけずれ、どれだけ大きく見えるか [横, 縦, 大きさ]
+  const miru = (x, y) => { const p = ichi(x, y, cam); return [p[0] - x, p[1] - y, p[2], x, y]; };
+  const a = miru(ax + 60, ay + 20), b = miru(bx - 30, by + 16), one = miru((ax + bx) / 2, ay + 6);
+  const go = (x) => (n < 2 ? one : a.map((v, i) => v + (b[i] - v) * at(x)));
   layLit(ctx, name, im, (g) => {
     for (let i = 0; i < n; i++) {
-      const x0 = q.box[0] + i * w, x1 = x0 + w, s0 = x0 + go(x0) - cam, s1 = x1 + go(x1) - cam;
-      ctx.drawImage(g, i * w, 0, w, im.height, s0, q.box[1] - UP, s1 - s0 + 0.6, im.height);
+      const x0 = q.box[0] + i * w, x1 = x0 + w, p = go(x0), r = go(x1), yoko = (x, v) => (n < 2 ? v[3] + v[0] + (x - v[3]) * v[2] : x + v[0]);
+      const s0 = yoko(x0, p), s1 = yoko(x1, r), m = (p[2] + r[2]) / 2, Y = (p[4] + r[4]) / 2;
+      ctx.drawImage(g, i * w, 0, w, im.height, s0, Y + (p[1] + r[1]) / 2 + (q.box[1] - Y) * m, s1 - s0 + 0.6, im.height * m);
     }
   });
 }

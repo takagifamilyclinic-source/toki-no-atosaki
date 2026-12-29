@@ -3,7 +3,7 @@
 import { ART, drawArt, setShade, want } from "./art.js";
 import { drawCel, walkCel, idleCel, breath } from "./motion.js";
 import { since } from "./isari.js";
-import { shiftAt } from "./relief.js";
+import { awase, ichi, shiftAt } from "./relief.js";
 
 const PI2 = Math.PI * 2;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -35,8 +35,10 @@ export function drawKane(ctx, cam, bg, t) {
   want(name);
   const im = ART[name];
   if (!im) return;
-  const top = shiftAt(PX, 280); // 梁の所。鐘の口のあたりは、すきまの空の奥行きになる
-  const low = shiftAt(1190, 600);
+  // 梁の所と、綱の下のはし。鐘の口のあたりは、すきまの空の奥行きになるので、梁の奥行きに合わせる
+  const [ux, uy, um] = ichi(PX, PY + 100, 0, PX, 280), [lx, ly, lm] = ichi(1190, 500, 0, 1190, 600);
+  const top = ux - PX;
+  const low = lx - 1190;
   const th = swing(t);
   const v = lastToll(t);
   const p = 13 * pull(v);
@@ -51,10 +53,12 @@ export function drawKane(ctx, cam, bg, t) {
     const y = i * 10;
     const u = cl(y / 400);
     const hum = 5 * Math.exp(-v / 0.9) * Math.sin(u * 9 - v * 17) * Math.sin(Math.PI * u);
-    ctx.drawImage(im, 114, i < 0 ? 20 + y + 20 : y, 24, 10, 1180 + top * (1 - u) + low * u + dx * (1 - u) ** 1.7 + hum, 122 + y + p + dy * (1 - u), 24, 10.6);
+    const Y = 122 + y + p + dy * (1 - u), m = um * (1 - u) + lm * u;
+    ctx.drawImage(im, 114, i < 0 ? 20 + y + 20 : y, 24, 10, 1180 + top * (1 - u) + low * u + dx * (1 - u) ** 1.7 + hum, (uy + (Y - PY) * um) * (1 - u) + (ly + (Y - 400) * lm) * u, 24 * m, 10 * m + 0.6);
   }
   ctx.save();
-  ctx.translate(PX + top, PY);
+  ctx.translate(ux, uy);
+  ctx.scale(um, um);
   ctx.rotate(th);
   ctx.drawImage(im, 0, 0, 112, 118, -55, 4, 112, 118);
   ctx.restore();
@@ -67,7 +71,7 @@ export function drawKane(ctx, cam, bg, t) {
       ctx.strokeStyle = `rgba(255,228,176,${0.4 * (1 - u) ** 2})`;
       ctx.lineWidth = 5 - 3 * u;
       ctx.beginPath();
-      ctx.arc(PX + top, 84, 60 + 760 * (1 - (1 - u) ** 1.6), 0, PI2);
+      ctx.arc(ux, uy + 76, 60 + 760 * (1 - (1 - u) ** 1.6), 0, PI2);
       ctx.stroke();
     }
   }
@@ -151,6 +155,13 @@ export const tsunaHito = (scene, flags, busy) => {
   const q = HIKU[scene.id];
   return q && q.now(flags, busy) ? q.id : null;
 };
+// その人の居場所。綱のそばまで歩いてから握る人は、歩いている所
+export function tsunaX(scene, flags, t, playerX) {
+  const q = HIKU[scene.id];
+  if (!q.from) return q.x;
+  const x0 = (deta[scene.id] ??= Math.min(q.x, playerX + 24));
+  return Math.min(q.x, x0 + 150 * since(flags, q.from, t));
+}
 export function tsunaPerson(ctx, cam, scene, flags, t, playerX, busy) {
   if (!tsunaHito(scene, flags, busy)) {
     delete deta[scene.id];
@@ -159,11 +170,7 @@ export function tsunaPerson(ctx, cam, scene, flags, t, playerX, busy) {
   const q = HIKU[scene.id];
   const art = `npc_${q.id}_te`;
   want(art);
-  let x = q.x;
-  if (q.from) {
-    const x0 = (deta[scene.id] ??= Math.min(q.x, playerX + 24));
-    x = Math.min(q.x, x0 + 150 * since(flags, q.from, t));
-  }
+  const x = tsunaX(scene, flags, t, playerX);
   if (x < q.x) return { x, y: q.y, h: q.h, draw: () => drawCel(ctx, "pc_" + q.id, walkCel(q.id + "9", x, q.y, true, t, q.h), x - cam, q.y + 8, q.h, false) };
   const v = lastToll(t);
   const p = pull(v);
@@ -277,7 +284,7 @@ export function drawHamabe(ctx, cam, flags, t) {
     ctx.globalCompositeOperation = "source-over";
   }
   // 端の家の戸が開く
-  if (to >= 0) {
+  if (to >= 0) awase(ctx, 352, 600, 0, () => {
     const k = ease(to / 0.22);
     const x = DOOR.x + shiftAt(352, 600);
     ctx.globalAlpha = k;
@@ -314,7 +321,7 @@ export function drawHamabe(ctx, cam, flags, t) {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-  }
+  });
   ctx.restore();
 }
 

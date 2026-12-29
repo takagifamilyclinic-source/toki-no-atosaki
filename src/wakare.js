@@ -3,7 +3,7 @@
 import { drawBg, wantBg } from "./art.js";
 import { drawCel, idleCel, walkCel } from "./motion.js";
 import { since } from "./isari.js";
-import { shiftAt } from "./relief.js";
+import { ichi } from "./relief.js";
 import { OX, sen } from "./haba.js";
 
 const PI2 = Math.PI * 2;
@@ -67,10 +67,10 @@ function ashiato(ctx, k) {
         const at = LOW + (HIGH - LOW + MAE(x)) * ease(k.kesu / 1.5) + 7 * Math.sin(x * 0.011) + 4 * Math.sin(x * 0.031 + 1);
         if (at > y - 3 || k.kesu > 1.6) continue;
       }
-      const X = x + shiftAt(x, y + 100);
+      const [X, Y] = ichi(x, y + 100, 0);
       const w = id === "hayase" ? 8.6 : 6.8;
       ctx.save();
-      ctx.translate(X, y);
+      ctx.translate(X, Y);
       ctx.rotate(Math.atan2(uy, ux) * 0.7);
       ctx.fillStyle = "rgba(255,206,150,0.3)";
       ctx.beginPath();

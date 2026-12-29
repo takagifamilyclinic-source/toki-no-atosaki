@@ -7,6 +7,7 @@ import { honeAru } from "./data/hone_hito.js";
 import { NA } from "./data/kao_na.js";
 import { hitoNa, ima1, koma, kotsu, miburiOf, newHone } from "./miburi.js";
 import { dekitaHito } from "./higoro.js";
+import { yoriS } from "./relief.js";
 
 const E = new Map(); // 絵の名・影か・高さ → { b 体, h, sh 光, puff, k さいごに描いたコマ, mae まとめて作ったコマ }
 let nama = false; // もとの描き方で描いているあいだ
@@ -21,7 +22,7 @@ export function yoyaku(cmds) {
   f(cmds);
 }
 
-const bai = (ctx) => { const q = ctx.getTransform(); return Math.hypot(q.a, q.b); };
+const bai = (ctx) => { const q = ctx.getTransform(); return Math.hypot(q.a, q.b) / yoriS(); }; // 話の山場で寄っている分は、数えない（寄るたびに、絵を渡しなおさない）
 export const mazu = (ctx, name, h) => void MACHI.set(name, h * bai(ctx)); // 手のあいた時に、体の絵を用意しておく
 
 // put(x, footY)＝もとの描き方

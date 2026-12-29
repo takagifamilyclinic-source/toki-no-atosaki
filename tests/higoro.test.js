@@ -47,6 +47,12 @@ test("遅い画面（1秒に20コマ）でも、こわれない", () => {
     for (const o of visibleObjs(PORT, {})) for (const [k, w] of Object.entries(higoroPose(o.id + "@" + (o.x0 ?? o.x)) || {})) assert.ok(Number.isFinite(w) && Math.abs(w) <= KAGIRI[k], `${o.id} の ${k} が ${w}`);
   } });
 });
+test("時計が少し戻っても、こわれない（画面のコマの時刻は、前より早いことがある）", () => {
+  wasureHigoro();
+  const t = mawasu(PORT, {}, 2400, 3);
+  for (const dt of [-0.02, -0.05, 1 / 60]) susumuHigoro({ scene: PORT, flags: {}, x: 2400, t, dt, mado: [-1e5, 1e5] });
+  for (const o of visibleObjs(PORT, {})) for (const [k, w] of Object.entries(higoroPose(o.id + "@" + (o.x0 ?? o.x)) || {})) assert.ok(Number.isFinite(w) && Math.abs(w) <= KAGIRI[k], `${o.id} の ${k} が ${w}`);
+});
 test("みんなが、同じ拍で動かない", () => {
   wasureHigoro();
   const A = [];

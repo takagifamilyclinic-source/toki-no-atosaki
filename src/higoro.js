@@ -231,6 +231,7 @@ const hashiriKata = (ph, k) => {
 // 毎コマ呼ぶ。x＝先頭の人の居場所、mado＝画面に入っている所 [左, 右]、hanashi＝話のあいだか、hanasu＝その話に出る人（場面の id か、人の名）、yobu＝押されて、主人公が向かっている人、ugo＝台本の動きで歩いている人（ugoki.js の並び）
 const KARA0 = new Set();
 export function susumuHigoro({ scene, flags, x, t, dt, mado, hanashi = false, hanasu = KARA0, yobu = null, ugo = null }) {
+  if (dt < 0) dt = 0;
   if (ba !== scene.id) { H.clear(); hashiruko = 0; ba = scene.id; }
   if (NASHI.has(scene.id) || isHush(scene, flags)) { H.clear(); hashiruko = 0; return; }
   const O = visibleObjs(scene, flags), L = [], iru = new Set();
