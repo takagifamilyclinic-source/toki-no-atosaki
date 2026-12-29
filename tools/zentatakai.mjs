@@ -10,6 +10,7 @@ const b = await hiraku();
 const pg = await b.newPage();
 let ex = 0;
 pg.on("pageerror", (e) => { ex++; console.log("例外", e.message, (e.stack || "").split("\n")[1] || ""); });
+pg.on("console", (m) => { if (m.type() === "error" && !/Failed to load/.test(m.text()) && ++ex <= 5) console.log("例外", m.text().slice(0, 300)); }); // 毎コマの処理は、落ちても止まらず、ここにだけ残る
 await pg.route("https://ev.test/**", (r) => {
   const p = decodeURIComponent(new URL(r.request().url()).pathname);
   if (p === "/look") return r.fulfill({ contentType: "text/html", body: "<body></body>" });

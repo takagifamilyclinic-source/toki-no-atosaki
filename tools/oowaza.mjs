@@ -3,6 +3,7 @@
 //   te＝こちらの手の列："attack" "tech:名" "duo:相手" "trio" "wait"、相手の手："foe:番号:big"（ためた一撃）"foe:番号:hit"、"yarinaosu"＝負けたあとに押してやり直す。jibun＝味方の体力、hp＝相手の体力（書かなければそのまま。0＝はじめから倒れている）
 //   lv＝レベル、matsu＝手と手のあいだのミリ秒、sec＝さいごの手のあと何秒まで撮るか、mae＝手を出す前に何ミリ秒撮るか、fps＝1秒に何コマ（既定30）、bgtime＝場面に入ってから待つミリ秒、map:true＝海の上、nogl:true＝3D の描画が使えない端末のまね
 import { hiraku } from "./hiraku.mjs";
+import { koma } from "./koma.mjs";
 import fs from "node:fs";
 import path from "node:path";
 const root = process.env.ROOT || path.resolve(import.meta.dirname, "..");
@@ -25,14 +26,7 @@ await pg.route("https://ev.test/**", (r) => {
   if (p === "/index.html") return r.fulfill({ contentType: TYPE[".html"], body: fs.readFileSync(f, "utf8").replace(/env\(safe-area-inset-(left|right), 0px\)/g, `${q.sm ?? 47}px`) });
   r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
 });
-await pg.addInitScript(() => {
-  const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window);
-  const K = (window.__koma = { te: false, now: 0, cb: [] });
-  performance.now = () => (K.te ? K.now : now());
-  window.requestAnimationFrame = (f) => (K.te ? K.cb.push(f) : raf(f));
-  K.tomeru = () => { K.now = now(); K.te = true; };
-  K.susumu = (ms) => { K.now += ms; const L = K.cb.splice(0); for (const f of L) f(K.now); };
-});
+await pg.addInitScript(koma);
 let n = 0;
 await pg.exposeFunction("dasu", (url) => fs.writeFileSync(path.join(out, `f_${String(n++).padStart(4, "0")}.jpg`), Buffer.from(url.split(",")[1], "base64")));
 await pg.goto("https://ev.test/blank");

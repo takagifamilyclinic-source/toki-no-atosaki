@@ -97,6 +97,7 @@ export async function sumaho() {
   o.aku = async (sv, { scene, kiroku = true } = {}) => {
     const pg = await cx.newPage();
     pg.on("pageerror", (e) => o.rei.push(e.message));
+    pg.on("console", (m) => m.type() === "error" && !/Failed to load|net::|ERR_|access control|network connection|Load failed|Failed to fetch/i.test(m.text()) && o.rei.push(m.text().slice(0, 200)));
     if (kiroku && scene) {
       await pg.goto(sv.url + "blank");
       await pg.evaluate(KIROKU, scene);

@@ -7,6 +7,7 @@
 //   SAKI=3 を付けると、1つの出来事につき、はじめの3行だけ見る
 //   ZENTAI=1 を付けると（絵のフォルダも書く）、切り出しではなく、1行につき1枚の画面全体を並べる
 import { hiraku } from "./hiraku.mjs";
+import { koma } from "./koma.mjs";
 import fs from "node:fs";
 import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
@@ -27,14 +28,7 @@ await pg.route("https://ev.test/**", (r) => {
   if (p === "/index.html") return r.fulfill({ contentType: TYPE[".html"], body: fs.readFileSync(f, "utf8").replace(/env\(safe-area-inset-(left|right), 0px\)/g, "47px") });
   r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
 });
-await pg.addInitScript(() => {
-  const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window);
-  const K = (window.__koma = { te: false, now: 0, cb: [] });
-  performance.now = () => (K.te ? K.now : now());
-  window.requestAnimationFrame = (f) => (K.te ? K.cb.push(f) : raf(f));
-  K.tomeru = () => { K.now = now(); K.te = true; };
-  K.susumu = (ms) => { K.now += ms; const L = K.cb.splice(0); for (const f of L) f(K.now); };
-});
+await pg.addInitScript(koma);
 let mai = 0;
 await pg.exposeFunction("dasu", (url) => fs.writeFileSync(path.join(e, `${ban}_${String(mai++).padStart(3, "0")}.jpg`), Buffer.from(url.split(",")[1], "base64")));
 // 記録を1つ置いて、「つづきから」で入る

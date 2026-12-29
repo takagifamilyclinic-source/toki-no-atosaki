@@ -17,6 +17,7 @@ for (const q of JSON.parse(fs.readFileSync(conf)).filter((_, i) => i % +N === +I
   const cx = await b.newContext({ viewport: { width: q.w || 844, height: q.h || 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const pg = await cx.newPage();
   pg.on("pageerror", (e) => console.log("例外", e.message));
+  pg.on("console", (m) => m.type() === "error" && !/Failed to load/.test(m.text()) && console.log("例外", m.text().slice(0, 300)));
   await pg.route("https://ev.test/**", (r) => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname), f = path.join(root, p);
     if (p === "/blank") return r.fulfill({ contentType: "text/html", body: "<body></body>" });

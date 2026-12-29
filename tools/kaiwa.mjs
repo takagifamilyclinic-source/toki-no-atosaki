@@ -3,6 +3,7 @@
 //   gyou:true＝動画ではなく、1行につき1枚（字が出きった所）を撮る。mae＝撮る前に進めるコマ数（一枚絵が出そろうまで待つ時に増やす）。made＝はじめの何行まで
 //   ev＝出来事の名（run に命令の列でもよい）。matsu＝字が出きってから次へ送るまでのミリ秒。tobu＝はじめに飛ばす行の数。w・h＝画面の大きさ。tsuzuki:true＝話が終わっても撮りつづける（着いた所で自動で始まる話まで見る時）
 import { hiraku } from "./hiraku.mjs";
+import { koma } from "./koma.mjs";
 import fs from "node:fs";
 import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
@@ -24,14 +25,7 @@ await pg.route("https://ev.test/**", (r) => {
   r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
 });
 // 時計を、手で進められるようにする
-await pg.addInitScript(() => {
-  const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window);
-  const K = (window.__koma = { te: false, now: 0, cb: [] });
-  performance.now = () => (K.te ? K.now : now());
-  window.requestAnimationFrame = (f) => (K.te ? K.cb.push(f) : raf(f));
-  K.tomeru = () => { K.now = now(); K.te = true; };
-  K.susumu = (ms) => { K.now += ms; const L = K.cb.splice(0); for (const f of L) f(K.now); };
-});
+await pg.addInitScript(koma);
 let n = 0;
 const gyou = []; // どのコマから、どのせりふか
 await pg.exposeFunction("kaku", (who, iro, text) => gyou.push([n, who, iro || "", text]));

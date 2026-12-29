@@ -3,6 +3,7 @@
 //   仕事＝[{ name 絵の名, scene, x 先頭の人の居場所, id だれ（場面の id。@x を付けると、その居場所の人）, flags, team, kara 何秒目から, ma 何ミリ秒おき, n 何コマ, okisa 切り出す大きさ（背の高さの何倍）, retsu 1段に何コマ, px 1コマの大きさ, iku [[何秒目, x]…]＝主人公を置く, osu [[何秒目, 枠のx, y]…]＝画面を押す, hanasu [何秒目, 話の名か台本の並び]＝話を始める, okuru 何秒おきに、話を次へ送る, koko 切り出す所の x（0＝話の中で歩いている、その人に付いていく） }]
 //   ZEN=1 を付けると、切り出さずに、画面ぜんぶを1コマずつ jpg で出す（動画にするため）
 import { hiraku } from "./hiraku.mjs";
+import { koma } from "./koma.mjs";
 import fs from "node:fs";
 import path from "node:path";
 const root = path.resolve(import.meta.dirname, ".."), [out, inp] = process.argv.slice(2), jobs = JSON.parse(fs.readFileSync(inp));
@@ -13,6 +14,7 @@ async function yaru(j) {
   const cx = await b.newContext({ viewport: { width: j.w || 844, height: j.h || 390 }, deviceScaleFactor: j.dsf || 3, isMobile: true, hasTouch: true }), pg = await cx.newPage();
   let bad = 0;
   pg.on("pageerror", (x) => { bad++; console.log("例外", j.name, x.message); });
+  pg.on("console", (m) => { if (m.type() === "error" && !/Failed to load/.test(m.text()) && ++bad <= 5) console.log("例外", j.name, m.text().slice(0, 300)); });
   await pg.route("https://ev.test/**", (r) => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname), f = path.join(root, p);
     if (p === "/blank") return r.fulfill({ contentType: "text/html", body: "<body></body>" });
@@ -20,13 +22,7 @@ async function yaru(j) {
     if (p === "/index.html") return r.fulfill({ contentType: TYPE[".html"], body: fs.readFileSync(f, "utf8").replace(/env\(safe-area-inset-(left|right), 0px\)/g, "47px") });
     r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
   });
-  await pg.addInitScript(() => {
-    const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window), K = (window.__koma = { te: false, now: 0, cb: [] });
-    performance.now = () => (K.te ? K.now : now());
-    window.requestAnimationFrame = (f) => (K.te ? K.cb.push(f) : raf(f));
-    K.tomeru = () => { K.now = now(); K.te = true; };
-    K.susumu = (ms) => { K.now += ms; for (const f of K.cb.splice(0)) f(K.now); };
-  });
+  await pg.addInitScript(koma);
   await pg.goto("https://ev.test/blank");
   await pg.evaluate(async (j) => {
     const [{ newState }, R, { KEY, serialize }, { SCENES }] = await Promise.all(["state", "data/rpg", "save", "data/scenes"].map((m) => import("/src/" + m + ".js")));

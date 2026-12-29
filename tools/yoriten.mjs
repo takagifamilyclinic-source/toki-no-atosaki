@@ -6,6 +6,7 @@
 //   DAKE=話の名,話の名 を付けると、その話だけ
 //   HABA=画面の幅（高さは390）、KIKAI=iphone で WebKit、HIRA=1 で奥行きの使えない端末（WebGL なし）、ROOT=別の版の場所
 import { hiraku } from "./hiraku.mjs";
+import { koma } from "./koma.mjs";
 import fs from "node:fs";
 import path from "node:path";
 const root = process.env.ROOT || path.resolve(import.meta.dirname, "..");
@@ -80,14 +81,7 @@ await pg.route("https://ev.test/**", (r) => {
   r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
 });
 if (process.env.HIRA) await pg.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; });
-await pg.addInitScript(() => {
-  const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window);
-  const K = (window.__koma = { te: false, now: 0, cb: [] });
-  performance.now = () => (K.te ? K.now : now());
-  window.requestAnimationFrame = (f) => (K.te ? K.cb.push(f) : raf(f));
-  K.tomeru = () => { K.now = now(); K.te = true; };
-  K.susumu = (ms) => { K.now += ms; const L = K.cb.splice(0); for (const f of L) f(K.now); };
-});
+await pg.addInitScript(koma);
 await pg.exposeFunction("dasu", (na, url) => fs.writeFileSync(path.join(out, na + ".jpg"), Buffer.from(url.split(",")[1], "base64")));
 // 記録を1つ置いて、「つづきから」で入る
 await pg.goto("https://ev.test/blank");
