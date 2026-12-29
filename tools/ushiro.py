@@ -261,7 +261,7 @@ for n in ("uro_oya", "uro_oya_ato", "uro_now"):
 for n in ("home_now", "home_now_gone", "home_now_taken", "home_asa", "home_yoru"):
     TSUZUKI[n] = lambda n=n: shima(n, (0, 296, 200, 420))
 for n in ("hillcellar_oya", "hillcellar_yoru", "hillcellar_yu"):
-    TSUZUKI[n] = lambda n=n: (shima(n, (0, 100, 330, 430)), nuru(n, ([(0, 160), (100, 160), (100, 255), (0, 255)], (92, 128))))
+    TSUZUKI[n] = lambda n=n: (shima(n, (0, 100, 330, 258)), nuru(n, ([(0, 160), (100, 160), (100, 255), (0, 255)], (92, 128)), ([(0, 255), (52, 255), (50, 305), (0, 305)], (50, 88))))
 TSUZUKI["port_past"] = lambda: nuru("port_past", ([(1236, 308), (1330, 308), (1330, 364), (1236, 364)], (1190, 1350), 64))  # 水の上に残った、岸の草むらの切れはし
 TSUZUKI["seto_now"] = lambda: shima("seto_now", (0, 100, 420, 560))
 TSUZUKI["kare_now"] = lambda: shima("kare_now", (640, 380, 900, 620))
