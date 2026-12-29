@@ -4,11 +4,11 @@
 //   寄りごとに、寄る前（_a）と寄りきった所（_b）の画面を jpg に残し、相手の居場所・倍・画面のどこに来たかを、出力先/何番目.json に書く
 //   HAYAI=1 を付けると、絵は残さず、せりふを 0.35秒ごとに送る（寄る途中・引く途中で次へ進んでも、画面が飛ばないか）
 //   DAKE=話の名,話の名 を付けると、その話だけ
-//   HABA=画面の幅（高さは390）、KIKAI=iphone で WebKit、HIRA=1 で奥行きの使えない端末（WebGL なし）
+//   HABA=画面の幅（高さは390）、KIKAI=iphone で WebKit、HIRA=1 で奥行きの使えない端末（WebGL なし）、ROOT=別の版の場所
 import { hiraku } from "./hiraku.mjs";
 import fs from "node:fs";
 import path from "node:path";
-const root = path.resolve(import.meta.dirname, "..");
+const root = process.env.ROOT || path.resolve(import.meta.dirname, "..");
 const [inp, out, ban = "0", kazu = "1"] = process.argv.slice(2), HAYAI = !!process.env.HAYAI, DAKE = process.env.DAKE?.split(",");
 setTimeout(() => { console.log("時間切れ", ban); process.exit(1); }, 1000 * +(process.env.BYOU || 170)).unref();
 fs.mkdirSync(out, { recursive: true });
@@ -67,6 +67,16 @@ await pg.route("https://ev.test/**", (r) => {
   if (p === "/blank") return r.fulfill({ contentType: "text/html", body: "<body></body>" });
   if (/\.(mp3|m4a|mp4)$/.test(p) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: "" });
   if (p === "/index.html") return r.fulfill({ contentType: TYPE[".html"], body: fs.readFileSync(f, "utf8").replace(/env\(safe-area-inset-(left|right), 0px\)/g, "47px") });
+  // 時計を1コマ33ミリ秒で進めるので、そのままだと「重い端末」と思われて、しばらく奥行きなしの絵になる。その切り替えを止める
+  if (p === "/src/relief.js") {
+    // __oku＝いま、奥行きがどれだけ効いているか（0＝平らな絵〜1）。奥行きの絵が届くのを待つのに使う
+    let t = fs.readFileSync(f, "utf8");
+    for (const [a, b] of [["if (m > 24)", "if (m > 9e9)"], ["  now = null;\n", "  now = null;\n  globalThis.__oku = 0;\n"], ["  now = { dp, w, x, v, k };\n", "  now = { dp, w, x, v, k };\n  globalThis.__oku = k;\n"]]) {
+      if (t.split(a).length !== 2) throw new Error("relief.js の形が変わっている：" + a);
+      t = t.replace(a, b);
+    }
+    return r.fulfill({ contentType: TYPE[".js"], body: t });
+  }
   r.fulfill({ contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
 });
 if (process.env.HIRA) await pg.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; });
@@ -93,9 +103,9 @@ await pg.waitForTimeout(1500);
 const box = await pg.evaluate(() => { const r = document.getElementById("game").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
 await pg.touchscreen.tap(box.x + box.w / 2, box.y + (438 / 720) * box.h);
 await pg.waitForTimeout(500);
-const res = await pg.evaluate(async ([jobs, HAYAI]) => {
+const res = await pg.evaluate(async ([jobs, HAYAI, HIRA]) => {
   const T = window.__toki, K = window.__koma, el = document.getElementById("game");
-  const [{ EVENTS }, A, R, { newState }, { SCENES }, Kao, COND, MB] = await Promise.all(["data/script", "art", "data/rpg", "state", "data/scenes", "kao", "cond", "miburi"].map((m) => import("/src/" + m + ".js")));
+  const [{ EVENTS }, A, R, { newState }, { SCENES }, Kao, COND, MB, { DEPTHS }] = await Promise.all(["data/script", "art", "data/rpg", "state", "data/scenes", "kao", "cond", "miburi", "data/depths"].map((m) => import("/src/" + m + ".js")));
   const nete = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const NUKU = ["shop", "beat", "roll", "sea", "bgm", "snd", "keep"]; // 戦いは、始めて、すぐ勝ったことにする（終わったあとの画面の戻り方まで見る）
   // 寄りの前に、しるしの旗を置いて、いつ始まったかが分かるようにする
@@ -125,12 +135,16 @@ const res = await pg.evaluate(async ([jobs, HAYAI]) => {
     for (const h of oya.party) oya.heroes[h] = R.newHero(h);
     M.length = 0;
     const c = hiraku(EVENTS[j.id]);
+    const haikei = () => { const e = SCENES[oya.sceneId], v = (e.bgAlt || []).find((q) => COND.test(q.when, oya.flags)); return v ? v.name : e.id; };
+    // 奥行きの絵が届いて、すっかり効くまで待つ（時間を一気に進めるので、待たないと、平らな絵のまま写してしまう）
+    const okuMatsu = async (fn) => { for (let i = 0; i < 150 && !HIRA && !T.pic && DEPTHS.includes(haikei()) && !(globalThis.__oku >= 1); i++) { await nete(12); fn(16); } };
     const yobu = new Set(Kao.kaoSaki([c]));
     for (let i = 0; i < 6; i++) K.susumu(33);
     yobu.forEach(A.want);
     const e0 = SCENES[j.s.sceneId], kae = (e0.bgAlt || []).find((v) => COND.test(v.when, oya.flags)), bg = "bg_" + (kae ? kae.name : e0.id);
     for (let i = 0; i < 400 && (A.bgComing(bg) || A.artBusy() || [...yobu].some((n) => !A.ART[n] && !A.todokanai(n))); i++) await nete(25);
     for (let i = 0; i < 40; i++) K.susumu(33); // 前の話からの溶け替えが、終わってから
+    await okuMatsu(K.susumu);
     c.push(["flag", "_owari"]); // このあと、続けて始まる話は見ない
     c.moto = EVENTS[j.id];
     if (!T.start(c)) { out.push({ id: j.na, moto: j.id, ng: "始まらない" }); continue; }
@@ -157,6 +171,7 @@ const res = await pg.evaluate(async ([jobs, HAYAI]) => {
         const m = M[n], who = m[0] === "yori" ? m[1] : m[2], na = `${j.na}_${String(n).padStart(2, "0")}`, oku = m[0] === "hiku" && m[2] !== undefined;
         susumu(16, oku);
         for (let k = 0; k < 60 && (T.matsuE || A.artBusy()); k++) { await nete(20); susumu(16, oku); }
+        if (!HAYAI) await okuMatsu((ms) => susumu(ms, oku));
         const v = T.view, r = { id: j.na, n, m, scene: oya.sceneId, go: v && v.text ? v.text.slice(0, 26) : v && v.kind };
         saigo = r.go || "";
         if (m[0] === "yori" || oku) {
@@ -167,7 +182,7 @@ const res = await pg.evaluate(async ([jobs, HAYAI]) => {
             const byou = m[0] === "yori" ? m[3] ?? 6 : m[1];
             for (let t = 0; t < byou * 1000 + 300; t += 33) { susumu(33); if (T.matsuE) await nete(10); if (T.view && T.view.kind === "say") { T.view.full = true; T.view.age = 999; } }
             const y = T.yori(), x = T.yoriX(who);
-            Object.assign(r, { S: +y.S.toFixed(3), ox: Math.round(y.ox), oy: Math.round(y.oy), gx: x === null ? null : Math.round((x - T.cam()) * y.S + y.ox), gyou: T.view && T.view.text ? T.view.text.slice(0, 26) : T.view && T.view.kind });
+            Object.assign(r, { oku: DEPTHS.includes(haikei()) && !T.pic ? +(globalThis.__oku || 0).toFixed(2) : null, S: +y.S.toFixed(3), ox: Math.round(y.ox), oy: Math.round(y.oy), gx: x === null ? null : Math.round((x - T.cam()) * y.S + y.ox), gyou: T.view && T.view.text ? T.view.text.slice(0, 26) : T.view && T.view.kind });
             // 見せたい人が、手前の人の真うしろに隠れていないか
             r.kakure = String(who).split("+").flatMap((w) => { const p = /^\d+$/.test(w) ? null : MB.dokoni(w); return p ? MB.minna().filter((o) => o.key !== p.key && o.y > p.y - 2 && Math.abs(o.x - p.x) < 40).map((o) => w + "の前に" + o.key + "（" + Math.round(o.x - p.x) + "）") : []; });
             await toru(na + "_b");
@@ -187,7 +202,7 @@ const res = await pg.evaluate(async ([jobs, HAYAI]) => {
     out.push({ id: j.na, moto: j.id, tobi, mada: M.map((m, n) => (mita.has("_yo" + n) ? null : n)).filter((n) => n !== null), S: T.yori().S, busy: T.busy });
   }
   return out;
-}, [jobs, HAYAI]);
+}, [jobs, HAYAI, !!process.env.HIRA]);
 fs.writeFileSync(path.join(out, ban + ".json"), JSON.stringify(res));
 console.log(`${ban}/${kazu}`, jobs.length + "本", res.filter((r) => r.m).length + "か所", "エラー", ayamari, process.env.KIKAI || "");
 await b.close();
