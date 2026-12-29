@@ -124,15 +124,22 @@ const res = await pg.evaluate(async ([jobs, HAYAI, HIRA]) => {
   await nete(60);
   const out = [], oya = T.state;
   for (const j of jobs) {
-    for (let i = 0; i < 900 && T.busy; i++) { const v = T.view; for (const k of ["battle", "shop", "beat", "roll"]) if (T[k]) T[k].done = "win"; if (v && v.kind === "choice") T.choose(0); else { if (v) { v.full = true; v.age = 999; v.t = 9999; } T.tap(); } K.susumu(33); }
-    const s0 = newState();
-    for (const k of Object.keys(oya)) delete oya[k];
-    Object.assign(oya, s0, { sceneId: j.s.sceneId === "port_now" ? "hill_now" : "port_now", era: "now", mode: "scene", x: 400, y: 640 });
-    K.susumu(16);
-    Object.assign(oya, JSON.parse(JSON.stringify(j.s)), { mode: "scene", y: Math.max(SCENES[j.s.sceneId].band[0] + 10, Math.min(SCENES[j.s.sceneId].band[1], j.s.y || 620)) });
-    T.lead0();
-    oya.heroes = {};
-    for (const h of oya.party) oya.heroes[h] = R.newHero(h);
+    // 前の話や、場面に入ると自動で始まる話を、送ってしまう
+    const okuru = () => {
+      for (let i = 0; i < 900 && T.busy; i++) { const v = T.view; for (const k of ["battle", "shop", "beat", "roll"]) if (T[k]) T[k].done = "win"; if (v && v.kind === "choice") T.choose(0); else { if (v) { v.full = true; v.age = 999; v.t = 9999; } T.tap(); } K.susumu(33); }
+    };
+    const soroeru = () => {
+      const s0 = newState();
+      for (const k of Object.keys(oya)) delete oya[k];
+      Object.assign(oya, s0, { sceneId: j.s.sceneId === "port_now" ? "hill_now" : "port_now", era: "now", mode: "scene", x: 400, y: 640 });
+      K.susumu(16);
+      Object.assign(oya, JSON.parse(JSON.stringify(j.s)), { mode: "scene", y: Math.max(SCENES[j.s.sceneId].band[0] + 10, Math.min(SCENES[j.s.sceneId].band[1], j.s.y || 620)) });
+      T.lead0();
+      oya.heroes = {};
+      for (const h of oya.party) oya.heroes[h] = R.newHero(h);
+    };
+    okuru();
+    soroeru();
     M.length = 0;
     const c = hiraku(EVENTS[j.id]);
     const haikei = () => { const e = SCENES[oya.sceneId], v = (e.bgAlt || []).find((q) => COND.test(q.when, oya.flags)); return v ? v.name : e.id; };
@@ -147,6 +154,7 @@ const res = await pg.evaluate(async ([jobs, HAYAI, HIRA]) => {
     await okuMatsu(K.susumu);
     c.push(["flag", "_owari"]); // このあと、続けて始まる話は見ない
     c.moto = EVENTS[j.id];
+    if (T.busy) { okuru(); soroeru(); } // 絵を待つうちに、場面の話が先に始まっていたら、そろえ直す
     if (!T.start(c)) { out.push({ id: j.na, moto: j.id, ng: "始まらない" }); continue; }
     const mita = new Set(), tobi = [];
     let mae = null, saigo = "";

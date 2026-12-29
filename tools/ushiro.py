@@ -428,6 +428,12 @@ def kui(n="port_dusk"):
 
 TSUZUKI["port_dusk"] = lambda f=TSUZUKI["port_dusk"]: (f(), kui())
 
+# 港の、つみ石と石段の間の水。後ろに、石段や地面の切れはしが、うすく残っていた
+ISHIDAN = ([(2206, 500), (2372, 500), (2372, 594), (2348, 626), (2206, 626)], (2262, 2306))
+FUCHI = ([(2206, 623), (2348, 623), (2348, 632), (2206, 632)], (2262, 2306), 9)  # 石畳のふちの、明るい線
+for n in ("port_now", "port_now_pile", "port_now_dawn", "port_oya", "port_yoru", "port_x"):
+    TSUZUKI[n] = lambda n=n, f=TSUZUKI[n]: (f(), nuru(n, ISHIDAN, FUCHI))
+
 if __name__ == "__main__":
     for n in sys.argv[1:] or sorted(os.path.basename(f)[3:-5] for f in glob.glob(A + "dp_*.webp")):
         for f in (SHIGOTO, TSUZUKI):
