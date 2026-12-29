@@ -5,11 +5,14 @@
 #   ・船着きの帆柱のわき：灰色のよごれが見えた → すぐとなりの絵柄を、折り返して写す
 #   ・干上がった港の、難破船の後ろ：船の形がうすく残っていた → 同じ高さの、ひび割れた底と空を並べる
 #   ・はじまりの渚の夜：星の映りこみは、いつも星の真下にのびる。海の遠近どおりに動かすと、歩いた時や寄った時に、ななめになった → 星の筋のまわりだけ、空と同じ遠さにする
+#   ・丘の灯台の後ろ：丘のつづきに、海の色の細い線と、切れこみがあった → 丘が灯台の後ろへ下りていく形に、丘の草を写す
+#   ・木のほら・洞・港の沖など：手前の幹や柱が、後ろの絵の中に浮いて残っていた（島） → 島だけを、まわりの遠い景色でうめ直す
+import os
 import sys
 import cv2
 import numpy as np
 
-A = "assets/"
+A = os.environ.get("BASHO", "assets/")
 yomu = lambda f, k: cv2.imdecode(np.fromfile(A + f, np.uint8), k)
 kaku = lambda f, im, q: cv2.imencode(".webp", im, [cv2.IMWRITE_WEBP_QUALITY, q])[1].tofile(A + f)
 
@@ -89,10 +92,10 @@ def tonari(name, hako, migi_dake=None):
     print(name, "変えた点", int((np.abs(out.astype(int) - bk).max(-1) > 24).sum()))
 
 
-def narabe(name, hako, tane, sora=None, chikai=100):
+def narabe(name, hako, tane, sora=None, chikai=100, hashira=None):
     """hako の中（手前の物の後ろ）を、同じ高さの、きれいな所の絵柄でうめ直す。奥行きも、そこの地面にそろえる（1600×900 の点）
     tane＝[[上, 下, 左, 右]…]：その高さでは、左〜右の絵を、折り返しながら並べる。sora＝[左, 上, 右, 下]：空ににじんだ所。左右の色を、なだらかにつなぐ
-    chikai＝後ろの面が、これより手前なら（船の後ろに、また船がある所）、そのまま"""
+    chikai＝後ろの面が、これより手前なら（船の後ろに、また船がある所）、そのまま。hashira＝[左, 上, 右, 下]：1本の木なのに、まん中だけ奥へへこんでいる所。へこみをふさぐ（ふさがないと、木の中に、後ろの空が穴のように見える）"""
     bg, bk, dp = yomu(f"bg_{name}.jpg", 1), yomu(f"bk_{name}.webp", 1), yomu(f"dp_{name}.webp", 0)
     H, W = bk.shape[:2]
     k = H / 900
@@ -114,6 +117,10 @@ def narabe(name, hako, tane, sora=None, chikai=100):
     if sora:
         a, b, c, d = sora
         out[h:][(Y >= b * ky) & (Y < y0 * ky) & (X >= a * kx) & (X < c * kx)] = int(np.median(dp[int(b * ky), int((a - 60) * kx) : int((a - 10) * kx)]))
+    if hashira:
+        a, b, c, d = hashira
+        naka = (Y >= b * ky) & (Y < d * ky) & (X >= a * kx) & (X < c * kx) & (ue > 100)
+        out[:h][naka] = np.maximum(cv2.morphologyEx(dp[:h], cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8)), dp[:h])[naka]
     kaku(f"dp_{name}.webp", out, 101)
     # 色
     w = cv2.resize(cv2.dilate(naosu.astype(np.uint8), np.ones((3, 9), np.uint8)), (W, H), interpolation=cv2.INTER_NEAREST).astype(np.float32)
@@ -155,6 +162,86 @@ def hoshi(name, x, y0, y1, y2, naka=26, soto=150):
     print(name, "空の遠さ", sora, "変えた点", int((out != dp).sum()))
 
 
+def nuru(name, *kata):
+    """決めた形の中（手前の物の後ろだけ）へ、同じ高さの、きれいな所の絵柄を写す。奥行きも、そこにそろえる
+    kata＝(多角形, (左, 右))…：左〜右の、見えている絵を、折り返しながら並べる（1600×900 の点）。あとに書いた形が、上にのる
+    (多角形, (左, 右), 上へ) と書くと、その分だけ上の絵を写す（水の上など）。奥行きは、そのまま"""
+    bg, bk, dp = yomu(f"bg_{name}.jpg", 1), yomu(f"bk_{name}.webp", 1), yomu(f"dp_{name}.webp", 0)
+    H, W = bk.shape[:2]
+    k, h, w2 = H / 900, dp.shape[0] // 2, dp.shape[1]
+    small = cv2.resize(bg, (W, H), interpolation=cv2.INTER_AREA)
+    kx, ky = w2 / (W / k), h / 900
+    ana = cv2.resize(cv2.dilate((dp[:h].astype(int) - dp[h:] > 3).astype(np.uint8), np.ones((3, 5), np.uint8)), (W, H), interpolation=cv2.INTER_NEAREST) > 0
+    iro, oku = bk.astype(np.float32), dp[h:].copy()
+    for ten, (l, r), *ue in kata:
+        P = lambda a, b: np.array([[(round(x * a * 16), round(y * b * 16)) for x, y in ten]], np.int32)
+        m = np.zeros((H, W), np.uint8)
+        cv2.fillPoly(m, P(k, k), 1, shift=4)
+        l1, r1 = int(round(l * k)), int(round(r * k))
+        u = (np.arange(W) - r1) % (2 * (r1 - l1))  # 右のはしで折り返す
+        u = np.where(u < r1 - l1, r1 - l1 - 1 - u, u - (r1 - l1)) + l1
+        moto = np.maximum(0, np.arange(H) - int(round(ue[0] * k))) if ue else np.arange(H)
+        iro = np.where(((m > 0) & ana)[..., None], small[moto][:, u], iro)
+        if ue:
+            continue
+        d = np.zeros((h, w2), np.uint8)
+        cv2.fillPoly(d, P(kx, ky), 1, shift=4)
+        men = np.median(dp[:h, int(l * kx) : int(r * kx)], axis=1)  # その高さの、写す元の遠さ
+        men = cv2.medianBlur(men.round().astype(np.uint8)[:, None], 5)
+        oku = np.where(d > 0, np.minimum(np.broadcast_to(men, (h, w2)), dp[:h]), oku)
+    iro = iro.round().clip(0, 255).astype(np.uint8)
+    kaku(f"bk_{name}.webp", iro, 82)
+    kaku(f"dp_{name}.webp", np.vstack([dp[:h], oku]).astype(np.uint8), 101)
+    print(name, "塗った点", int((iro != bk).any(-1).sum()), "奥行き", int((oku != dp[h:]).sum()))
+
+
+def shima(name, *hako, haba=90, sa=14):
+    """後ろの面の中に、手前の物（木の幹など）が、近いまま浮いて残っている「島」を見つけて、まわりの遠い景色でうめ直す
+    hako＝見る所 [左, 上, 右, 下]…（書かなければ全部）。島が本当にある物（丘のつづきなど）のこともあるので、目で見て、良くなる所だけを書く"""
+    bg, bk, dp = yomu(f"bg_{name}.jpg", 1), yomu(f"bk_{name}.webp", 1), yomu(f"dp_{name}.webp", 0)
+    h, w2 = dp.shape[0] // 2, dp.shape[1]
+    U, B = dp[:h], dp[h:]
+    H, W = bk.shape[:2]
+    op = cv2.morphologyEx(cv2.copyMakeBorder(B, 0, 0, haba, haba, cv2.BORDER_CONSTANT, value=0), cv2.MORPH_OPEN, np.ones((1, haba), np.uint8))[:, haba:-haba]
+    m = cv2.morphologyEx(((B.astype(int) - op > sa) & (U.astype(int) - B > 3)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lb, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    m = np.isin(lb, [i for i in range(1, n) if st[i][4] >= 70])
+    if hako:
+        naka = np.zeros((h, w2), bool)
+        for x0, y0, x1, y1 in hako:
+            naka[int(y0 * h / 900) : int(y1 * h / 900), int(x0 * w2 * H / W / 900) : int(x1 * w2 * H / W / 900)] = True
+        m &= naka
+    oku = B.astype(np.float32).copy()
+    for y in np.where(m.any(1))[0]:  # 奥行き＝島の左右の、遠いほうの面
+        xs, ok = np.where(m[y])[0], np.where(~m[y])[0]
+        for run in np.split(xs, np.where(np.diff(xs) > 1)[0] + 1):
+            a, b = ok[ok < run[0]], ok[ok > run[-1]]
+            v = [float(B[y, q]) for q in ([a[-1]] if len(a) else []) + ([b[0]] if len(b) else [])]
+            if v:
+                oku[y, run] = min(v)
+    oku = np.minimum(np.where(m, cv2.medianBlur(oku.astype(np.uint8), 5), B), U).astype(np.uint8)
+    g = lambda d: cv2.resize(d, (W, H), interpolation=cv2.INTER_NEAREST)
+    small = cv2.resize(bg, (W, H), interpolation=cv2.INTER_AREA)
+    ana = g(U).astype(int) - g(B) > 5
+    mm = (cv2.dilate(g(m.astype(np.uint8)), np.ones((7, 9), np.uint8)) > 0) & (cv2.dilate(ana.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    ume = umeru(np.where(ana[..., None], bk, small), mm, np.where(ana, g(oku), g(U)) / np.float32(255), g(oku) / np.float32(255))
+    w = (cv2.GaussianBlur(mm.astype(np.float32), (0, 0), 1.0) * mm)[..., None]
+    kaku(f"bk_{name}.webp", (bk * (1 - w) + ume * w).round().clip(0, 255).astype(np.uint8), 82)
+    kaku(f"dp_{name}.webp", np.vstack([U, oku]), 101)
+    print(name, "島", int(m.sum()))
+
+
+def umeru(*a):
+    # ume.py を、ちがう遠さの所からは写さないように、きびしくして使う
+    if not hasattr(umeru, "m"):
+        umeru.m = {}
+        moto = "(14 if v > 25 else 0)"
+        src = open("tools/ume.py", encoding="utf-8").read()
+        assert src.count(moto) == 1
+        exec(compile(src.replace(moto, moto + " + (60 if v > 16 else 0)"), "ume", "exec"), umeru.m)
+    return umeru.m["ume"](*a)
+
+
 SHIGOTO = {}
 for n in ("home_now", "home_now_gone", "home_now_taken", "home_asa"):
     SHIGOTO[n] = lambda n=n: ushiro(n, (1100, 322, 1345, 680), soto=(1112, 321, 1402, 662))
@@ -163,8 +250,28 @@ for n in ("hillcellar_now", "hillcellar_oya", "hillcellar_yoru", "hillcellar_yu"
 for n in ("nagisa_taiko_yoru", "nagisa_taiko_yami"):
     SHIGOTO[n] = lambda n=n: hoshi(n, 486, 450, 532, 600)
 SHIGOTO["mio_now"] = lambda: tonari("mio_now", (60, 330, 320, 500), migi_dake=(186, 240))
-SHIGOTO["port_dusk"] = lambda: narabe("port_dusk", (1300, 450, 1760, 640), [[450, 566, 1112, 1336], [566, 660, 1262, 1336]], sora=(1386, 414, 1474, 450))
+SHIGOTO["port_dusk"] = lambda: narabe("port_dusk", (1300, 450, 1760, 640), [[450, 566, 1112, 1336], [566, 660, 1262, 1336]], sora=(1386, 414, 1474, 450), hashira=(1386, 414, 1470, 474))
+
+TSUZUKI = {}  # 上のあとに、つづけてかける物
+OKA = [(1550, 212), (1600, 214), (1640, 219), (1652, 232), (1657, 262), (1666, 330), (1678, 430)]  # 灯台の後ろへ下りていく、丘の線
+for n in ("hill_now", "hill_yoru"):
+    TSUZUKI[n] = lambda n=n: nuru(n, ([(1590, 205), (1722, 205), (1722, 404), (1590, 404)], (1726, 1800)), (OKA + [(1550, 430)], (1440, 1556)))
+for n in ("uro_oya", "uro_oya_ato", "uro_now"):
+    TSUZUKI[n] = lambda n=n: shima(n, (0, 60, 330, 660))
+for n in ("home_now", "home_now_gone", "home_now_taken", "home_asa", "home_yoru"):
+    TSUZUKI[n] = lambda n=n: shima(n, (0, 296, 200, 420))
+for n in ("hillcellar_oya", "hillcellar_yoru", "hillcellar_yu"):
+    TSUZUKI[n] = lambda n=n: (shima(n, (0, 100, 330, 430)), nuru(n, ([(0, 160), (100, 160), (100, 255), (0, 255)], (92, 128))))
+TSUZUKI["port_past"] = lambda: nuru("port_past", ([(1236, 308), (1330, 308), (1330, 364), (1236, 364)], (1190, 1350), 64))  # 水の上に残った、岸の草むらの切れはし
+TSUZUKI["seto_now"] = lambda: shima("seto_now", (0, 100, 420, 560))
+TSUZUKI["kare_now"] = lambda: shima("kare_now", (640, 380, 900, 620))
+TSUZUKI["kane_x_asa"] = lambda: shima("kane_x_asa", (560, 300, 1000, 560))
+TSUZUKI["iwa_sail"] = lambda: shima("iwa_sail", (0, 680, 180, 860))
+for n in ("shin_now", "port_dusk", "port_oya", "port_now", "port_now_pile", "port_now_dawn", "cellar3_now"):
+    TSUZUKI[n] = lambda n=n: shima(n)
 
 if __name__ == "__main__":
-    for n in sys.argv[1:] or SHIGOTO:
-        SHIGOTO[n]()
+    for n in sys.argv[1:] or {**SHIGOTO, **TSUZUKI}:
+        for f in (SHIGOTO, TSUZUKI):
+            if n in f and not (f is SHIGOTO and os.environ.get("TSUZUKI")):  # TSUZUKI=1 で、あとの分だけ
+                f[n]()

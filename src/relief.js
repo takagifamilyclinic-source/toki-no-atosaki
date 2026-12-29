@@ -20,9 +20,12 @@ void main(){
   for(int i=0;i<5;i++){float m=.5*(lo+hi);P=at(q,m);if(rel(P.x,P.y,0.)>=m)lo=m;else hi=m;}
   P=at(q,lo);
   vec3 c=texture2D(im,vec2(clamp(P.x,1.,w-1.)/w,P.y/900.)).rgb;
-  if(rel(P.x,P.y,0.)-lo>.008){
+  vec2 M=at(q,hi);float f=rel(P.x,P.y,0.);
+  // 物のふちの、横がわに当たった時も、かげから出てきた所とみなす（みなさないと、ふちの色が横へ引きのばされて、帯のように見える）
+  if(f-lo>.008||(f-lo>.0012&&f-rel(M.x,M.y,0.)>.03)){
     // 手前の物のかげから出てきた所。後ろをうめた絵（bk）を、後ろの奥行きで使う
     float r=lo;
+    vec2 N=at(q,hi+.004);float n=rel(N.x,N.y,0.); // すきまのわきに見えている面（奥のほうのふち）
     for(int i=0;i<5;i++){P=at(q,r);r=min(rel(P.x,P.y,.5),lo);}
     P=at(q,r);
     P.x=clamp(P.x,1.,w-1.);
@@ -36,6 +39,13 @@ void main(){
       // すきまの先に、遠い景色がそのまま見えている所は、その色。何も無い所は、すきまの中に見えている景色の、ふちの色をのばす
       if(yo.x>0.&&rel(P.x,P.y,0.)-r>.004){P=at(q,hi);vec2 d=at(q,hi+.01)-P;P+=d*min(1.,4./max(length(d),.01));p=vec2(clamp(P.x,1.,w-1.)/w,P.y/900.);}
       c=texture2D(im,p).rgb;
+    }
+    // 細いすきまの後ろが、わきの面よりずっと遠い時は、わきの面の色をのばす（1本の木や岩の中に、遠い空が線や穴のように見えないように）
+    float hosoi=clamp((20.-distance(at(q,f),at(q,n)))/8.,0.,1.)*clamp((n-r-.012)/.01,0.,1.);
+    if(hosoi>0.){
+      vec2 E=at(q,hi),d=at(q,hi+.01)-E;d/=max(length(d),.01);
+      N=E+d*3.;if(rel(N.x,N.y,0.)<n-.01)N=E+d;
+      c=mix(c,texture2D(im,vec2(clamp(N.x,1.,w-1.)/w,N.y/900.)).rgb,hosoi);
     }
   }
   gl_FragColor=vec4(c,1.);
