@@ -28,7 +28,7 @@ import {
   eraNameOf,
 } from "./scene.js";
 import { test } from "./cond.js";
-import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC, UCHI, waitBg, liftDark, kurai, miete, newDark } from "./render.js";
+import { drawMap, drawScene, sceneCam, setLead, CHARA, NOMI_SEC, UCHI, waitBg, liftDark, kurai, miete, newDark, matsuJi } from "./render.js";
 import { toll, tollKo, tsunaHito, tsunaX } from "./kane.js";
 import { rinNaru, takeSnd } from "./butai.js";
 import { ugoku, ugokiAt, ugokiOwari, ugokiKatazuke } from "./ugoki.js";
@@ -44,6 +44,7 @@ import * as tachiba from "./tachiba.js";
 import { createYori } from "./yori.js";
 import { setYori } from "./relief.js";
 import { setFumu } from "./motion.js";
+import { createWatari, egakuMie, egakuWatari, hikaeru, mieNo, mukiOf, watariJunbi, DERU, SHITAKU } from "./watari.js";
 import { jimenAt, jimenMap, tsuyosa, OMOSA } from "./ashi.js";
 import { loadMovies, drawMovie, endMovie, drawTitleArt, drawCaption } from "./opening.js";
 import { createBeat } from "./beat.js";
@@ -141,6 +142,7 @@ const GUARD = {
     const m = c[0] === "come" && c[5] && c[5].migi, tatu = s.x + tachiba.mezasu((retsu(sc).find((v) => v.i === 0) || {}).id);
     ugoku(m && tatu > m[0] ? [c[0], c[1], c[2], m[1], c[4], c[5]] : c, time, s.sceneId, L, sc.footY || 568);
   },
+  mae: () => hikaeMae(),
   keep: () => keepEve(storage, s),
   clear: () => markClear(storage, s),
   begin: (cmds) => {
@@ -175,7 +177,8 @@ let pending = null; // {obj}|{exit}|{place}
 let route = []; // 全体図で、これから通る点
 let menuOpen = false;
 let toast = null; // {text, t}
-let fade = null; // {t, dur}
+let watari = null; // 時代を渡っているあいだの、画面の歪み（watari.js）
+let mie = null; // ほかの時代が、一瞬見えているあいだ {view, ura 閉じているところか}
 let wasBusy = false;
 let busyKey = "";
 let moving = false;
@@ -393,12 +396,9 @@ function exitTo(exit) {
 }
 
 function startSwitch(era) {
-  sctx.setTransform(1, 0, 0, 1, 0, 0);
-  sctx.drawImage(canvas, 0, 0);
-  switchEra(s, era);
-  sfx("era");
-  fade = { t: 0, dur: 0.8 };
   menuOpen = false;
+  hikaeMae();
+  switchEra(s, era); // 画面の歪みは、watchScene が始める
   afterArrive();
 }
 
@@ -437,7 +437,9 @@ function begin(how) {
   screen = "play";
   menuOpen = false;
   wasBusy = false;
-  fade = null;
+  watari = null;
+  mie = null;
+  watariJunbi();
   // 間が空いてから始めた時は、ここまでの話を先に見せる
   if (how === "fresh") kioku.clear();
   yomiAto = null;
@@ -483,7 +485,8 @@ function down(px, py, id) {
     if (yomi.closed) tojiYomi();
     return;
   }
-  if (fade || matsuE) return;
+  if (watari) return void watari.isogu(); // 急ぐ時は、押せば早く抜ける
+  if (matsuE) return;
   if (runner.view && runner.view.kind === "say" && yomiMado() && hitYomiSay(px, py)) return void akeYomi();
   if (runner.busy) {
     if (battle) battle.tap(px, py);
@@ -631,7 +634,7 @@ function fieldHit(px, py) {
 
 // いま「決定」で起きること。近くに何も無ければ null
 function nearAct() {
-  if (screen !== "play" || runner.busy || fade || menuOpen || bag || battle || shop || sea) return null;
+  if (screen !== "play" || runner.busy || watari || menuOpen || bag || battle || shop || sea) return null;
   if (s.mode === "map") {
     const pl = PLACES.find((q) => q.scene[s.era] && placeAt(s.era, s.flags, q.x, q.y) === q && Math.hypot(q.x - s.x, q.y - s.y) <= q.r + 12);
     return pl ? { place: pl, label: "入る" } : null;
@@ -754,7 +757,9 @@ function arrive() {
 }
 
 function update(dt) {
-  time += dt;
+  // 渡りの前半は、前の景色の絵だけを歪ませている。新しい場面の時計は、現れるところから動かす（先に人が歩きだしてしまわないように）
+  const mada = watari && watari.t < DERU && !matsuE;
+  if (!mada) time += dt;
   const bid = battle && runner.view && runner.view.kind === "battle" ? runner.view.id : null;
   // 音の消えた場面（8章の夕方）
   const here = screen === "play" && s.mode === "scene" ? SCENES[s.sceneId] : null;
@@ -780,7 +785,11 @@ function update(dt) {
   if (toast && (toast.t -= dt) <= 0) toast = null;
   if (screen !== "play") return;
   if (yomi) return void yomi.update(dt); // 開いているあいだは、話も戦いも待つ
-  if (fade && (fade.t += dt) >= fade.dur) fade = null;
+  if (watari) {
+    watari.susumu(dt, matsuE);
+    if (watari.owari()) watari = null;
+    else if (mada) return;
+  }
   if (melt && (melt.t += dt) >= melt.dur) melt = null;
   if (nami && (nami.t += dt) >= nami.dur) nami = null;
   if (matsuE) return; // 絵がまだ届いていない。黒い画面のうちに、話や戦いだけが進まないように
@@ -788,7 +797,7 @@ function update(dt) {
   const rise = s.mode === "scene" && runner.busy && !battle && !fighting ? (gap ? gap.up : talkUp(SCENES[s.sceneId])) : 0;
   up = Math.abs(rise - up) < 0.5 ? rise : up + (rise - up) * (1 - Math.exp(-dt * 9));
   yoru = Math.abs(rise - up) > 7;
-  runner.tick(dt * 1000);
+  if (!watari) runner.tick(dt * 1000); // 景色がほどけきるまで、せりふは待つ
   tatsuKoma(dt);
   yoriKoma(dt);
   tekiKoma(dt);
@@ -901,7 +910,7 @@ function update(dt) {
   }
   if (runner.busy) mure.hanashi(s);
   else syncRoam();
-  if (runner.busy || fade || menuOpen || bag) {
+  if (runner.busy || watari || menuOpen || bag) {
     moving = false;
     return;
   }
@@ -1274,9 +1283,18 @@ function watchScene() {
   if (battle) return;
   // 話の中で場面が替わったら、歩いていた向きのずらしは持ちこさない
   if (old && old.sc !== sc && runner.busy) lead = 0;
-  seen = { key, sc, alt, x: s.x, lead, yo: yoriIma() };
+  seen = { key, sc, alt, x: s.x, lead, yo: yoriIma(), era: s.era };
   setLead(lead);
-  if (!old || fade || runner.pic || old.key === key) return;
+  if (!old || watari || mieruMae() || runner.pic || old.key === key) return;
+  if (old.era !== s.era) {
+    if (!maeAri) hikaeru(canvas, W / 2, H / 2); // 控えが無い時は、さいごに見えていた画面のまま
+    maeAri = false;
+    watari = createWatari(mukiOf(old.era, s.era));
+    melt = null;
+    sfx("era");
+    if (sc) wantBg(bgOf(sc));
+    return;
+  }
   if (old.sc && sc) {
     // 話の途中で替わることがあるので、窓の入らない絵を描き直して控える
     sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, 0);
@@ -1291,6 +1309,29 @@ function watchScene() {
     sctx.drawImage(canvas, 0, 0);
   }
   melt = { t: 0, dur: (old.sc === sc && alt && alt.melt) || 0.45 };
+}
+// ほかの時代が見えているあいだか（いまの時代の flash は、ただの光）
+const mieruMae = () => !!runner.view && runner.view.kind === "flash" && runner.view.era !== s.era;
+// 時代が替わる前に、いまの景色を、人も入れて、窓やボタンは入れずに控える。歪みの中心は、先頭の人
+let maeAri = false;
+function hikaeMae() {
+  if (screen !== "play" || battle || roll || runner.pic || (seen && seen.era !== s.era)) return;
+  sctx.setTransform(dpr, 0, 0, dpr, OX * dpr, 0);
+  sctx.globalAlpha = 1;
+  sctx.save();
+  utsusu(sctx, yoriIma());
+  drawWorld(s.era, sctx);
+  setYori();
+  sctx.restore();
+  orikaesu(sctx, snap);
+  hikaeru(snap, ...sentouGamen());
+  maeAri = true;
+}
+// 先頭の人の胸のあたりが、画面のどこにあるか
+function sentouGamen() {
+  if (s.mode !== "scene") return [s.x, s.y];
+  const { S, ox, oy, up: u } = yoriIma();
+  return [(sentouX() - sceneCam(SCENES[s.sceneId], s.x)) * S + ox, (s.y - 90 - u) * S + oy];
 }
 // いま見えている画面を、控えの紙に写す
 function hikae() {
@@ -1362,7 +1403,7 @@ function orikaesu(c, el) {
   c.drawImage(el, 0, y - n, el.width, n, 0, y - n, el.width, n);
   c.restore();
 }
-function drawWorld(era) {
+function drawWorld(era, c = ctx) {
   // era が今と違うとき（flash）は、同じ場所のその時代を見せる
   if (s.mode === "map" || era !== s.era) {
     if (s.mode === "scene") {
@@ -1370,24 +1411,24 @@ function drawWorld(era) {
       const other = place && place.scene[era] && SCENES[place.scene[era]];
       if (other) {
         const x = (s.x * other.width) / SCENES[s.sceneId].width;
-        drawScene(ctx, s, other, time, [], x);
+        drawScene(c, s, other, time, [], x, false, [], true); // 札や名札は出さない（歪みの中の景色なので）
         return other.title;
       }
       // 入り江の外で、その時代の場面が無いとき（船ごと渡る光）は、いまの場面のまま
       if (place && place.far) {
-        drawScene(ctx, s, SCENES[s.sceneId], time, [], s.x);
+        drawScene(c, s, SCENES[s.sceneId], time, [], s.x, false, [], true);
         return SCENES[s.sceneId].title;
       }
     }
     if (battle && s.mode === "map") {
-      drawScene(ctx, s, SCENES.sea_past, time, [], 400, true);
+      drawScene(c, s, SCENES.sea_past, time, [], 400, true);
       return SCENES.sea_past.title;
     }
-    drawMap(ctx, s, era, time, era === s.era ? actors() : [], era === s.era ? roamView() : []);
+    drawMap(c, s, era, time, era === s.era ? actors() : [], era === s.era ? roamView() : []);
     return "潮待の入り江";
   }
   const sc = SCENES[s.sceneId];
-  drawScene(ctx, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy || !!bag, sentouX());
+  drawScene(c, s, sc, time, actors(), s.x, !!battle, battle ? [] : roamView(), runner.busy || !!bag || !!watari || c !== ctx, sentouX());
   return sc.title;
 }
 
@@ -1406,9 +1447,33 @@ function draw() {
     return;
   }
   watchScene();
+  if (watari && watari.t < SHITAKU) {
+    // 前の景色だけが見えている。新しい場面は、まだ描かない。
+    // ただ、はじめて描く時は絵の用意に時間がかかるので、渦が動きだす前に、1度だけ下に描いておく（とちゅうで引っかからないように）
+    if (!watari.shitagaki) {
+      watari.shitagaki = true;
+      ctx.save();
+      drawWorld(s.era);
+      ctx.restore();
+    }
+    egakuWatari(ctx, watari, W / 2, H / 2);
+    return;
+  }
   const flash =
     runner.view && runner.view.kind === "flash" ? runner.view : null;
-  const era = flash ? flash.era : s.era;
+  // ほかの時代が見える：輪がひらく → 見えている → 閉じる。閉じる時は、見えていた景色を控えてから、いまの景色を描く
+  mie = flash && mieruMae() ? (mie && mie.view === flash ? mie : { view: flash, ura: false }) : null;
+  if (mie && !mie.ura && mieNo(flash.t, flash.ms).ura) {
+    ctx.save();
+    utsusu(ctx, yoriIma());
+    drawWorld(flash.era);
+    setYori();
+    ctx.restore();
+    orikaesu(ctx, canvas);
+    hikaeru(canvas, ...sentouGamen());
+    mie.ura = true;
+  }
+  const era = mie && !mie.ura ? flash.era : s.era;
   ctx.save();
   utsusu(ctx, yoriIma());
   const title = drawWorld(era);
@@ -1434,25 +1499,25 @@ function draw() {
   matsuE = runner.pic ? coming(runner.pic) && waitBg(ctx, time, kuraE) : !ooi && kurai(time);
   if (!matsuE) liftDark(ctx, time, kuraE);
   miete(!ooi);
-  if (flash) {
+  if (mie) {
+    maeAri = false;
+    egakuMie(ctx, flash.t, flash.ms, mukiOf(s.era, flash.era));
+  } else if (flash) {
+    // いまの時代のままの flash は、ただの光（雷など）
     const k = Math.min(1, flash.t / 300, (flash.ms - flash.t) / 300);
     ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - Math.max(0, k))})`;
     nuru(ctx);
   }
-  if (fade) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1 - fade.t / fade.dur;
-    ctx.drawImage(snap, 0, 0);
-    ctx.restore();
-    ctx.fillStyle = `rgba(140,210,240,${0.35 * Math.sin((fade.t / fade.dur) * Math.PI)})`;
-    nuru(ctx);
+  if (watari) {
+    egakuWatari(ctx, watari, ...sentouGamen());
+    matsuJi(ctx, time, watari.t <= DERU ? (watari.machi - 1.2) / 0.6 : 0, 640); // 絵が届くのを、時の流れの中で待っている
+    return; // 窓もボタンも、景色がほどけきってから
   }
   if (matsuE) return void (yomi && yomi.draw(ctx, time)); // 窓もボタンも、絵が届いてから
   const here = s.mode === "scene" ? SCENES[s.sceneId] : null;
   const eraName = era === s.era ? eraNameOf(here, ERA_NAME[era]) : ERA_NAME[era];
   const oou = bag || shop; // 画面いっぱいの窓を開いているあいだは、下の札やボタンを描かない
-  if (!movie && !oou) yose(-1, () => ui.drawLabel(ctx, `${eraName}　${title}`, VERSION));
+  if (!movie && !oou && !(mie && (mie.ura || mieNo(flash.t, flash.ms).ana < 1))) yose(-1, () => ui.drawLabel(ctx, `${eraName}　${title}`, VERSION));
   if (s.flags.watch && !runner.busy && !yomi && !oou) yose(1, () => ui.drawWatch(ctx, s, time, eraName));
   if (menuOpen) yose(1, () => ui.drawMenu(ctx, s));
   if (!runner.busy && !menuOpen && !yomi && !oou) {
@@ -1567,7 +1632,7 @@ function focusRects() {
     return [savedExists && b.cont, b.fresh, eveThere && b.eve].filter(Boolean);
   }
   if (yomi) return yomi.rects();
-  if (fade || matsuE) return [];
+  if (watari || matsuE) return [];
   if (runner.busy) {
     if (battle) {
       // 負けたあとの「もう一度／引き返す」
@@ -1632,7 +1697,7 @@ function pollPad() {
   if (yomi) {
     if (r.held.y && !yomi.mae) yomi.scroll(-r.held.y * 14);
     if (r.b || r.yomi || (r.a && yomi.mae)) return void tojiYomi();
-  } else if (r.yomi && screen === "play" && !fade && !matsuE && !menuOpen && !bag && (!runner.busy || (runner.view && runner.view.kind === "say" && yomiMado()))) return void akeYomi();
+  } else if (r.yomi && screen === "play" && !watari && !matsuE && !menuOpen && !bag && (!runner.busy || (runner.view && runner.view.kind === "say" && yomiMado()))) return void akeYomi();
   const rects = focusRects();
   const key = [screen, yomi ? "yomi" + yomi.men : "", battle ? battle.page + (battle.pick ? "p" : "") + (battle.battle.result || "") : "", menuOpen, runner.view ? runner.view.kind : "", bag ? "bag" : shop ? "shop" : sea ? "sea" : rects.length].join("/");
   if (key !== focusKey) {
@@ -1658,7 +1723,8 @@ function pollPad() {
     }
     return;
   }
-  if (screen !== "play" || fade || matsuE || yomi) return;
+  if (watari && r.a) watari.isogu();
+  if (screen !== "play" || watari || matsuE || yomi) return;
   if (runner.busy) {
     if (r.a && !shop && !sea) press(640, 300); // セリフを送る・戦いの知らせを閉じる
     return;
@@ -1749,6 +1815,9 @@ window.__toki = {
   },
   get matsuE() {
     return matsuE;
+  },
+  get watari() {
+    return watari;
   },
   get pic() {
     return runner.pic;

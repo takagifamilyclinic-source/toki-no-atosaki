@@ -40,7 +40,7 @@ export const KNOWN = [
   "goto",
   "map",
   "era",
-  "flash",
+  "flash", // ほかの時代が、一瞬見える（時代、ミリ秒）。いまの時代を書けば、ただの光。すぐあとにその時代へ渡る時は、書かない（渡る時の歪みだけでよい）
   "if",
   "battle",
   "shop",
@@ -67,6 +67,27 @@ export const KNOWN = [
   "keep", // 「前の日」の控えを取る
   "clear", // 結末まで見た印を残す
 ];
+
+// 止まる所（せりふ・戦いなど）までのあいだに、時代が替わるか、ほかの時代が見えるか。途中で立つ旗も考える
+const TOMARU = new Set(["say", "choice", "battle", "shop", "sea", "beat", "roll", "ma"]);
+export function kawaru(queue, s) {
+  const f = { ...s.flags };
+  // true＝替わる／false＝その前に止まる／null＝まだ分からない
+  const miru = (L) => {
+    for (const c of L) {
+      if (c[0] === "flag") f[c[1]] = true;
+      else if (c[0] === "goto" && SCENES[c[1]]) { if (SCENES[c[1]].era !== s.era) return true; }
+      else if (c[0] === "era" || c[0] === "flash") return c[1] !== s.era;
+      else if (TOMARU.has(c[0])) return false;
+      else if (c[0] === "if") {
+        const q = miru((test(c[1], f) ? c[2] : c[3]) || []);
+        if (q !== null) return q;
+      }
+    }
+    return null;
+  };
+  return miru(queue) === true;
+}
 
 // 出来事を1つずつ進める。say は tap で次へ。flash は時間で戻る。
 export function createRunner(s, opts = {}) {
@@ -152,6 +173,7 @@ export function createRunner(s, opts = {}) {
 
   function advance() {
     r.view = null;
+    if (opts.mae && kawaru(queue, s)) opts.mae(); // 時代が替わる前に、いまの景色を控えてもらう（watari.js）
     while (queue.length) {
       const c = queue.shift();
       switch (c[0]) {
@@ -282,8 +304,7 @@ export function createRunner(s, opts = {}) {
           s.y = c[2];
           break;
         case "era":
-          switchEra(s, c[1]);
-          ring("era");
+          switchEra(s, c[1]); // 音は、画面の歪み（main.js）といっしょに鳴る
           break;
         case "if":
           queue = (test(c[1], s.flags) ? c[2] || [] : c[3] || []).concat(queue);

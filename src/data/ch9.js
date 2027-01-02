@@ -769,7 +769,6 @@ const YUUGATA = T(`
 ガンジ（決）「行くぞ。日が落ちる。」
 ・塚の前で、鐘撞きの女が、いつものように、袖をまくっていた。
 @flag x_yu
-@flash dusk 2000
 @goto kane_x 240
 `);
 

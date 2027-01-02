@@ -664,14 +664,19 @@ export function waitBg(ctx, t, d = dark) {
   if (t - d.since > MATSU) return false;
   ctx.fillStyle = "#05070d";
   nuru(ctx, -200, H + 400);
-  const a = Math.min(1, (t - d.since - 1.2) / 0.6);
-  if (a > 0) {
-    ctx.fillStyle = `rgba(200,212,232,${a * (0.5 + 0.2 * Math.sin(t * 3))})`;
-    ctx.font = "24px serif";
-    ctx.textAlign = "center";
-    ctx.fillText("絵を読んでいます", W / 2, 372);
-  }
+  matsuJi(ctx, t, (t - d.since - 1.2) / 0.6);
   return true;
+}
+export function matsuJi(ctx, t, a, y = 372) {
+  if (a <= 0) return;
+  ctx.fillStyle = `rgba(200,212,232,${Math.min(1, a) * (0.5 + 0.2 * Math.sin(t * 3))})`;
+  ctx.font = "24px serif";
+  ctx.textAlign = "center";
+  ctx.save();
+  ctx.shadowColor = `rgba(10,6,30,${Math.min(1, a)})`; // 時の流れの明るいすじに重なっても読めるように
+  ctx.shadowBlur = 14;
+  for (let i = 0; i < (y === 372 ? 1 : 3); i++) ctx.fillText("絵を読んでいます", W / 2, y);
+  ctx.restore();
 }
 // いまのコマ（t）で、黒い画面を出したか。そのあいだは、話も戦いも待つ（main.js）
 export const kurai = (t) => dark.since !== null && dark.last === t && t - dark.since <= MATSU;
